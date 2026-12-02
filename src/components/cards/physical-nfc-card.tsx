@@ -42,7 +42,7 @@ function BrandWaves() {
     <svg aria-hidden="true" viewBox="0 0 400 252" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
       <defs>
         <linearGradient id={`w${id}`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#00c8ff" stopOpacity=".15" /><stop offset=".45" stopColor="#087bff" stopOpacity=".85" /><stop offset="1" stopColor="#8b35f4" stopOpacity=".95" />
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".1" /><stop offset=".45" stopColor="#ffffff" stopOpacity=".55" /><stop offset="1" stopColor="#ffffff" stopOpacity=".8" />
         </linearGradient>
       </defs>
       {Array.from({ length: 16 }, (_, i) => (
@@ -55,9 +55,9 @@ function BrandWaves() {
 function BrandFace({ service, displayName, isGoogle, interactivePreview }: { service: string; displayName: string; isGoogle: boolean; interactivePreview: boolean }) {
   return (
     <>
-      <div className="absolute inset-0" style={{ background: "radial-gradient(120% 90% at 100% 100%, rgba(124,58,237,.78), transparent 55%), radial-gradient(70% 60% at 0% 0%, rgba(0,160,255,.16), transparent 60%)" }} />
+      <div className="absolute inset-0" style={{ background: "radial-gradient(120% 90% at 100% 100%, rgba(215,255,8,.10), transparent 55%)" }} />
       <BrandWaves />
-      <div className="absolute inset-[1px] rounded-[1.08rem] border border-cyan-300/20" />
+      <div className="absolute inset-[1px] rounded-[1.08rem] border border-white/10" />
       <div className="relative z-10 flex h-full flex-col justify-between p-[6.2%]">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -76,7 +76,7 @@ function BrandFace({ service, displayName, isGoogle, interactivePreview }: { ser
           </div>
         </div>
         <div className="pointer-events-none absolute inset-x-0 top-[21%] flex flex-col items-center">
-          <img src="/brand/touchcard-mark.svg" alt="Logo TouchCard" className="w-[16%] object-contain drop-shadow-[0_0_10px_rgba(0,160,255,.5)]" />
+          <img src="/brand/touchcard-mark.svg" alt="Logo TouchCard" className="w-[16%] object-contain " />
           <span className="mt-[2%] text-[clamp(12px,2.7vw,28px)] font-bold leading-none tracking-[-.02em] text-white">TouchCard</span>
           <span className="mt-[1%] text-[clamp(8px,1.6vw,16px)] font-light leading-none tracking-[.03em] text-white/90">Business</span>
         </div>
@@ -105,12 +105,12 @@ export function PhysicalNfcCard({ title = "Contact", clientName = "Votre nom", c
       shade: "rgba(62,38,7,.22)",
     },
     "metallic-black": {
-      surface: "linear-gradient(145deg, #0b1230 0%, #05081a 58%, #02040d 100%)",
+      surface: "linear-gradient(145deg, #1a1510 0%, #0A0703 58%, #050301 100%)",
       text: "#ffffff",
-      muted: "rgba(226,236,255,.86)",
-      border: "rgba(0,200,255,.62)",
+      muted: "rgba(255,255,255,.78)",
+      border: "rgba(255,255,255,.14)",
       logo: "none",
-      sheen: "rgba(60,150,255,.16)",
+      sheen: "rgba(255,255,255,.08)",
       shade: "rgba(0,0,0,.4)",
     },
     "dark-gray": {
@@ -142,7 +142,7 @@ export function PhysicalNfcCard({ title = "Contact", clientName = "Votre nom", c
         whileHover={reduceMotion ? undefined : (interactivePreview ? { rotateY: 180 } : { rotateX: 3, rotateY: -4, y: -3 })}
         transition={{ type: "spring", stiffness: interactivePreview ? 120 : 180, damping: 20 }}
       >
-        <div className="absolute inset-0 overflow-hidden rounded-[1.15rem] border text-white shadow-[0_22px_55px_-22px_rgba(0,0,0,.85)] [backface-visibility:hidden]" style={{ background: palette.surface, borderColor: palette.border, color: palette.text, ...(isBrand ? { boxShadow: "0 0 26px rgba(0,170,255,.45), 0 22px 55px -22px rgba(0,0,0,.85)" } : {}) }}>
+        <div className="absolute inset-0 overflow-hidden rounded-[1.15rem] border text-white shadow-[0_22px_55px_-22px_rgba(0,0,0,.85)] [backface-visibility:hidden]" style={{ background: palette.surface, borderColor: palette.border, color: palette.text, ...(isBrand ? { boxShadow: "0 22px 55px -22px rgba(0,0,0,.85)" } : {}) }}>
         {isBrand ? <BrandFace service={service} displayName={displayName} isGoogle={isGoogle} interactivePreview={interactivePreview} /> : (<>
         {animateBrandColors && !isBrand && <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ mixBlendMode: "color", opacity: 0.28 }} animate={reduceMotion ? undefined : { backgroundColor: ["#6366f1", "#8b5cf6", "#22d3ee", "#d946ef", "#6366f1"] }} transition={{ duration: 40, repeat: Infinity, ease: "easeInOut" }} />}
         <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse at 18% 12%, ${palette.sheen}, transparent 38%), repeating-linear-gradient(118deg, rgba(255,255,255,.035) 0px, rgba(255,255,255,.035) 1px, transparent 1px, transparent 5px)` }}/>
@@ -189,14 +189,14 @@ export function PhysicalNfcCard({ title = "Contact", clientName = "Votre nom", c
 export function PhysicalNfcCardBack({ colorTheme = "metallic-black" }: { colorTheme?: CardColorTheme }) {
   const backBackgrounds = {
     gold: "linear-gradient(132deg, #fff0b8 0%, #c99b3d 35%, #76501b 100%)",
-    "metallic-black": "linear-gradient(145deg, #0b1230 0%, #05081a 60%, #02040d 100%)",
+    "metallic-black": "linear-gradient(145deg, #1a1510 0%, #0A0703 60%, #050301 100%)",
     "dark-gray": "linear-gradient(132deg, #747b83 0%, #424951 48%, #252b32 100%)",
     white: "linear-gradient(132deg, #ffffff 0%, #f4f6f8 55%, #dce2e8 100%)",
   } as const;
   const lightTheme = colorTheme === "gold" || colorTheme === "white";
   const ink = colorTheme === "gold" ? "#241707" : "#17202b";
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[1.15rem] border p-[7%]" style={{ background: backBackgrounds[colorTheme], borderColor: lightTheme ? "rgba(71,85,105,.25)" : colorTheme === "metallic-black" ? "rgba(0,200,255,.55)" : "rgba(255,255,255,.2)", color: lightTheme ? ink : "#ffffff", ...(colorTheme === "metallic-black" ? { boxShadow: "0 0 26px rgba(0,170,255,.35)" } : {}) }}>
+    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[1.15rem] border p-[7%]" style={{ background: backBackgrounds[colorTheme], borderColor: lightTheme ? "rgba(71,85,105,.25)" : colorTheme === "metallic-black" ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.2)", color: lightTheme ? ink : "#ffffff", ...(colorTheme === "metallic-black" ? { boxShadow: "0 18px 40px -18px rgba(0,0,0,.6)" } : {}) }}>
       <div className="absolute left-[7%] top-[8%] flex items-center gap-2 opacity-100">
         <img src="/brand/touchcard-mark.svg" alt="Logo TouchCard" className="h-5 w-5" style={{ filter: lightTheme ? "grayscale(1) brightness(.45)" : colorTheme === "metallic-black" ? "none" : "grayscale(1) brightness(2)" }}/>
         <span className="flex flex-col leading-[.92]"><span className="text-xs font-black tracking-[-.04em]" style={{ color: lightTheme ? "rgba(36,23,7,.78)" : "#d0d5dc" }}>TouchCard</span><span className="mt-1 text-[8px] font-medium tracking-[.04em]" style={{ color: lightTheme ? "rgba(36,23,7,.68)" : "#aeb7c4" }}>Business</span></span>
