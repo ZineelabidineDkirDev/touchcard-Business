@@ -103,10 +103,11 @@ function HeroCardFace({ tone }: { tone: "ink" | "lime" }) {
   const ink = tone === "ink";
   return (
     <div className={`relative aspect-[1.586/1] w-full overflow-hidden rounded-[22px] p-[6%] shadow-[0_40px_70px_-24px_rgba(10,7,3,.55)] ${ink ? "text-white" : "text-[#0A0703]"}`}
-      style={{ background: ink ? "linear-gradient(135deg,#1a1510 0%,#0A0703 55%,#050301 100%)" : LIME }}>
+      style={{ background: ink ? "radial-gradient(90% 80% at 100% 100%, rgba(1,53,180,.55), transparent 60%), linear-gradient(135deg,#1a1510 0%,#0A0703 55%,#050301 100%)" : LIME }}>
       <svg aria-hidden="true" viewBox="0 0 240 160" fill="none" className={`absolute right-0 top-0 w-[55%] ${ink ? "text-white" : "text-[#0A0703]"}`}>
+        <defs><linearGradient id="heroWave" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2E6BFF" /><stop offset="1" stopColor="#6A4DF4" /></linearGradient></defs>
         {Array.from({ length: 12 }, (_, i) => (
-          <path key={i} d={`M ${112 + i * 8} -12 C ${82 + i * 7} 34, ${145 + i * 5} 83, 252 ${82 + i * 7}`} stroke="currentColor" strokeWidth="1" opacity={ink ? 0.35 : 0.3} />
+          <path key={i} d={`M ${112 + i * 8} -12 C ${82 + i * 7} 34, ${145 + i * 5} 83, 252 ${82 + i * 7}`} stroke={ink ? "url(#heroWave)" : "currentColor"} strokeWidth="1" opacity={ink ? 0.9 : 0.3} />
         ))}
       </svg>
       <div className="relative flex h-full flex-col justify-between">
@@ -119,7 +120,7 @@ function HeroCardFace({ tone }: { tone: "ink" | "lime" }) {
             <p className="text-[clamp(.45rem,.7vw,.65rem)] font-medium tracking-[.2em] opacity-55">{t("mockCardLabel")}</p>
             <p className="mt-1 text-[clamp(.9rem,1.7vw,1.35rem)] font-semibold tracking-tight">Votre nom</p>
           </div>
-          <FeatureIcon name="nfc" className="h-[1.6rem] w-[1.6rem] opacity-80" />
+          <span className="flex h-9 w-9 items-center justify-center rounded-full text-white" style={{ background: "linear-gradient(135deg,#0135B4,#6A4DF4)" }}><FeatureIcon name="nfc" className="h-5 w-5" /></span>
         </div>
       </div>
     </div>
@@ -141,7 +142,7 @@ function HeroCards() {
       </motion.div>
       <motion.div aria-hidden="true" className="absolute bottom-[8%] left-1/2 z-20 hidden -translate-x-1/2 items-center gap-3 rounded-2xl bg-white p-3.5 pr-5 shadow-[0_18px_40px_-14px_rgba(10,7,3,.3)] ring-1 ring-black/5 sm:flex"
         animate={reduce ? undefined : { y: [0, -8, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}>
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: LIME }}><FeatureIcon name="user-check" /></span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl text-white" style={{ background: "linear-gradient(135deg,#0135B4,#6A4DF4)" }}><FeatureIcon name="user-check" /></span>
         <span><span className="block text-xs font-semibold text-[#0A0703]">{t("mockContactSaved")}</span><span className="block text-[11px] text-[#6F6B63]">{t("mockNewLead")}</span></span>
       </motion.div>
     </div>
@@ -270,6 +271,7 @@ export function LandingPage({ userName }: { userName?: string | null }) {
           </motion.div>
           <HeroCards />
         </div>
+        <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-24 h-[420px] w-[420px] rounded-full opacity-[.16] blur-3xl" style={{ background: "#0135B4" }} />
       </section>
 
       {/* activité connectée */}
