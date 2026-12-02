@@ -97,90 +97,52 @@ function PillLink({ href, children, variant = "lime", onClick, className = "" }:
   );
 }
 
-/* ---------- hero 3D card ---------- */
-function HeroCard() {
+/* ---------- hero 3D cards ---------- */
+function HeroCardFace({ tone }: { tone: "ink" | "lime" }) {
   const { t } = useI18n();
-  const reduce = useReducedMotion();
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const sx = useSpring(mx, { stiffness: 120, damping: 18 });
-  const sy = useSpring(my, { stiffness: 120, damping: 18 });
-  const rotY = useTransform(sx, [-0.5, 0.5], [-24, -10]);
-  const rotX = useTransform(sy, [-0.5, 0.5], [12, 4]);
-
+  const ink = tone === "ink";
   return (
-    <div
-      className="relative mx-auto flex aspect-square w-full max-w-[520px] items-center justify-center"
-      onMouseMove={(e) => {
-        if (reduce) return;
-        const r = e.currentTarget.getBoundingClientRect();
-        mx.set((e.clientX - r.left) / r.width - 0.5);
-        my.set((e.clientY - r.top) / r.height - 0.5);
-      }}
-      onMouseLeave={() => { mx.set(0); my.set(0); }}
-    >
-      <motion.div
-        aria-hidden="true"
-        className="absolute inset-[6%] rounded-full"
-        style={{ background: LIME }}
-        initial={reduce ? false : { scale: 0.6, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-      />
-      <motion.div
-        className="relative w-[80%]"
-        style={{ perspective: 1100 }}
-        initial={reduce ? false : { opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.9, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <motion.div animate={reduce ? undefined : { y: [0, -12, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}>
-          <motion.div
-            style={{ rotateY: rotY, rotateX: rotX, rotateZ: -7, transformStyle: "preserve-3d" }}
-            className="relative aspect-[1.586/1] w-full overflow-hidden rounded-[22px] p-6 text-white shadow-[0_40px_70px_-20px_rgba(10,7,3,.55)]"
-          >
-            <div className="absolute inset-0" style={{ background: "linear-gradient(135deg,#1a1510 0%,#0A0703 55%,#050301 100%)" }} />
-            <svg aria-hidden="true" viewBox="0 0 240 160" fill="none" className="absolute right-0 top-0 w-[55%] text-white">
-              {Array.from({ length: 12 }, (_, i) => (
-                <motion.path key={i} d={`M ${112 + i * 8} -12 C ${82 + i * 7} 34, ${145 + i * 5} 83, 252 ${82 + i * 7}`} stroke="currentColor" strokeWidth="1" opacity={0.35}
-                  initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, delay: 0.5 + i * 0.05 }} />
-              ))}
-            </svg>
-            <div className="relative flex h-full flex-col justify-between">
-              <div className="flex items-center gap-2.5">
-                <img src="/brand/touchcard-mark.svg" alt="" className="h-9 w-9 object-contain" />
-                <span className="text-sm font-semibold tracking-tight">TouchCard <span className="text-white/60">Business</span></span>
-              </div>
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="text-[10px] font-medium tracking-[.2em] text-white/50">{t("mockCardLabel")}</p>
-                  <p className="mt-1 text-xl font-semibold tracking-tight">Votre nom</p>
-                </div>
-                <FeatureIcon name="nfc" className="h-8 w-8 text-white/80" />
-              </div>
-            </div>
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[22px] ring-1 ring-inset ring-white/10" />
-          </motion.div>
-        </motion.div>
-      </motion.div>
+    <div className={`relative aspect-[1.586/1] w-full overflow-hidden rounded-[22px] p-[6%] shadow-[0_40px_70px_-24px_rgba(10,7,3,.55)] ${ink ? "text-white" : "text-[#0A0703]"}`}
+      style={{ background: ink ? "linear-gradient(135deg,#1a1510 0%,#0A0703 55%,#050301 100%)" : LIME }}>
+      <svg aria-hidden="true" viewBox="0 0 240 160" fill="none" className={`absolute right-0 top-0 w-[55%] ${ink ? "text-white" : "text-[#0A0703]"}`}>
+        {Array.from({ length: 12 }, (_, i) => (
+          <path key={i} d={`M ${112 + i * 8} -12 C ${82 + i * 7} 34, ${145 + i * 5} 83, 252 ${82 + i * 7}`} stroke="currentColor" strokeWidth="1" opacity={ink ? 0.35 : 0.3} />
+        ))}
+      </svg>
+      <div className="relative flex h-full flex-col justify-between">
+        <div className="flex items-center gap-[3%]">
+          <img src="/brand/touchcard-mark.svg" alt="" className="h-[clamp(26px,3.2vw,44px)] w-auto object-contain" />
+          <span className="text-[clamp(.7rem,1.3vw,1rem)] font-semibold tracking-tight">TouchCard <span className="opacity-60">Business</span></span>
+        </div>
+        <div className="flex items-end justify-between">
+          <div>
+            <p className="text-[clamp(.45rem,.7vw,.65rem)] font-medium tracking-[.2em] opacity-55">{t("mockCardLabel")}</p>
+            <p className="mt-1 text-[clamp(.9rem,1.7vw,1.35rem)] font-semibold tracking-tight">Votre nom</p>
+          </div>
+          <FeatureIcon name="nfc" className="h-[1.6rem] w-[1.6rem] opacity-80" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
-      {/* floating chips */}
-      <motion.div
-        aria-hidden="true"
-        className="absolute -left-2 bottom-[2%] z-10 hidden items-center gap-3 rounded-2xl bg-white p-3.5 pr-5 shadow-[0_18px_40px_-14px_rgba(10,7,3,.3)] ring-1 ring-black/5 sm:flex"
-        animate={reduce ? undefined : { y: [0, -9, 0] }}
-        transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
-      >
+function HeroCards() {
+  const reduce = useReducedMotion();
+  const { t } = useI18n();
+  return (
+    <div className="relative mx-auto mt-14 h-[300px] w-full max-w-[1000px] sm:h-[400px] lg:h-[460px]">
+      <motion.div aria-hidden="true" className="absolute left-1/2 top-[18%] h-[130%] aspect-square -translate-x-1/2 rounded-full" style={{ background: LIME }}
+        initial={reduce ? false : { scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }} />
+      <motion.div className="absolute left-[4%] top-[10%] w-[48%] max-w-[430px]" initial={reduce ? false : { opacity: 0, y: 60, rotate: 0 }} animate={{ opacity: 1, y: 0, rotate: -9 }} transition={{ duration: 0.9, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}>
+        <motion.div animate={reduce ? undefined : { y: [0, -10, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} whileHover={{ scale: 1.04, rotate: 2 }}><HeroCardFace tone="lime" /></motion.div>
+      </motion.div>
+      <motion.div className="absolute right-[4%] top-[2%] z-10 w-[52%] max-w-[470px]" initial={reduce ? false : { opacity: 0, y: 60, rotate: 0 }} animate={{ opacity: 1, y: 0, rotate: 7 }} transition={{ duration: 0.9, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}>
+        <motion.div animate={reduce ? undefined : { y: [0, 10, 0] }} transition={{ duration: 6.5, repeat: Infinity, ease: "easeInOut" }} whileHover={{ scale: 1.04, rotate: -2 }}><HeroCardFace tone="ink" /></motion.div>
+      </motion.div>
+      <motion.div aria-hidden="true" className="absolute bottom-[8%] left-1/2 z-20 hidden -translate-x-1/2 items-center gap-3 rounded-2xl bg-white p-3.5 pr-5 shadow-[0_18px_40px_-14px_rgba(10,7,3,.3)] ring-1 ring-black/5 sm:flex"
+        animate={reduce ? undefined : { y: [0, -8, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}>
         <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: LIME }}><FeatureIcon name="user-check" /></span>
         <span><span className="block text-xs font-semibold text-[#0A0703]">{t("mockContactSaved")}</span><span className="block text-[11px] text-[#6F6B63]">{t("mockNewLead")}</span></span>
-      </motion.div>
-      <motion.div
-        aria-hidden="true"
-        className="absolute right-0 top-[10%] z-10 hidden items-center gap-2 rounded-full bg-[#0A0703] px-4 py-2.5 text-xs font-semibold text-white shadow-xl sm:flex"
-        animate={reduce ? undefined : { y: [0, 8, 0] }}
-        transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <FeatureIcon name="qr" className="h-4 w-4 text-[#D7FF08]" />{t("mockNfcQr")}
       </motion.div>
     </div>
   );
@@ -197,9 +159,6 @@ export function LandingPage({ userName }: { userName?: string | null }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [pricingIndex, setPricingIndex] = useState(0);
-  const [perView, setPerView] = useState(3);
-  const maxIndex = Math.max(0, 4 - perView);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -207,17 +166,6 @@ export function LandingPage({ userName }: { userName?: string | null }) {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-  useEffect(() => {
-    const update = () => {
-      const n = window.innerWidth >= 1280 ? 3 : window.innerWidth >= 640 ? 2 : 1;
-      setPerView(n);
-      setPricingIndex((c) => Math.min(c, Math.max(0, 4 - n)));
-    };
-    update();
-    window.addEventListener("resize", update, { passive: true });
-    return () => window.removeEventListener("resize", update);
-  }, []);
-
   const ctaHref = userName ? "/dashboard" : "/demande";
   const nav: [string, string][] = [["#solutions", t("navSolutions")], ["#experience", t("navPlatform")], ["#fonctionnement", t("navHow")], ["#demo", t("navDemo")], ["#tarifs", t("navPricing")], ["#faq", t("navFaq")]];
 
@@ -230,11 +178,19 @@ export function LandingPage({ userName }: { userName?: string | null }) {
   }));
   const steps = [1, 2, 3].map((n) => ({ title: t(`step${n}Title` as never), desc: t(`step${n}Desc` as never), icon: ["contact", "phone", "user-check"][n - 1] }));
   const faqs = [1, 2, 3, 4, 5, 6].map((n) => ({ q: t(`faqQ${n}` as never), a: t(`faqA${n}` as never) }));
-  const plans = [
-    { name: t("eBusinessName"), type: t("eBusinessType"), desc: t("eBusinessDesc"), price: "399 DH", cardType: "e-business", features: ["Profil professionnel complet", "Coordonnées, liens et services digitaux", "Partage NFC et QR code"], highlight: true },
-    { name: t("cardContactName"), type: t("cardContactType"), desc: t("cardContactDesc"), price: "149 DH", cardType: "contact", features: [t("contactDetails"), t("quickSharing"), t("easySaving")] },
-    { name: t("cardGoogleName"), type: t("cardGoogleType"), desc: t("cardGoogleDesc"), price: "199 DH", cardType: "google-review", features: [t("googlePageAccess"), t("oneTapSharing"), t("reviewRequests")] },
-    { name: t("customCardName"), type: t("cardCustomType"), desc: t("customCardDescription"), price: "499 DH", cardType: "service", features: [t("customLogoDesign"), t("tailoredDigitalService"), t("businessTailoredExperience"), t("customNfcCard")] },
+  const tablePlans = [
+    { name: t("cardContactName"), price: "149 DH", cardType: "contact", index: 0, highlight: false },
+    { name: t("cardGoogleName"), price: "199 DH", cardType: "google-review", index: 1, highlight: false },
+    { name: t("eBusinessName"), price: "399 DH", cardType: "e-business", index: 2, highlight: true },
+    { name: t("customCardName"), price: "499 DH", cardType: "service", index: 3, highlight: false },
+  ];
+  const tableRows = [
+    { label: t("contactDetails"), values: [1, 1, 1, 1] },
+    { label: t("quickSharing"), values: [1, 1, 1, 1] },
+    { label: t("googlePageAccess"), values: [0, 1, 1, 1] },
+    { label: t("centralizedContactsTeam"), values: [0, 0, 1, 1] },
+    { label: t("interactionInsights"), values: [0, 0, 1, 1] },
+    { label: t("customLogoDesign"), values: [0, 0, 0, 1] },
   ];
   const tiles = [
     { icon: "contact", label: t("onePresence") },
@@ -260,7 +216,7 @@ export function LandingPage({ userName }: { userName?: string | null }) {
           <div className="flex items-center gap-2.5">
             <button type="button" onClick={() => setLocale(locale === "fr" ? "en" : locale === "en" ? "ar" : "fr")} aria-label={t("language")} className="hidden h-10 rounded-full border border-[#ECEBE6] px-3.5 text-xs font-semibold uppercase transition-colors hover:bg-[#F7F6F2] sm:block">{locale}</button>
             {!userName && <Link href="/login" className="hidden rounded-full border-[1.5px] border-[#0A0703] px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-[#0A0703] hover:text-white sm:inline-flex">{t("navLogin")}</Link>}
-            <Link href={ctaHref} className="group inline-flex max-w-[210px] items-center gap-2 truncate rounded-full px-5 py-2.5 text-sm font-semibold text-[#0A0703] transition-colors hover:bg-[#c4ec00]" style={{ background: LIME }}>
+            <Link href={ctaHref} className="group hidden max-w-[210px] sm:inline-flex items-center gap-2 truncate rounded-full px-5 py-2.5 text-sm font-semibold text-[#0A0703] transition-colors hover:bg-[#c4ec00]" style={{ background: LIME }}>
               <span className="truncate">{userName || t("navCreate")}</span><FeatureIcon name="arrow" className="h-4 w-4 shrink-0" />
             </Link>
             <button type="button" aria-label={menuOpen ? t("menuClose") : t("menuOpen")} onClick={() => setMenuOpen((v) => !v)} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#ECEBE6] xl:hidden">
@@ -268,38 +224,51 @@ export function LandingPage({ userName }: { userName?: string | null }) {
             </button>
           </div>
         </div>
-        <AnimatePresence>
+        </header>
+      <AnimatePresence>
           {menuOpen && (
-            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden border-t border-[#ECEBE6] xl:hidden">
-              <div className="grid gap-1 px-5 py-4 sm:px-8">
-                {nav.map(([href, label]) => <a key={href} href={href} onClick={() => setMenuOpen(false)} className="rounded-2xl px-4 py-3 text-base font-medium hover:bg-[#F7F6F2]">{label}</a>)}
-                {!userName && <Link href="/login" onClick={() => setMenuOpen(false)} className="mt-2 rounded-full border-[1.5px] border-[#0A0703] px-4 py-3 text-center text-sm font-semibold">{t("navLogin")}</Link>}
+            <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.25 }} className="fixed inset-x-0 bottom-0 top-[73px] z-40 flex flex-col overflow-y-auto border-t border-[#ECEBE6] bg-white xl:hidden">
+              <div className="flex-1 px-5 py-2 sm:px-8">
+                {nav.map(([href, label], i) => (
+                  <motion.a key={href} href={href} onClick={() => setMenuOpen(false)} initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * i }} className="flex items-center justify-between border-b border-[#ECEBE6] py-4 text-xl font-medium">
+                    {label}<FeatureIcon name="arrow-right" className="h-5 w-5 text-[#6F6B63]" />
+                  </motion.a>
+                ))}
+              </div>
+              <div className="border-t border-[#ECEBE6] bg-white px-5 pb-6 pt-4 sm:px-8">
+                <div className={`grid gap-3 ${userName ? "grid-cols-1" : "grid-cols-2"}`}>
+                  {!userName && <Link href="/login" onClick={() => setMenuOpen(false)} className="inline-flex items-center justify-center rounded-full border-[1.5px] border-[#0A0703] px-4 py-3.5 text-[15px] font-semibold">{t("navLogin")}</Link>}
+                  <Link href={ctaHref} onClick={() => setMenuOpen(false)} className="inline-flex items-center justify-center gap-1.5 truncate rounded-full px-4 py-3.5 text-[15px] font-semibold text-[#0A0703]" style={{ background: LIME }}><span className="truncate">{userName || t("navCreateShort")}</span><FeatureIcon name="arrow" className="h-4 w-4 shrink-0" /></Link>
+                </div>
+                <div className="mt-4 flex justify-center gap-2">
+                  {(["fr", "en", "ar"] as const).map((l) => (
+                    <button key={l} type="button" onClick={() => setLocale(l)} className={`rounded-full px-4 py-1.5 text-xs font-semibold uppercase ${locale === l ? "bg-[#0A0703] text-[#D7FF08]" : "border border-[#ECEBE6]"}`}>{l}</button>
+                  ))}
+                </div>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-      </header>
+
 
       {/* hero */}
-      <section className="relative px-5 pb-20 pt-32 sm:px-8 lg:pb-28 lg:pt-40">
-        <div className="mx-auto grid max-w-[1360px] items-center gap-12 lg:grid-cols-[1.1fr_.9fr]">
-          <div>
-            <motion.div initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-              <Eyebrow>{t("heroEyebrowPro")}</Eyebrow>
-            </motion.div>
-            <h1 className="mt-7 text-[clamp(2.9rem,8.4vw,5.75rem)] font-medium leading-[1.02] tracking-[-0.05em]">
-              <motion.span className="block" initial={reduce ? false : { opacity: 0, y: 36 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}>{t("heroTitleA")}</motion.span>
-              <motion.span className="mt-1 block" initial={reduce ? false : { opacity: 0, y: 36 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}>
-                <Highlight>{t("heroTitleB")}</Highlight>
-              </motion.span>
-            </h1>
-            <motion.p className="mt-8 max-w-xl text-lg leading-8 text-[#5E5A52]" initial={reduce ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.45 }}>{t("heroDescription")}</motion.p>
-            <motion.div className="mt-9 flex flex-wrap gap-3" initial={reduce ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.6 }}>
-              <PillLink href={ctaHref} variant="lime">{t("navCreateShort")} <FeatureIcon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-1" /></PillLink>
-              <PillLink href="#demo" variant="outline">{t("heroSeeDemo")}</PillLink>
-            </motion.div>
-          </div>
-          <HeroCard />
+      <section className="relative overflow-hidden bg-[#F7F6F2] px-5 pt-32 sm:px-8 lg:pt-40">
+        <div className="mx-auto max-w-[1360px] text-center">
+          <motion.div className="flex justify-center" initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
+            <Eyebrow>{t("heroEyebrowPro")}</Eyebrow>
+          </motion.div>
+          <h1 className="mt-7 text-[clamp(2.7rem,8vw,6rem)] font-medium leading-[1.04] tracking-[-0.05em]">
+            <motion.span className="inline-block" initial={reduce ? false : { opacity: 0, y: 36 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}>{t("heroTitleA")}</motion.span>{" "}
+            <motion.span className="inline-block" initial={reduce ? false : { opacity: 0, y: 36 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}>
+              <Highlight>{t("heroTitleB")}</Highlight>
+            </motion.span>
+          </h1>
+          <motion.p className="mx-auto mt-8 max-w-2xl text-lg leading-8 text-[#5E5A52]" initial={reduce ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.45 }}>{t("heroDescription")}</motion.p>
+          <motion.div className="mt-9 flex flex-wrap justify-center gap-3" initial={reduce ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.6 }}>
+            <PillLink href={ctaHref} variant="lime">{t("navCreateShort")} <FeatureIcon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-1" /></PillLink>
+            <PillLink href="#demo" variant="outline">{t("heroSeeDemo")}</PillLink>
+          </motion.div>
+          <HeroCards />
         </div>
       </section>
 
@@ -415,40 +384,66 @@ export function LandingPage({ userName }: { userName?: string | null }) {
       </section>
 
       {/* tarifs */}
-      <section id="tarifs" className="bg-[#F7F6F2] px-5 py-20 sm:px-8 lg:py-28">
+      <section id="tarifs" className="px-5 py-20 sm:px-8 lg:py-28">
         <div className="mx-auto max-w-[1360px]">
           <Reveal className="mx-auto max-w-3xl text-center">
             <Eyebrow center>{t("nfcPricing")}</Eyebrow>
             <h2 className="mt-6 text-4xl font-medium leading-[1.05] tracking-[-0.04em] sm:text-5xl lg:text-[3.4rem]">{t("chooseCard")}</h2>
             <p className="mt-6 text-lg leading-8 text-[#5E5A52]">{t("cardPriceDesc")}</p>
           </Reveal>
-          <div className="mt-12 flex justify-end gap-3">
-            {[-1, 1].map((d) => (
-              <button key={d} type="button" aria-label={d < 0 ? "Précédent" : "Suivant"} disabled={d < 0 ? pricingIndex === 0 : pricingIndex >= maxIndex} onClick={() => setPricingIndex((v) => Math.min(maxIndex, Math.max(0, v + d)))} className="flex h-11 w-11 items-center justify-center rounded-full border-[1.5px] border-[#0A0703] bg-white transition-colors hover:bg-[#0A0703] hover:text-[#D7FF08] disabled:opacity-30">
-                <FeatureIcon name="arrow-right" className={`h-4 w-4 ${d < 0 ? "rotate-180" : ""}`} />
-              </button>
-            ))}
-          </div>
-          <div className="mt-6 overflow-hidden py-2">
-            <div className="flex items-stretch gap-5 transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)]" style={{ transform: `translateX(${(locale === "ar" ? 1 : -1) * pricingIndex * (100 / perView)}%)` }}>
-              {plans.map((p) => (
-                <motion.article key={p.name} whileHover={{ y: -8 }} transition={{ type: "spring", stiffness: 260, damping: 22 }} style={{ flex: `0 0 calc((100% - ${(perView - 1) * 20}px) / ${perView})` }} className={`flex flex-col rounded-[28px] p-7 ${p.highlight ? "bg-[#0A0703] text-white" : "border border-[#ECEBE6] bg-white"}`}>
-                  <div className="mx-auto mb-6 aspect-[1.586/1] w-full max-w-[290px]"><InteractiveNfcCard title={p.name} size="pricing" cardType={p.cardType} /></div>
-                  <span className={`self-start rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${p.highlight ? "text-[#0A0703]" : "bg-[#F7F6F2] text-[#5E5A52]"}`} style={p.highlight ? { background: LIME } : undefined}>{p.type}</span>
-                  <h3 className="mt-4 text-2xl font-semibold tracking-tight">{p.name}</h3>
-                  <p className={`mt-2 min-h-[84px] text-sm leading-6 ${p.highlight ? "text-white/65" : "text-[#5E5A52]"}`}>{p.desc}</p>
-                  <p className="mt-3 text-4xl font-semibold tracking-tight">{p.price}</p>
-                  <ul className="mt-5 flex-1 space-y-2.5">
-                    {p.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2.5 text-sm"><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#0A0703]" style={{ background: LIME }}><FeatureIcon name="check" className="h-3 w-3" /></span>{f}</li>
-                    ))}
-                  </ul>
-                  <div className="mt-7"><PillLink href="/demande" variant={p.highlight ? "lime" : "outline"} className="w-full">{p.name} <FeatureIcon name="arrow" className="h-4 w-4" /></PillLink></div>
-                </motion.article>
+
+          {/* desktop / tablet : tableau comparatif */}
+          <Reveal className="mt-14 hidden md:block">
+            <div className="grid" style={{ gridTemplateColumns: "minmax(170px,1.15fr) repeat(4, minmax(0,1fr))" }}>
+              <div />
+              {tablePlans.map((p) => (
+                <div key={p.name} className={`px-2 pb-6 pt-8 text-center ${p.highlight ? "rounded-t-[28px] bg-[#0A0703] text-white" : ""}`}>
+                  <motion.div whileHover={reduce ? undefined : { y: -6, rotate: -2 }} transition={{ type: "spring", stiffness: 260, damping: 20 }} className="mx-auto mb-5 aspect-[1.586/1] w-full max-w-[250px] [perspective:900px]">
+                    <div style={{ transform: "rotateY(-14deg) rotateX(6deg) rotateZ(-3deg)" }} className="h-full w-full"><InteractiveNfcCard title={p.name} size="pricing" cardType={p.cardType} /></div>
+                  </motion.div>
+                  {p.highlight && <span className="mb-2 inline-block rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#0A0703]" style={{ background: LIME }}>{t("popular")}</span>}
+                  <p className="text-xl font-semibold tracking-tight">{p.name}</p>
+                  <p className="mt-1 text-[2rem] font-semibold tracking-[-0.03em]">{p.price}</p>
+                </div>
+              ))}
+              {tableRows.map((row) => (
+                <div key={row.label} className="contents">
+                  <div className="flex items-center border-t border-[#ECEBE6] py-4 pr-4 text-[15px] font-medium">{row.label}</div>
+                  {row.values.map((v, i) => (
+                    <div key={i} className={`flex items-center justify-center border-t py-4 ${tablePlans[i].highlight ? "border-white/10 bg-[#0A0703] text-white" : "border-[#ECEBE6]"}`}>
+                      {v ? <span className="flex h-6 w-6 items-center justify-center rounded-full text-[#0A0703]" style={{ background: LIME }}><FeatureIcon name="check" className="h-3.5 w-3.5" /></span> : <span className="opacity-30">—</span>}
+                    </div>
+                  ))}
+                </div>
+              ))}
+              <div className="border-t border-[#ECEBE6]" />
+              {tablePlans.map((p) => (
+                <div key={p.name} className={`flex items-start justify-center px-3 pb-8 pt-6 ${p.highlight ? "rounded-b-[28px] bg-[#0A0703]" : "border-t border-[#ECEBE6]"}`}>
+                  <PillLink href="/demande" variant={p.highlight ? "lime" : "outline"} className="!px-5 !py-3 !text-sm">{t("choosePlan")} <FeatureIcon name="arrow" className="h-4 w-4" /></PillLink>
+                </div>
               ))}
             </div>
+          </Reveal>
+
+          {/* mobile : une carte par offre */}
+          <div className="mt-12 grid gap-5 md:hidden">
+            {tablePlans.map((p) => (
+              <Reveal key={p.name}>
+                <article className={`rounded-[28px] p-6 ${p.highlight ? "bg-[#0A0703] text-white" : "border border-[#ECEBE6] bg-white"}`}>
+                  <div className="mx-auto mb-5 aspect-[1.586/1] w-full max-w-[260px] [perspective:900px]"><div style={{ transform: "rotateY(-12deg) rotateX(5deg) rotateZ(-3deg)" }} className="h-full w-full"><InteractiveNfcCard title={p.name} size="pricing" cardType={p.cardType} /></div></div>
+                  <div className="flex items-baseline justify-between gap-3"><h3 className="text-2xl font-semibold tracking-tight">{p.name}</h3>{p.highlight && <span className="rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#0A0703]" style={{ background: LIME }}>{t("popular")}</span>}</div>
+                  <p className="mt-1 text-4xl font-semibold tracking-[-0.03em]">{p.price}</p>
+                  <ul className="mt-5 space-y-2.5">
+                    {tableRows.filter((r) => r.values[p.index]).map((r) => (
+                      <li key={r.label} className="flex items-start gap-2.5 text-sm"><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#0A0703]" style={{ background: LIME }}><FeatureIcon name="check" className="h-3 w-3" /></span>{r.label}</li>
+                    ))}
+                  </ul>
+                  <div className="mt-6"><PillLink href="/demande" variant={p.highlight ? "lime" : "outline"} className="w-full">{t("choosePlan")} <FeatureIcon name="arrow" className="h-4 w-4" /></PillLink></div>
+                </article>
+              </Reveal>
+            ))}
           </div>
-          <p className="mt-8 text-center text-sm leading-6 text-[#6F6B63]">{t("pricingNote")}</p>
+          <p className="mt-10 text-center text-sm leading-6 text-[#6F6B63]">{t("pricingNote")}</p>
         </div>
       </section>
 
