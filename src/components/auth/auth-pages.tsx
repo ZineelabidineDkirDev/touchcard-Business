@@ -37,9 +37,9 @@ const COPY = {
       strength: "Force", levels: ["—", "Faible", "Moyen", "Bon", "Excellent"],
       error: "Vérifiez que le mot de passe respecte les règles et que les deux saisies sont identiques.",
       submit: "Activer mon compte", already: "Déjà activé\u00a0?", signIn: "Se connecter",
-      sideChip: "Compte créé", sideTitle: "Votre compte est presque prêt.", sideText: "Il ne reste qu’à choisir votre mot de passe. Votre espace s’ouvrira après le paiement et la validation de votre demande.",
-      sideSteps: ["Demande envoyée", "Compte créé par TouchCard", "Activez votre compte"],
-      doneTitle: "Compte activé.", doneText: "Votre mot de passe est enregistré. Suivez l’avancement de votre demande jusqu’à l’ouverture de votre espace.", doneBtn: "Suivre ma demande",
+      sideChip: "Demande validée", sideTitle: "Votre espace est prêt.", sideText: "Il ne reste qu’à choisir votre mot de passe pour activer votre compte.",
+      sideSteps: ["Demande envoyée", "Espace configuré par TouchCard", "Activez votre compte"],
+      doneTitle: "Compte activé.", doneText: "Bienvenue dans votre espace TouchCard Business.", doneBtn: "Accéder à mon espace",
       footer: "Page d’activation personnelle. Ne partagez jamais votre mot de passe.",
     },
     forgot: {
@@ -56,11 +56,12 @@ const COPY = {
     pending: {
       logout: "Se déconnecter", kicker: "Votre demande",
       titleA: "Votre espace se prépare,", titleCorrection: "Une précision est nécessaire,",
-      intro: "Votre compte est créé et votre mot de passe est enregistré. Votre espace client s’ouvre après le paiement et la validation de votre demande par l’équipe TouchCard.",
+      intro: "Votre demande est bien reçue. Réglez votre carte sur WhatsApp : dès confirmation du paiement, l’équipe TouchCard valide votre demande et crée votre espace.",
+      introPaid: "Paiement reçu, merci ! L’équipe TouchCard valide votre demande et crée votre espace dans l’heure.",
       introApproved: "Votre demande est validée. Votre espace client est en cours de création et s’ouvrira automatiquement.",
       introCorrection: "Notre équipe a besoin d’une précision pour poursuivre l’étude de votre demande. Consultez le message ci-dessous et répondez-nous sur WhatsApp.",
       note: "Message de l’équipe TouchCard", reqNo: "N° de demande", card: "Carte",
-      steps: [["Demande envoyée", "Reçue par notre équipe"], ["Mot de passe personnel", "Compte sécurisé"], ["Paiement sur WhatsApp", "Confirmé par notre équipe"], ["Validation TouchCard", "Vérification de la demande"], ["Espace activé", "Accès à votre tableau de bord"]],
+      steps: [["Demande envoyée", "Reçue par notre équipe"], ["Paiement sur WhatsApp", "Confirmé par notre équipe"], ["Validation TouchCard", "Vérification de la demande"], ["Création de votre espace", "1 heure maximum"], ["Activation du compte", "Votre mot de passe personnel"]],
       done: "Terminé", current: "En cours", next: "À venir",
       delayKicker: "Création de votre espace", delay: "1 heure maximum", delayText: "Votre espace est généré automatiquement dans l’heure qui suit la validation.",
       delayCorrection: "Le traitement reprend dès réception de votre réponse.",
@@ -92,9 +93,9 @@ const COPY = {
       strength: "Strength", levels: ["—", "Weak", "Fair", "Good", "Excellent"],
       error: "Check that the password follows the rules and that both entries match.",
       submit: "Activate my account", already: "Already activated?", signIn: "Log in",
-      sideChip: "Account created", sideTitle: "Your account is almost ready.", sideText: "All that's left is to choose your password. Your workspace opens after payment and approval of your request.",
-      sideSteps: ["Request sent", "Account created by TouchCard", "Activate your account"],
-      doneTitle: "Account activated.", doneText: "Your password is saved. Follow your request until your workspace opens.", doneBtn: "Track my request",
+      sideChip: "Request approved", sideTitle: "Your workspace is ready.", sideText: "All that's left is to choose your password to activate your account.",
+      sideSteps: ["Request sent", "Workspace set up by TouchCard", "Activate your account"],
+      doneTitle: "Account activated.", doneText: "Welcome to your TouchCard Business workspace.", doneBtn: "Go to my workspace",
       footer: "Personal activation page. Never share your password.",
     },
     forgot: {
@@ -111,11 +112,12 @@ const COPY = {
     pending: {
       logout: "Log out", kicker: "Your request",
       titleA: "Your workspace is on its way,", titleCorrection: "We need one detail,",
-      intro: "Your account is created and your password is saved. Your client workspace opens after payment and approval of your request by the TouchCard team.",
+      intro: "Your request is received. Pay for your card on WhatsApp: once payment is confirmed, the TouchCard team approves your request and creates your workspace.",
+      introPaid: "Payment received, thank you! The TouchCard team approves your request and creates your workspace within the hour.",
       introApproved: "Your request is approved. Your client workspace is being created and will open automatically.",
       introCorrection: "Our team needs one detail to continue reviewing your request. Read the message below and reply on WhatsApp.",
       note: "Message from the TouchCard team", reqNo: "Request no.", card: "Card",
-      steps: [["Request sent", "Received by our team"], ["Personal password", "Account secured"], ["Payment on WhatsApp", "Confirmed by our team"], ["TouchCard approval", "Request review"], ["Workspace active", "Access to your dashboard"]],
+      steps: [["Request sent", "Received by our team"], ["Payment on WhatsApp", "Confirmed by our team"], ["TouchCard approval", "Request review"], ["Workspace creation", "1 hour maximum"], ["Account activation", "Your personal password"]],
       done: "Done", current: "In progress", next: "Upcoming",
       delayKicker: "Workspace creation", delay: "1 hour maximum", delayText: "Your workspace is generated automatically within an hour of approval.",
       delayCorrection: "Processing resumes as soon as we receive your answer.",
@@ -147,9 +149,9 @@ const COPY = {
       strength: "القوة", levels: ["—", "ضعيفة", "متوسطة", "جيدة", "ممتازة"],
       error: "تحقق من أن كلمة المرور تحترم القواعد وأن الإدخالين متطابقان.",
       submit: "تفعيل حسابي", already: "تم التفعيل مسبقاً؟", signIn: "تسجيل الدخول",
-      sideChip: "تم إنشاء الحساب", sideTitle: "حسابك جاهز تقريباً.", sideText: "لم يتبقَّ سوى اختيار كلمة المرور. تُفتح مساحتك بعد الدفع والموافقة على طلبك.",
-      sideSteps: ["تم إرسال الطلب", "أنشأ TouchCard حسابك", "فعّل حسابك"],
-      doneTitle: "تم تفعيل الحساب.", doneText: "تم حفظ كلمة مرورك. تابع تقدم طلبك حتى فتح مساحتك.", doneBtn: "متابعة طلبي",
+      sideChip: "تمت الموافقة على الطلب", sideTitle: "مساحتك جاهزة.", sideText: "لم يتبقَّ سوى اختيار كلمة المرور لتفعيل حسابك.",
+      sideSteps: ["تم إرسال الطلب", "جهّز TouchCard مساحتك", "فعّل حسابك"],
+      doneTitle: "تم تفعيل الحساب.", doneText: "مرحباً بك في مساحتك على TouchCard Business.", doneBtn: "الدخول إلى مساحتي",
       footer: "صفحة تفعيل شخصية. لا تشارك كلمة مرورك أبداً.",
     },
     forgot: {
@@ -166,11 +168,12 @@ const COPY = {
     pending: {
       logout: "تسجيل الخروج", kicker: "طلبك",
       titleA: "مساحتك قيد التجهيز،", titleCorrection: "نحتاج إلى توضيح،",
-      intro: "تم إنشاء حسابك وحفظ كلمة مرورك. تُفتح مساحتك بعد الدفع والموافقة على طلبك من فريق TouchCard.",
+      intro: "تم استلام طلبك. ادفع ثمن بطاقتك عبر واتساب: بمجرد تأكيد الدفع، يوافق فريق TouchCard على طلبك وينشئ مساحتك.",
+      introPaid: "تم استلام الدفع، شكراً! يوافق فريق TouchCard على طلبك وينشئ مساحتك خلال ساعة.",
       introApproved: "تمت الموافقة على طلبك. يتم إنشاء مساحتك وستُفتح تلقائياً.",
       introCorrection: "يحتاج فريقنا إلى توضيح لمتابعة دراسة طلبك. اطلع على الرسالة أدناه وأجبنا على واتساب.",
       note: "رسالة من فريق TouchCard", reqNo: "رقم الطلب", card: "بطاقة",
-      steps: [["تم إرسال الطلب", "استلمه فريقنا"], ["كلمة المرور الشخصية", "حساب مؤمَّن"], ["الدفع عبر واتساب", "يؤكده فريقنا"], ["موافقة TouchCard", "مراجعة الطلب"], ["تفعيل المساحة", "الوصول إلى لوحة التحكم"]],
+      steps: [["تم إرسال الطلب", "استلمه فريقنا"], ["الدفع عبر واتساب", "يؤكده فريقنا"], ["موافقة TouchCard", "مراجعة الطلب"], ["إنشاء مساحتك", "ساعة واحدة كحد أقصى"], ["تفعيل الحساب", "كلمة المرور الشخصية"]],
       done: "تم", current: "جارٍ", next: "لاحقاً",
       delayKicker: "إنشاء مساحتك", delay: "ساعة واحدة كحد أقصى", delayText: "تُنشأ مساحتك تلقائياً خلال ساعة من الموافقة.",
       delayCorrection: "تُستأنف المعالجة فور استلام ردك.",
@@ -512,7 +515,7 @@ export function ActivationView({ email, firstName }: { email?: string; firstName
                 <motion.span initial={reduce ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: [0.6, 1.08, 1], opacity: 1 }} transition={{ duration: 0.45, ease: EASE }} className="inline-flex h-24 w-24 items-center justify-center rounded-full bg-[#D7FF08]"><I d={CHECK} className="h-11 w-11" /></motion.span>
                 <Rise i={0}><h1 className="mt-6 text-[44px] font-semibold tracking-[-0.04em]">{a.doneTitle}</h1></Rise>
                 <Rise i={1}><p className="mt-3 text-[17px] leading-[1.6] text-[#5E5A52]">{a.doneText}</p></Rise>
-                <Rise i={2}><Link href="/account-pending" className={`${btnInk} mt-7`}>{a.doneBtn}<I d={ARROW} className="h-[18px] w-[18px] rtl:-scale-x-100" /></Link></Rise>
+                <Rise i={2}><Link href="/dashboard" className={`${btnInk} mt-7`}>{a.doneBtn}<I d={ARROW} className="h-[18px] w-[18px] rtl:-scale-x-100" /></Link></Rise>
               </div>
             ) : (
               <div className="flex flex-col gap-5">
@@ -589,7 +592,7 @@ export function ForgotPasswordView() {
 /* Page d'attente (compte créé, espace pas encore ouvert)              */
 /* ------------------------------------------------------------------ */
 export type PendingData = {
-  name: string; requestId: string; status: string; adminNotes: string | null; cardType: string | null; blocked: boolean;
+  name: string; requestId: string; status: string; adminNotes: string | null; cardType: string | null; blocked: boolean; paymentStatus?: string | null;
 };
 
 export function PendingView({ data }: { data: PendingData }) {
@@ -599,8 +602,9 @@ export function PendingView({ data }: { data: PendingData }) {
   const next = (locale === "fr" ? "en" : locale === "en" ? "ar" : "fr") as L;
   const correction = data.status === "correction_requested";
   const approved = ["approved", "in_production", "completed"].includes(data.status);
-  // Étape en cours : 2 = paiement et étude de la demande, 4 = création de l'espace (après validation)
-  const current = approved ? 4 : 2;
+  const paid = approved || data.paymentStatus === "paid";
+  // Ordre de la maquette : demande → paiement → validation → création de l'espace → activation du compte
+  const current = approved ? 3 : paid ? 2 : 1;
   const ref = `TC-${data.requestId.slice(0, 8).toUpperCase()}`;
   const cardName = data.cardType ? CARD_NAMES[data.cardType] ?? "" : "";
   const price = data.cardType ? PRICES[data.cardType] ?? "" : "";
@@ -648,7 +652,7 @@ export function PendingView({ data }: { data: PendingData }) {
                 {correction ? p.titleCorrection : p.titleA} <Highlight delay={0.4}>{data.name}.</Highlight>
               </motion.h1>
               <motion.p initial={reduce ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.16, ease: EASE }}
-                className="mt-5 max-w-[640px] text-[17px] leading-[1.6] text-[#5E5A52] sm:text-[19px]">{correction ? p.introCorrection : approved ? p.introApproved : p.intro}</motion.p>
+                className="mt-5 max-w-[640px] text-[17px] leading-[1.6] text-[#5E5A52] sm:text-[19px]">{correction ? p.introCorrection : approved ? p.introApproved : paid ? p.introPaid : p.intro}</motion.p>
 
               <div className="mt-10 grid items-start gap-5 lg:grid-cols-[1.35fr_1fr]">
                 {/* suivi de la demande */}
@@ -694,7 +698,7 @@ export function PendingView({ data }: { data: PendingData }) {
                       <p className="mt-4 max-w-[260px] text-[15px] leading-[1.6] text-white/70">{correction ? p.delayCorrection : p.delayText}</p>
                     </div>
                   </motion.div>
-                  {!approved && (
+                  {!paid && (
                     <motion.div initial={reduce ? false : { opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.4, ease: EASE }} className="rounded-[28px] border border-[#ECEBE6] p-6 sm:rounded-[32px] sm:p-7">
                       <div className="flex items-start justify-between gap-4">
                         <h2 className="text-[22px] font-semibold tracking-[-0.02em]">{p.payTitle}</h2>

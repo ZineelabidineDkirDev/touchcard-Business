@@ -1,13 +1,11 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { signOut } from "@/app/actions/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
-import { LanguageSwitcher } from "@/i18n/provider";
-import { DashboardNavigation, DashboardLogoutLabel } from "@/components/dashboard/dashboard-navigation";
-import { DashboardTopbar } from "@/components/dashboard/dashboard-topbar";
+import { clientDestination } from "@/lib/auth/client-flow";
+import { AdminShell } from "@/components/dashboard/admin-shell";
+import { adminStatusKey, CARD_PRICES, formatDh } from "@/lib/admin/request-status";
 import { ClientDashboardShell } from "@/components/dashboard/client-dashboard-shell";
 
 function DashboardLoading() {
@@ -24,9 +22,8 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
   const isSuperAdmin = isPlatformSuperAdmin(user.email);
   if (!isSuperAdmin) {
     const { data: clientRequest } = await supabase.from("prospect_requests").select("status, password_initialized, client_access_enabled").eq("user_id", user.id).maybeSingle();
-    if (clientRequest && ["rejected", "cancelled"].includes(clientRequest.status)) redirect("/account-pending?blocked=1");
-    if (clientRequest && !clientRequest.password_initialized) redirect("/setup-password");
-    if (clientRequest && !clientRequest.client_access_enabled) redirect("/account-pending");
+    const destination = clientDestination(clientRequest);
+    if (destination !== "/dashboard") redirect(destination);
   }
   const { data: membership } = await supabase.from("organization_members").select("organization_id").eq("user_id", user.id).limit(1).maybeSingle();
   let enabledModules: string[] = [];
@@ -58,22 +55,22 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
     );
   }
 
-  return (
-    <div className="min-h-screen bg-slate-50 lg:flex">
-      <aside className="w-full border-b border-slate-200 bg-white p-5 lg:fixed lg:inset-y-0 lg:w-64 lg:border-b-0 lg:border-r">
-        <Link href="/" className="inline-flex items-center gap-3" aria-label="TouchCard Business - accueil"><img src="/brand/touchcard-mark.svg" alt="" className="h-11 w-11 object-contain"/><span className="flex flex-col leading-none"><strong className="text-2xl font-black tracking-tight text-slate-950">TouchCard</strong><span className="mt-1 text-[11px] font-semibold tracking-[.18em] text-slate-500">BUSINESS</span></span></Link>
-        <p className="mt-2 text-[10px] font-semibold uppercase tracking-[.16em] text-slate-400">Business workspace</p>
-        <div className="mt-4"><LanguageSwitcher /></div>
-        <DashboardNavigation isSuperAdmin={true} enabledModules={enabledModules} hasWorkspaceConfig={hasWorkspaceConfig} hiddenModules={hiddenModules} />
-        <div className="mt-8 border-t border-slate-100 pt-5 lg:absolute lg:inset-x-5 lg:bottom-6">
-          <p className="truncate text-sm font-semibold text-slate-800">{String(user.user_metadata.full_name || user.email)}</p>
-          <p className="mt-1 truncate text-xs text-slate-400">{user.email}</p>
-          <form action={signOut}><button className="mt-4 text-sm font-semibold text-rose-600"><DashboardLogoutLabel /></button></form>
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1 p-4 sm:p-7 lg:ml-64"><DashboardTopbar name={clientDisplayName} email={user.email || ""} avatarUrl={String(user.user_metadata.avatar_url || "")} notificationsEnabled={preferences.notifications_enabled ?? true} isSuperAdmin={true} />{children}</main>
-    </div>
-  );
+  const [{ data: adminRequests }, { count: pendingDesigns }] = await Promise.all([
+    supabase.from("prospect_requests").select("*"),
+    supabase.from("card_design_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+  ]);
+  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+  const requests = (adminRequests ?? []) as { status: string; payment_status?: string | null; paid_at?: string | null; card_type: string; client_access_enabled?: boolean | null }[];
+  const paidThisMonth = requests.filter((r) => r.paid_at && new Date(r.paid_at) >= monthStart);
+  const counts = {
+    newRequests: requests.filter((r) => adminStatusKey(r) === "new").length,
+    pendingPayments: requests.filter((r) => adminStatusKey(r) === "pay").length,
+    pendingDesigns: pendingDesigns ?? 0,
+    monthRevenue: formatDh(paidThisMonth.reduce((sum, r) => sum + (CARD_PRICES[r.card_type] ?? 0), 0)),
+    monthPayments: paidThisMonth.length,
+  };
+
+  return <AdminShell counts={counts} name={String(user.user_metadata.full_name || user.email || "")}>{children}</AdminShell>;
 }
 
 export default function DashboardLayout({ children }: Readonly<{ children: React.ReactNode }>) {

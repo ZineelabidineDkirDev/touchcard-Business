@@ -153,6 +153,31 @@ export async function updateProspectStatus(formData: FormData) {
   revalidatePath("/dashboard");
 }
 
+export async function updateProspectPayment(formData: FormData) {
+  const id = String(formData.get("id") ?? "").trim();
+  const payment = String(formData.get("payment") ?? "");
+  if (!id || !["not_requested", "pending", "paid"].includes(payment)) return;
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || !isPlatformSuperAdmin(user.email)) return;
+
+  const now = new Date().toISOString();
+  const { error } = await supabase.from("prospect_requests").update({
+    payment_status: payment,
+    ...(payment === "pending" ? { payment_requested_at: now } : {}),
+    ...(payment === "paid" ? { paid_at: now } : {}),
+    ...(payment === "not_requested" ? { paid_at: null, payment_requested_at: null } : {}),
+    updated_at: now,
+  }).eq("id", id);
+  if (error) {
+    console.error("Prospect payment update failed", { id, error });
+    redirect(`/dashboard/prospects?sel=${id}&payment_error=1`);
+  }
+  revalidatePath("/dashboard/prospects");
+  revalidatePath("/account-pending");
+}
+
 export async function activateProspectClientAccess(formData: FormData) {
   const id = String(formData.get("id") ?? "").trim();
   if (!id) return;

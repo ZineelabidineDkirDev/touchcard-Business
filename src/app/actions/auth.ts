@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { clientDestination } from "@/lib/auth/client-flow";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
 
 export type AuthState = { error?: string; success?: string };
@@ -49,9 +50,7 @@ export async function signIn(_state: AuthState, formData: FormData): Promise<Aut
     if (user && !isPlatformSuperAdmin(user.email)) {
       const { data: clientRequest } = await supabase.from("prospect_requests")
         .select("status,password_initialized,client_access_enabled").eq("user_id", user.id).maybeSingle();
-      if (clientRequest && ["rejected", "cancelled"].includes(clientRequest.status)) destination = "/account-pending?blocked=1";
-      else if (clientRequest && !clientRequest.password_initialized) destination = "/setup-password";
-      else if (clientRequest && !clientRequest.client_access_enabled) destination = "/account-pending";
+      destination = clientDestination(clientRequest);
     }
   } catch (error) {
     return { error: getSafeAuthError(error) };

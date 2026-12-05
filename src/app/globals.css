@@ -132,6 +132,8 @@ html[data-theme="dark"] nav a:not(.bg-indigo-600):hover { background: rgba(255, 
 
 /* Éditeur de sections : laisse les classes Tailwind (taille, graisse) s'appliquer aux boutons */
 .tc-revert-font button { font: revert-layer; }
+/* Espace admin : mêmes règles pour boutons et champs */
+.tc-admin button, .tc-admin input, .tc-admin select, .tc-admin textarea { font: revert-layer; }
 .tc-revert-font .btn-primary { font-size: .9rem; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {

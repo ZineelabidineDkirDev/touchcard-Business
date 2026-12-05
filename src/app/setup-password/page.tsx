@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { clientDestination } from "@/lib/auth/client-flow";
 import { ActivationView } from "@/components/auth/auth-pages";
 
 export default function SetupPasswordPage() {
@@ -20,13 +21,14 @@ async function SetupPasswordContent() {
 
   const { data: request } = await supabase
     .from("prospect_requests")
-    .select("status, password_initialized, full_name")
+    .select("status, password_initialized, client_access_enabled, full_name")
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (request && ["rejected", "cancelled"].includes(request.status)) redirect("/account-pending?blocked=1");
   if (!request) redirect("/dashboard");
-  if (request.password_initialized) redirect("/account-pending");
+  // L'activation n'est possible qu'après la validation de la demande par TouchCard.
+  const destination = clientDestination(request);
+  if (destination !== "/setup-password") redirect(destination);
 
   const firstName = String(request.full_name || user.user_metadata.full_name || "").trim().split(/\s+/)[0] || undefined;
   return <ActivationView email={user.email ?? undefined} firstName={firstName} />;

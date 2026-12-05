@@ -415,6 +415,7 @@ export async function reviewCardDesignRequest(formData: FormData) {
     return;
   }
   revalidatePath("/dashboard/prospects");
+  revalidatePath("/dashboard/designs");
   revalidatePath("/dashboard/cards");
 }
 
