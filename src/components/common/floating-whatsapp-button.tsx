@@ -1,7 +1,11 @@
 "use client";
 
+import { WHATSAPP_NUMBER } from "@/lib/contact";
+
+// Placé uniquement sur l'accueil et la page Devenir client (pas dans les espaces ni sur les cartes des clients).
+
 export function FloatingWhatsAppButton() {
-  const number = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/[^0-9]/g, "");
+  const number = WHATSAPP_NUMBER;
   if (!number) return null;
 
   const message = encodeURIComponent("Bonjour TouchCard, je souhaite obtenir des informations sur vos cartes NFC.");

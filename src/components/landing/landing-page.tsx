@@ -1,5 +1,7 @@
 "use client";
 
+import { WHATSAPP_NUMBER } from "@/lib/contact";
+import { FloatingWhatsAppButton } from "@/components/common/floating-whatsapp-button";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -131,7 +133,7 @@ export function LandingPage({ userName }: { userName?: string | null }) {
   const ctaLabel = userName ? c.mySpace : c.becomeClient;
   const nav: [string, string][] = [["#solutions", c.nav.solutions], ["#fonctionnement", c.nav.how], ["#plateforme", c.nav.platform], ["#tarifs", c.nav.pricing], ["#faq", c.nav.faq]];
   const nextLocale = (locale === "fr" ? "en" : locale === "en" ? "ar" : "fr") as LandingLocale;
-  const waNumber = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/[^0-9]/g, "");
+  const waNumber = WHATSAPP_NUMBER;
   const contactHref = waNumber ? `https://wa.me/${waNumber}` : "/demande";
   const moduleTones = [
     "bg-[#D7FF08] text-[#0A0703]",
@@ -579,6 +581,7 @@ export function LandingPage({ userName }: { userName?: string | null }) {
           </span>
         </div>
       </footer>
+      <FloatingWhatsAppButton />
     </main>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { WHATSAPP_NUMBER } from "@/lib/contact";
+import { FloatingWhatsAppButton } from "@/components/common/floating-whatsapp-button";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
@@ -242,7 +244,7 @@ export function ProspectIntake() {
   const chosen = form.cardType ? c.cards[form.cardType] : null;
   const sectorShown = form.sector === "Autre" ? form.sectorOther || "Autre" : form.sector || "—";
   const shortRef = submittedRequestId ? `TC-${submittedRequestId.slice(0, 8).toUpperCase()}` : "";
-  const waNumber = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/[^0-9]/g, "");
+  const waNumber = WHATSAPP_NUMBER;
   const waText = c.sent.waMsg(`${shortRef} (${submittedRequestId})`, chosen ? `${c.sent.card} ${chosen.title}, ${PRICES[form.cardType]}` : "", form.fullName.trim());
   const waHref = `https://wa.me/${waNumber}?text=${encodeURIComponent(waText)}`;
   const nextLocale = (locale === "fr" ? "en" : locale === "en" ? "ar" : "fr") as DemandeLocale;
@@ -669,6 +671,7 @@ export function ProspectIntake() {
           </span>
         </div>
       </footer>
+      <FloatingWhatsAppButton />
     </main>
   );
 }
