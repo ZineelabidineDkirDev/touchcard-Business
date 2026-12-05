@@ -534,9 +534,9 @@ export function LandingPage({ userName }: { userName?: string | null }) {
       <section className={`pb-20 lg:pb-24 ${pad}`}>
         <Reveal className={wrap}>
           <div className="relative grid items-center gap-10 overflow-hidden rounded-[32px] bg-[#0A0703] px-6 py-12 text-white sm:rounded-[40px] sm:px-[clamp(24px,6vw,80px)] sm:py-[clamp(48px,7vw,96px)] lg:grid-cols-2">
-            <motion.div aria-hidden="true" className="absolute -bottom-[260px] -right-[160px] h-[560px] w-[560px] rounded-full bg-[#D7FF08]" animate={reduce ? undefined : { scale: [1, 1.05, 1] }} transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }} />
+            <motion.div aria-hidden="true" className="absolute -bottom-[150px] -right-[110px] h-[320px] w-[320px] rounded-full bg-[#D7FF08] lg:-bottom-[260px] lg:-right-[160px] lg:h-[560px] lg:w-[560px]" animate={reduce ? undefined : { scale: [1, 1.05, 1] }} transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }} />
             <div aria-hidden="true" className="absolute -left-[120px] -top-[160px] h-[380px] w-[380px] rounded-full bg-[radial-gradient(circle,rgba(1,53,180,.45),transparent_70%)]" />
-            <div className="relative">
+            <div className="relative z-[1]">
               <h2 className="text-[clamp(2.25rem,5vw,4.25rem)] font-semibold leading-[1.02] tracking-[-0.045em]">{c.cta.title}</h2>
               <p className="mt-5 max-w-[520px] text-[17px] leading-[1.6] text-white/70 sm:text-lg">{c.cta.desc}</p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -544,8 +544,8 @@ export function LandingPage({ userName }: { userName?: string | null }) {
                 <Btn href="#tarifs" variant="outline-light" size="lg">{c.cta.pricing}</Btn>
               </div>
             </div>
-            <div aria-hidden="true" className="relative hidden h-[260px] sm:block" dir="ltr">
-              <motion.div className="absolute right-[8%] top-[8%] flex aspect-[1.586] w-[300px] max-w-[80%] flex-col justify-between rounded-[20px] bg-[#1D1A16] p-5 shadow-[0_40px_60px_-24px_rgba(0,0,0,.8),inset_0_0_0_1px_rgba(255,255,255,.12)]"
+            <div aria-hidden="true" className="relative -mb-4 h-[200px] sm:h-[260px] lg:mb-0" dir="ltr">
+              <motion.div className="absolute right-[6%] top-[6%] flex aspect-[1.586] w-[250px] max-w-[78%] sm:right-[8%] sm:top-[8%] sm:w-[300px] flex-col justify-between rounded-[20px] bg-[#1D1A16] p-5 shadow-[0_40px_60px_-24px_rgba(0,0,0,.8),inset_0_0_0_1px_rgba(255,255,255,.12)]"
                 style={{ rotate: 8 }} animate={reduce ? undefined : { y: [0, -10, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}>
                 <div className="flex items-center gap-2"><img src={LOGO_DARK} alt="" className="h-[30px] w-[30px]" /><span className="text-sm font-semibold">TouchCard <span className="opacity-60">Business</span></span></div>
                 <div className="text-xl font-semibold">{c.hero.cardYour}</div>
