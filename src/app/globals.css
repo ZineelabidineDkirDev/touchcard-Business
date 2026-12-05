@@ -134,6 +134,8 @@ html[data-theme="dark"] nav a:not(.bg-indigo-600):hover { background: rgba(255, 
 .tc-revert-font button { font: revert-layer; }
 /* Espace admin : mêmes règles pour boutons et champs */
 .tc-admin button, .tc-admin input, .tc-admin select, .tc-admin textarea { font: revert-layer; }
+/* Espace client (cadre + vue d'ensemble refondus) : idem, sans toucher aux sous-pages pas encore refondues */
+.tc-client-ui button, .tc-client-ui input, .tc-client-ui select, .tc-client-ui textarea { font: revert-layer; }
 .tc-revert-font .btn-primary { font-size: .9rem; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {

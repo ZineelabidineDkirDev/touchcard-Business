@@ -41,15 +41,39 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
   const hiddenModules = Array.isArray(preferences.hidden_modules) ? preferences.hidden_modules : [];
 
   if (!isSuperAdmin) {
+    const orgId = membership?.organization_id;
+    const pending = (table: string, extra?: [string, string]) => {
+      if (!orgId) return Promise.resolve({ count: 0 });
+      let q = supabase.from(table).select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("status", "pending");
+      if (extra) q = q.eq(extra[0], extra[1]);
+      return q.then((r: { count: number | null }) => ({ count: r.count ?? 0 }), () => ({ count: 0 }));
+    };
+    const has = (id: string) => enabledModules.includes(id);
+    const zero = Promise.resolve({ count: 0 });
+    const [orders, quotes, appointments, health, rental, gym, school, contacts, offerRow] = await Promise.all([
+      has("orders") ? pending("workspace_requests", ["request_type", "order"]) : zero,
+      has("quote_requests") ? pending("workspace_requests", ["request_type", "quote"]) : zero,
+      has("bookings") ? pending("business_appointments") : zero,
+      has("doctor_appointments") ? pending("healthcare_appointments") : zero,
+      has("car_rental") ? pending("rental_bookings") : zero,
+      has("gym_registration") ? pending("gym_registrations") : zero,
+      has("school_registration") ? pending("school_enrollments") : zero,
+      orgId ? supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", orgId).then((r: { count: number | null }) => ({ count: r.count ?? 0 }), () => ({ count: 0 })) : zero,
+      supabase.from("prospect_requests").select("card_type").eq("user_id", user.id).maybeSingle(),
+    ]);
+    const badges = { orders: orders.count, quotes: quotes.count, appointments: appointments.count, health: health.count, rental: rental.count, gym: gym.count, school: school.count, contacts: contacts.count };
+    const showBadges = preferences.notifications_enabled ?? true;
     return (
       <ClientDashboardShell
         clientDisplayName={clientDisplayName}
+        fullName={String(user.user_metadata.full_name || user.user_metadata.name || clientDisplayName || "")}
         email={user.email || ""}
-        avatarUrl={String(user.user_metadata.avatar_url || "")}
-        notificationsEnabled={preferences.notifications_enabled ?? true}
+        notificationsEnabled={showBadges}
         enabledModules={enabledModules}
         hasWorkspaceConfig={hasWorkspaceConfig}
         hiddenModules={hiddenModules}
+        badges={showBadges ? badges : {}}
+        offer={String((offerRow as { data?: { card_type?: string } | null }).data?.card_type ?? "")}
       >
         {children}
       </ClientDashboardShell>
