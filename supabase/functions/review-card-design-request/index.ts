@@ -39,6 +39,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const requestId = String(body.request_id ?? "").trim();
     const status = String(body.status ?? "");
+    const adminNote = String(body.admin_note ?? "").trim().slice(0, 700);
     if (!requestId || !["approved", "revision_requested", "rejected"].includes(status)) {
       return json({ error: "Invalid design review request" }, 400);
     }
@@ -70,6 +71,7 @@ Deno.serve(async (req: Request) => {
 
     const { error: updateError } = await admin.from("card_design_requests").update({
       status,
+      ...(adminNote ? { admin_note: adminNote } : {}),
       updated_at: new Date().toISOString(),
     }).eq("id", requestId).eq("status", "pending");
     if (updateError) return json({ error: "The design review status could not be saved" }, 500);

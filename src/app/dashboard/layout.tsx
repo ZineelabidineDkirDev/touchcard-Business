@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
 import { clientDestination } from "@/lib/auth/client-flow";
 import { AdminShell } from "@/components/dashboard/admin-shell";
-import { adminStatusKey, CARD_PRICES, formatDh } from "@/lib/admin/request-status";
+import { adminStatusKey, formatDh } from "@/lib/admin/request-status";
+import { getAdminSettings } from "@/lib/admin/settings";
 import { ClientDashboardShell } from "@/components/dashboard/client-dashboard-shell";
 
 function DashboardLoading() {
@@ -55,23 +56,22 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
     );
   }
 
-  const [{ data: adminRequests }, { count: pendingDesigns }] = await Promise.all([
+  const [{ data: adminRequests }, { count: pendingDesigns }, settings] = await Promise.all([
     supabase.from("prospect_requests").select("*"),
     supabase.from("card_design_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    getAdminSettings(supabase),
   ]);
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
   const requests = (adminRequests ?? []) as { status: string; payment_status?: string | null; paid_at?: string | null; card_type: string; client_access_enabled?: boolean | null }[];
   const paidThisMonth = requests.filter((r) => r.paid_at && new Date(r.paid_at) >= monthStart);
   const counts = {
     newRequests: requests.filter((r) => adminStatusKey(r) === "new").length,
-    pendingPayments: requests.filter((r) => adminStatusKey(r) === "pay").length,
+    pendingPayments: requests.filter((r) => ["new", "pay"].includes(adminStatusKey(r))).length,
     pendingDesigns: pendingDesigns ?? 0,
-    monthRevenue: formatDh(paidThisMonth.reduce((sum, r) => sum + (CARD_PRICES[r.card_type] ?? 0), 0)),
+    monthRevenue: formatDh(paidThisMonth.reduce((sum, r) => sum + (settings.prices[r.card_type] ?? 0), 0)),
     monthPayments: paidThisMonth.length,
   };
 
-  // Préférence « Alertes dans l'espace » : masque les compteurs du menu si elle est désactivée.
-  if (preferences.notifications_enabled === false) { counts.newRequests = 0; counts.pendingPayments = 0; counts.pendingDesigns = 0; }
   return <AdminShell counts={counts} name={String(user.user_metadata.full_name || user.email || "")}>{children}</AdminShell>;
 }
 

@@ -149,8 +149,7 @@ export async function updateProspectStatus(formData: FormData) {
       }
     }
   }
-  revalidatePath("/dashboard/prospects");
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function updateProspectPayment(formData: FormData) {
@@ -172,9 +171,10 @@ export async function updateProspectPayment(formData: FormData) {
   }).eq("id", id);
   if (error) {
     console.error("Prospect payment update failed", { id, error });
-    redirect(`/dashboard/prospects?sel=${id}&payment_error=1`);
+    redirect(`/dashboard/${formData.get("return_to") === "payments" ? "payments" : "prospects"}?sel=${id}&payment_error=1`);
   }
   revalidatePath("/dashboard/prospects");
+  revalidatePath("/dashboard/payments");
   revalidatePath("/account-pending");
 }
 

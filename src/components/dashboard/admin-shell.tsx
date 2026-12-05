@@ -12,13 +12,12 @@ const LOGO = "/brand/touchcard-mark-dark.svg";
 export function AdminShell({ counts, name, children }: { counts: AdminShellCounts; name: string; children: ReactNode }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  const filter = params.get("filter");
   const initials = name.split(/[\s@.]+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "TC";
 
   const nav = [
     { label: "Statistiques", href: "/dashboard/admin", on: pathname === "/dashboard/admin" },
-    { label: "Demandes clients", href: "/dashboard/prospects", badge: counts.newRequests, on: pathname.startsWith("/dashboard/prospects") && filter !== "pay" },
-    { label: "Paiements", href: "/dashboard/prospects?filter=pay", badge: counts.pendingPayments, on: pathname === "/dashboard/prospects" && filter === "pay" },
+    { label: "Demandes clients", href: "/dashboard/prospects", badge: counts.newRequests, on: pathname.startsWith("/dashboard/prospects") },
+    { label: "Paiements", href: "/dashboard/payments", badge: counts.pendingPayments, on: pathname.startsWith("/dashboard/payments") },
     { label: "Portefeuille clients", href: "/dashboard/cards", on: pathname.startsWith("/dashboard/cards") },
     { label: "Validation des designs", href: "/dashboard/designs", badge: counts.pendingDesigns, on: pathname.startsWith("/dashboard/designs") },
     { label: "Préférences", href: "/dashboard/settings", on: pathname.startsWith("/dashboard/settings") },

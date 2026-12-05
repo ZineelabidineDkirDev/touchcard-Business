@@ -3,23 +3,43 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
-import { getServiceChoice } from "@/lib/cards/service-choice-registry";
-import MoroccoProspectMap from "@/components/dashboard/morocco-prospect-map";
-import { adminStatusKey, CARD_LABELS, CARD_PRICES, formatDh, type AdminStatusKey } from "@/lib/admin/request-status";
-import { AdminTitle, Bar, Kpi, KpiGrid, Panel, adminBtnGhost, adminBtnInk, adminField } from "@/components/dashboard/admin-ui";
+import { adminStatusKey, CARD_LABELS, formatDh, type AdminStatusKey } from "@/lib/admin/request-status";
+import { delayLabel, getAdminSettings } from "@/lib/admin/settings";
+import { initialsOf, lookOf } from "@/lib/admin/card-look";
+import { AdminTitle, Panel, adminBtnGhost, adminBtnInk, adminField } from "@/components/dashboard/admin-ui";
 
 type Prospect = {
   id: string; full_name: string; city: string | null; status: string; card_type: string; created_at: string; activity_sector: string | null;
-  project_needs: { selected?: string[] } | string[] | null; payment_status?: string | null; paid_at?: string | null; client_access_enabled?: boolean | null;
+  payment_status?: string | null; paid_at?: string | null; client_access_enabled?: boolean | null;
 };
 
 const PIPELINE: [AdminStatusKey, string, string, string][] = [
   ["new", "Nouvelles", "#D7FF08", "#0A0703"], ["pay", "Attente paiement", "#FFF1E0", "#8A4B00"], ["paid", "Payées à valider", "#0A0703", "#D7FF08"],
-  ["live", "Validées / activées", "#E9F9EE", "#106B33"], ["fix", "À corriger", "#EEF2FF", "#0135B4"], ["no", "Refusées", "#F4F3EE", "#8C887E"],
+  ["live", "Espaces activés", "#E9F9EE", "#106B33"], ["fix", "À corriger", "#EEF2FF", "#0135B4"], ["no", "Refusées", "#F4F3EE", "#8C887E"],
 ];
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const BADGE: Record<AdminStatusKey, string> = { new: "Nouvelle", pay: "Attente paiement", paid: "Payée · à valider", live: "Espace activé", fix: "À corriger", no: "Refusée" };
 
-export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; card?: string; city?: string }> }) {
+const PERIODS = { "30j": { label: "30 jours", long: "30 derniers jours" }, "6m": { label: "6 mois", long: "6 derniers mois" }, "12m": { label: "12 mois", long: "12 derniers mois" } } as const;
+type PeriodKey = keyof typeof PERIODS;
+
+/** Tranches du graphique : 6 × 5 jours, 6 mois ou 12 mois. */
+function buckets(period: PeriodKey, now: Date) {
+  if (period === "30j") {
+    return Array.from({ length: 6 }, (_, i) => {
+      const start = new Date(now); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - 29 + i * 5);
+      const end = new Date(start); end.setDate(start.getDate() + 5);
+      return { start, end, label: start.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) };
+    });
+  }
+  const count = period === "6m" ? 6 : 12;
+  return Array.from({ length: count }, (_, i) => {
+    const start = new Date(now.getFullYear(), now.getMonth() - (count - 1 - i), 1);
+    const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+    return { start, end, label: start.toLocaleDateString("fr-FR", { month: "short" }) };
+  });
+}
+
+export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ period?: string; card?: string; city?: string; sector?: string }> }) {
   await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -27,143 +47,188 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   if (!isPlatformSuperAdmin(user.email)) redirect("/dashboard");
 
   const filters = await searchParams;
-  const [prospectsResult, orgsResult, cardsResult, linksResult, eventsResult] = await Promise.all([
+  const period: PeriodKey = filters.period && filters.period in PERIODS ? (filters.period as PeriodKey) : "6m";
+  const [{ data, error }, settings] = await Promise.all([
     supabase.from("prospect_requests").select("*").order("created_at", { ascending: false }),
-    supabase.from("organizations").select("id", { count: "exact", head: true }),
-    supabase.from("cards").select("id,is_published", { count: "exact" }),
-    supabase.from("card_links").select("id", { count: "exact", head: true }),
-    supabase.from("card_events").select("id", { count: "exact", head: true }),
+    getAdminSettings(supabase),
   ]);
-
-  const prospects = (prospectsResult.data ?? []) as Prospect[];
+  const prospects = (data ?? []) as Prospect[];
+  const sectorsOf = (p: Prospect) => (p.activity_sector ?? "").split(",").map((v) => v.trim()).filter(Boolean);
   const allCities = [...new Set(prospects.map((p) => (p.city || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
-  const fromDate = filters.from && DATE.test(filters.from) ? filters.from : "";
-  const toDate = filters.to && DATE.test(filters.to) ? filters.to : "";
-  const list = prospects.filter((p) => {
-    const date = p.created_at.slice(0, 10);
-    return (!fromDate || date >= fromDate) && (!toDate || date <= toDate)
-      && (!filters.card || p.card_type === filters.card)
-      && (!filters.city || (p.city || "").trim() === filters.city);
-  });
-  const filtered = list.length !== prospects.length;
+  const allSectors = [...new Set(prospects.flatMap(sectorsOf))].sort((a, b) => a.localeCompare(b, "fr"));
 
-  const keyCount = (k: AdminStatusKey) => list.filter((p) => adminStatusKey(p) === k).length;
-  const validated = keyCount("live");
-  const paidList = list.filter((p) => p.payment_status === "paid" || adminStatusKey(p) === "live");
-  const revenue = paidList.reduce((sum, p) => sum + (CARD_PRICES[p.card_type] ?? 0), 0);
-  const activeClients = list.filter((p) => p.client_access_enabled).length;
-  const cards = cardsResult.data ?? [];
-  const totalCards = cardsResult.count ?? cards.length;
-  const publishedCards = cards.filter((c) => c.is_published).length;
-
-  const cityCounts = list.reduce<Record<string, number>>((acc, p) => { const c = (p.city || "Non renseignée").trim(); acc[c] = (acc[c] || 0) + 1; return acc; }, {});
-  const topCities = Object.entries(cityCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const maxCity = Math.max(1, ...topCities.map(([, n]) => n));
+  const scoped = prospects.filter((p) => (!filters.card || p.card_type === filters.card)
+    && (!filters.city || (p.city || "").trim() === filters.city)
+    && (!filters.sector || sectorsOf(p).includes(filters.sector)));
+  const filtered = Boolean(filters.card || filters.city || filters.sector);
 
   const now = new Date();
-  const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - (5 - i), 1));
-  const monthValues = months.map((d) => list.filter((p) => { const c = new Date(p.created_at); return c.getFullYear() === d.getFullYear() && c.getMonth() === d.getMonth(); }).length);
-  const maxMonth = Math.max(1, ...monthValues);
+  const bars = buckets(period, now);
+  const periodStart = bars[0].start;
+  const inPeriod = scoped.filter((p) => new Date(p.created_at) >= periodStart);
+  const isPaid = (p: Prospect) => p.payment_status === "paid" || adminStatusKey(p) === "live";
+  const paidDate = (p: Prospect) => new Date(p.paid_at ?? p.created_at);
+  const price = (p: Prospect) => settings.prices[p.card_type] ?? 0;
+  const paidInPeriod = scoped.filter((p) => isPaid(p) && paidDate(p) >= periodStart);
+  const cash = paidInPeriod.reduce((t, p) => t + price(p), 0);
+  const key = (k: AdminStatusKey, list = scoped) => list.filter((p) => adminStatusKey(p) === k).length;
+  const inProgress = key("new", inPeriod) + key("pay", inPeriod) + key("paid", inPeriod);
+  const validated = key("live", inPeriod);
+  const activeClients = scoped.filter((p) => p.client_access_enabled).length;
+
+  const chart = bars.map((b) => inPeriod.filter((p) => { const d = new Date(p.created_at); return d >= b.start && d < b.end; }).length);
+  const maxChart = Math.max(1, ...chart);
 
   const countBy = (values: string[]) => { const m = new Map<string, number>(); values.forEach((v) => m.set(v, (m.get(v) ?? 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
-  const sectors = countBy(list.flatMap((p) => (p.activity_sector ?? "").split(",").map((v) => v.trim()).filter(Boolean)));
-  const needs = countBy(list.flatMap((p) => (Array.isArray(p.project_needs) ? p.project_needs : p.project_needs?.selected ?? []).map((n) => String(n).trim()).filter(Boolean).map((n) => getServiceChoice(n)?.label ?? n)));
-  const cardTypes = Object.keys(CARD_LABELS).map((type) => ({ type, label: CARD_LABELS[type], count: list.filter((p) => p.card_type === type).length }));
-  const maxType = Math.max(1, ...cardTypes.map((t) => t.count));
+  const cities = countBy(inPeriod.map((p) => (p.city || "Non renseignée").trim())).slice(0, 6);
+  const sectors = countBy(inPeriod.flatMap(sectorsOf)).slice(0, 5);
+  const sales = Object.keys(CARD_LABELS).map((type) => {
+    const list = paidInPeriod.filter((p) => p.card_type === type);
+    return { type, label: CARD_LABELS[type], n: list.length, cash: list.length * (settings.prices[type] ?? 0) };
+  });
+  const maxSales = Math.max(1, ...sales.map((s) => s.n));
+
+  const qs = (extra: Record<string, string | undefined>) => {
+    const p = new URLSearchParams();
+    Object.entries({ period, card: filters.card, city: filters.city, sector: filters.sector, ...extra }).forEach(([k, v]) => { if (v) p.set(k, v); });
+    return `/dashboard/admin?${p.toString()}`;
+  };
+  const kpis = [
+    { label: "Chiffre encaissé", value: formatDh(cash), note: PERIODS[period].long, cls: "bg-[#D7FF08] border-[#D7FF08] text-[#0A0703]" },
+    { label: "Demandes reçues", value: inPeriod.length, note: `${inProgress} en cours de traitement`, cls: "bg-white border-[#ECEBE6] text-[#0A0703]" },
+    { label: "Clients actifs", value: activeClients, note: "espaces activés", cls: "bg-[#0A0703] border-[#0A0703] text-white" },
+    { label: "Taux de validation", value: inPeriod.length ? `${Math.round((validated / inPeriod.length) * 100)} %` : "0 %", note: "demandes payées et validées", cls: "bg-white border-[#ECEBE6] text-[#0A0703]" },
+  ];
+  const BarRow = ({ label, n, max, lime }: { label: string; n: number; max: number; lime?: boolean }) => (
+    <div>
+      <div className="mb-1.5 flex justify-between gap-2.5 text-sm"><span className="min-w-0 truncate font-medium text-[#3D3A34]">{label}</span><strong>{n}</strong></div>
+      <div className="h-2 overflow-hidden rounded-full bg-[#F4F3EE]"><div className={`h-full rounded-full ${lime ? "bg-[#D7FF08] shadow-[inset_0_0_0_1px_rgba(10,7,3,.15)]" : "bg-[#0A0703]"}`} style={{ width: `${(n / max) * 100}%` }} /></div>
+    </div>
+  );
+  const empty = (text: string) => <p className="rounded-[20px] bg-[#F4F3EE] p-6 text-center text-sm text-[#6F6B63]">{text}</p>;
 
   return (
     <div className="flex flex-col gap-5">
-      <AdminTitle title="Statistiques" text="Pilotage des demandes, des paiements, des cartes et de l’activité de la plateforme."
-        action={<Link href="/dashboard/prospects" className={adminBtnInk}>Voir les demandes ↗</Link>} />
+      <AdminTitle title="Statistiques" text="Demandes, paiements, cartes et activité de la plateforme, en un coup d’œil."
+        action={
+          <div role="tablist" aria-label="Période" className="flex gap-1.5 rounded-full border border-[#ECEBE6] bg-white p-1.5">
+            {(Object.keys(PERIODS) as PeriodKey[]).map((k) => (
+              <Link key={k} href={qs({ period: k })} role="tab" aria-selected={period === k} scroll={false}
+                className={`inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold transition-colors ${period === k ? "bg-[#0A0703] text-white" : "text-[#3D3A34] hover:bg-[#F4F3EE]"}`}>{PERIODS[k].label}</Link>
+            ))}
+          </div>
+        } />
 
-      <form method="get" className="grid gap-3 rounded-[28px] border border-[#ECEBE6] bg-white p-4 sm:grid-cols-2 sm:p-[22px] xl:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-        <label className="text-xs font-semibold text-[#5E5A52]">Du<input type="date" name="from" defaultValue={fromDate} max={toDate || undefined} className={`${adminField} mt-1.5`} /></label>
-        <label className="text-xs font-semibold text-[#5E5A52]">Au<input type="date" name="to" defaultValue={toDate} min={fromDate || undefined} className={`${adminField} mt-1.5`} /></label>
-        <label className="text-xs font-semibold text-[#5E5A52]">Type de carte
-          <select name="card" defaultValue={filters.card ?? ""} className={`${adminField} mt-1.5`}><option value="">Toutes les cartes</option>{Object.entries(CARD_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+      <form method="get" className="grid items-end gap-3 rounded-[28px] border border-[#ECEBE6] bg-white p-4 sm:grid-cols-2 sm:p-[18px] xl:grid-cols-[1fr_1fr_1fr_auto]">
+        <input type="hidden" name="period" value={period} />
+        <label className="grid gap-1.5 text-xs font-semibold text-[#5E5A52]">Type de carte
+          <select name="card" defaultValue={filters.card ?? ""} className={adminField}><option value="">Toutes les cartes</option>{Object.entries(CARD_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
-        <label className="text-xs font-semibold text-[#5E5A52]">Ville
-          <select name="city" defaultValue={filters.city ?? ""} className={`${adminField} mt-1.5`}><option value="">Toutes les villes</option>{allCities.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        <label className="grid gap-1.5 text-xs font-semibold text-[#5E5A52]">Ville
+          <select name="city" defaultValue={filters.city ?? ""} className={adminField}><option value="">Toutes les villes</option>{allCities.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         </label>
-        <div className="flex items-end gap-2"><button className={`${adminBtnInk} flex-1`}>Appliquer</button>{filtered && <Link href="/dashboard/admin" className={adminBtnGhost}>Effacer</Link>}</div>
+        <label className="grid gap-1.5 text-xs font-semibold text-[#5E5A52]">Secteur
+          <select name="sector" defaultValue={filters.sector ?? ""} className={adminField}><option value="">Tous les secteurs</option>{allSectors.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+        </label>
+        <div className="flex gap-2"><button className={`${adminBtnInk} flex-1 xl:min-w-[140px]`}>Appliquer</button>{filtered && <Link href={`/dashboard/admin?period=${period}`} className={adminBtnGhost}>Effacer</Link>}</div>
       </form>
 
-      <KpiGrid>
-        <Kpi tone="lime" label="Chiffre encaissé" value={formatDh(revenue)} note={`${paidList.length} paiement${paidList.length > 1 ? "s" : ""} reçu${paidList.length > 1 ? "s" : ""}`} />
-        <Kpi label="Demandes" value={list.length} note={`${keyCount("new") + keyCount("pay") + keyCount("paid")} en cours de traitement`} />
-        <Kpi tone="ink" label="Clients actifs" value={activeClients} note="espaces activés" />
-        <Kpi label="Taux de validation" value={list.length ? `${Math.round((validated / list.length) * 100)} %` : "0 %"} note={`${validated} demande${validated > 1 ? "s" : ""} validée${validated > 1 ? "s" : ""}`} />
-      </KpiGrid>
-      <KpiGrid>
-        <Kpi label="Organisations" value={orgsResult.count ?? 0} note="espaces clients créés" />
-        <Kpi label="Cartes digitales" value={totalCards} note={`${publishedCards} publiée${publishedCards > 1 ? "s" : ""}`} />
-        <Kpi label="Liens de cartes" value={linksResult.count ?? 0} note="liens enregistrés" />
-        <Kpi label="Interactions" value={eventsResult.count ?? 0} note="vues, scans et clics" />
-      </KpiGrid>
+      <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+        {kpis.map((k) => (
+          <div key={k.label} className={`rounded-[24px] border p-4 transition-transform hover:-translate-y-[3px] sm:p-5 ${k.cls}`}>
+            <div className="text-sm opacity-70">{k.label}</div>
+            <div className="mt-2 text-[30px] font-semibold tracking-[-0.035em] sm:text-4xl">{k.value}</div>
+            <div className="text-[13px] opacity-60">{k.note}</div>
+          </div>
+        ))}
+      </div>
 
       <Panel title="Parcours des demandes" text="Où en est chaque demande, du formulaire à l’espace activé.">
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
           {PIPELINE.map(([k, label, bg, fg]) => (
-            <Link key={k} href={`/dashboard/prospects?filter=${k === "no" ? "all" : k}`} className="rounded-[20px] p-4 transition hover:-translate-y-0.5" style={{ background: bg, color: fg }}>
-              <div className="text-[13px] font-semibold opacity-80">{label}</div><div className="mt-1 text-[28px] font-semibold tracking-[-0.03em]">{keyCount(k)}</div>
+            <Link key={k} href={k === "pay" ? "/dashboard/payments" : `/dashboard/prospects?filter=${k === "no" ? "all" : k}`} className="rounded-[20px] p-4 transition hover:-translate-y-[3px]" style={{ background: bg, color: fg }}>
+              <div className="text-[13px] font-semibold opacity-85">{label}</div><div className="mt-1 text-[30px] font-semibold tracking-[-0.03em]">{key(k)}</div>
             </Link>
           ))}
         </div>
       </Panel>
 
-      <div className="grid gap-5 xl:grid-cols-[1.35fr_.9fr]">
-        <Panel title="Répartition au Maroc" text="Localisation des demandes par ville." badge={`${list.length} demande${list.length > 1 ? "s" : ""}`}>
-          <div className="grid gap-5 lg:grid-cols-[1.1fr_.8fr]">
-            <MoroccoProspectMap cities={Object.entries(cityCounts).map(([city, count]) => ({ city, count }))} />
-            <div><h3 className="text-sm font-semibold">Villes les plus représentées</h3><div className="mt-4 space-y-4">{topCities.map(([city, count]) => <Bar key={city} label={city} value={count} max={maxCity} />)}{!topCities.length && <p className="text-sm text-[#A19D94]">Aucune ville enregistrée pour le moment.</p>}</div></div>
+      <div className="flex flex-wrap items-stretch gap-5">
+        <section className="min-w-0 flex-[3_1_520px] rounded-[28px] border border-[#ECEBE6] bg-white p-5 sm:p-[22px]">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 className="text-lg font-semibold tracking-[-0.02em]">Évolution</h2><p className="mt-1 text-sm text-[#6F6B63]">Demandes reçues et chiffre encaissé · {PERIODS[period].long}</p></div>
+            <div className="flex gap-3.5 text-xs text-[#5E5A52]">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#0A0703]" />Demandes</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#D7FF08] shadow-[inset_0_0_0_1px_rgba(10,7,3,.2)]" />Période en cours</span>
+            </div>
           </div>
-        </Panel>
-        <Panel title="Évolution des demandes" text="Demandes reçues sur les 6 derniers mois.">
-          <div className="flex h-52 items-end justify-between gap-3 border-b border-[#ECEBE6] px-1">
-            {monthValues.map((value, i) => {
-              const last = i === monthValues.length - 1;
+          <div className="mt-[22px] flex h-[230px] items-end gap-2 border-b border-[#ECEBE6] px-1 sm:gap-3">
+            {chart.map((v, i) => {
+              const last = i === chart.length - 1;
               return (
                 <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                  <span className="text-xs font-semibold text-[#5E5A52]">{value}</span>
-                  <div className="flex w-full flex-1 items-end"><div className={`w-full rounded-t-[10px] ${last ? "bg-[#D7FF08] shadow-[inset_0_0_0_1px_rgba(10,7,3,.15)]" : "bg-[#0A0703]"}`} style={{ height: `${Math.max(value ? 8 : 2, (value / maxMonth) * 100)}%` }} /></div>
-                  <span className="text-xs capitalize text-[#A19D94]">{months[i].toLocaleDateString("fr-FR", { month: "short" })}</span>
+                  <span className="text-xs font-semibold text-[#5E5A52]">{v}</span>
+                  <div className={`w-full max-w-14 rounded-t-[10px] ${last ? "bg-[#D7FF08] shadow-[inset_0_0_0_1px_rgba(10,7,3,.15)]" : "bg-[#0A0703]"}`} style={{ height: `${Math.max(v ? 8 : 2, (v / maxChart) * 100)}%` }} />
                 </div>
               );
             })}
           </div>
-          <div className="mt-6"><Bar label="Validées" value={validated} max={list.length} tone="lime" suffix={`/ ${list.length}`} /></div>
+          <div className="flex gap-2 px-1 pt-2 sm:gap-3">{bars.map((b, i) => <span key={i} className="flex-1 text-center text-xs capitalize text-[#A19D94]">{b.label}</span>)}</div>
+          <div className="mt-[18px] grid grid-cols-3 gap-2.5">
+            <div className="rounded-2xl bg-[#F4F3EE] p-3.5"><div className="text-xs text-[#6F6B63]">Demandes</div><div className="mt-0.5 text-[22px] font-semibold">{inPeriod.length}</div></div>
+            <div className="rounded-2xl bg-[#F4F3EE] p-3.5"><div className="text-xs text-[#6F6B63]">Encaissé</div><div className="mt-0.5 text-[22px] font-semibold">{formatDh(cash)}</div></div>
+            <div className="rounded-2xl bg-[#0A0703] p-3.5 text-white"><div className="text-xs text-white/60">Délai de création annoncé</div><div className="mt-0.5 text-[22px] font-semibold text-[#D7FF08]">{delayLabel(settings.creationDelayHours)}</div></div>
+          </div>
+        </section>
+
+        <Panel title="Répartition au Maroc" text="Demandes par ville." className="flex-[2_1_340px]">
+          {cities.length ? <div className="grid gap-4">{cities.map(([c, n]) => <BarRow key={c} label={c} n={n} max={cities[0][1]} />)}</div> : empty("Aucune ville sur cette période.")}
         </Panel>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Panel title="Secteurs d’activité" text="Domaines déclarés, classés par popularité." badge={`${sectors.length} secteur${sectors.length > 1 ? "s" : ""}`}>
-          {sectors.length ? <div className="space-y-4">{sectors.slice(0, 10).map(([s, n], i) => <Bar key={s} label={`${i + 1}. ${s}`} value={n} max={sectors[0][1]} />)}</div> : <p className="rounded-[20px] bg-[#F4F3EE] p-6 text-center text-sm text-[#6F6B63]">Aucun secteur renseigné pour cette sélection.</p>}
-        </Panel>
-        <Panel title="Besoins & fonctionnalités" text="Choix déclarés dans le formulaire de demande." badge={`${needs.length} besoin${needs.length > 1 ? "s" : ""}`}>
-          {needs.length ? <div className="space-y-4">{needs.slice(0, 10).map(([s, n], i) => <Bar key={s} label={`${i + 1}. ${s}`} value={n} max={needs[0][1]} tone="lime" />)}</div> : <p className="rounded-[20px] bg-[#F4F3EE] p-6 text-center text-sm text-[#6F6B63]">Aucun besoin détaillé pour cette sélection.</p>}
-        </Panel>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Panel title="Demandes par carte" text="Offres choisies et chiffre potentiel.">
-          <div className="space-y-5">{cardTypes.map((t) => <Bar key={t.type} label={`${t.label} · ${formatDh(CARD_PRICES[t.type])}`} value={t.count} max={maxType} />)}</div>
-        </Panel>
-        <Panel title="Demandes récentes" text="Les cinq dernières demandes reçues.">
-          <div className="divide-y divide-[#ECEBE6]">
-            {list.slice(0, 5).map((p) => {
-              const st = PIPELINE.find(([k]) => k === adminStatusKey(p))!;
+      <div className="flex flex-wrap items-stretch gap-5">
+        <Panel title="Ventes par carte" text="Offres choisies et chiffre encaissé." className="flex-[1_1_340px]">
+          <div className="grid gap-3">
+            {sales.map((s) => {
+              const look = lookOf(s.type);
               return (
-                <Link key={p.id} href={`/dashboard/prospects?sel=${p.id}`} className="flex items-center justify-between gap-3 py-3 transition-colors hover:bg-[#FAFAF7]">
-                  <div className="min-w-0"><p className="truncate font-semibold">{p.full_name}</p><p className="mt-0.5 text-xs text-[#6F6B63]">{[p.city, CARD_LABELS[p.card_type], new Date(p.created_at).toLocaleDateString("fr-FR")].filter(Boolean).join(" · ")}</p></div>
-                  <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: st[2], color: st[3] }}>{st[1]}</span>
+                <div key={s.type} className="grid grid-cols-[54px_minmax(0,1fr)_auto] items-center gap-3.5">
+                  <div className="flex aspect-[1.586] items-end rounded-[7px] p-[5px]" style={{ background: look.bg, boxShadow: look.shadow }}><img src={look.logo} alt="" className="h-3 w-3" /></div>
+                  <div><div className="text-[15px] font-semibold">{s.label}</div><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#F4F3EE]"><div className="h-full rounded-full bg-[#0A0703]" style={{ width: `${(s.n / maxSales) * 100}%` }} /></div></div>
+                  <div className="text-right"><div className="font-semibold">{s.n} vente{s.n > 1 ? "s" : ""}</div><div className="text-xs text-[#6F6B63]">{formatDh(s.cash)}</div></div>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+
+        <Panel title="Secteurs d’activité" text="Métiers les plus demandés." className="flex-[1_1_340px]">
+          {sectors.length ? <div className="grid gap-4">{sectors.map(([s, n]) => <BarRow key={s} label={s} n={n} max={sectors[0][1]} lime />)}</div> : empty("Aucun secteur renseigné sur cette période.")}
+        </Panel>
+
+        <section className="min-w-0 flex-[1_1_340px] rounded-[28px] border border-[#ECEBE6] bg-white p-5 sm:p-[22px]">
+          <div className="flex items-start justify-between gap-2.5">
+            <div><h2 className="text-lg font-semibold tracking-[-0.02em]">Demandes récentes</h2><p className="mt-1 text-sm text-[#6F6B63]">Les cinq dernières.</p></div>
+            <Link href="/dashboard/prospects" className="whitespace-nowrap text-sm font-semibold hover:underline">Tout voir →</Link>
+          </div>
+          <div className="mt-2.5">
+            {scoped.slice(0, 5).map((p) => {
+              const k = adminStatusKey(p), st = PIPELINE.find(([x]) => x === k)!;
+              return (
+                <Link key={p.id} href={`/dashboard/prospects?sel=${p.id}`} className="flex items-center justify-between gap-2.5 border-t border-[#ECEBE6] px-1 py-3 transition-colors hover:bg-[#FAFAF7]">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span className="inline-flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full bg-[#F4F3EE] text-xs font-bold">{initialsOf(p.full_name)}</span>
+                    <span className="min-w-0"><span className="block truncate font-semibold">{p.full_name}</span><span className="block truncate text-xs text-[#6F6B63]">{[p.city, CARD_LABELS[p.card_type]].filter(Boolean).join(" · ")}</span></span>
+                  </span>
+                  <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: st[2], color: st[3] }}>{BADGE[k]}</span>
                 </Link>
               );
             })}
-            {!list.length && <p className="py-8 text-center text-sm text-[#A19D94]">Aucune demande pour ces filtres.</p>}
+            {!scoped.length && <p className="py-8 text-center text-sm text-[#A19D94]">Aucune demande pour ces filtres.</p>}
           </div>
-        </Panel>
+        </section>
       </div>
-      {(prospectsResult.error || orgsResult.error || cardsResult.error || linksResult.error || eventsResult.error) && <p className="text-xs text-[#8A4B00]">Certaines statistiques n’ont pas pu être chargées. Vérifiez les autorisations Supabase.</p>}
+      {error && <p className="text-xs text-[#8A4B00]">Certaines statistiques n’ont pas pu être chargées. Vérifiez les autorisations Supabase.</p>}
     </div>
   );
 }

@@ -407,12 +407,13 @@ export async function reviewCardDesignRequest(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user || !(await import("@/lib/auth/platform-admin")).isPlatformSuperAdmin(user.email)) return;
 
+  const adminNote = String(formData.get("admin_note") ?? "").trim().slice(0, 700);
   const { data, error } = await supabase.functions.invoke("review-card-design-request", {
-    body: { request_id: id, status },
+    body: { request_id: id, status, admin_note: adminNote },
   });
   if (error || !data?.ok) {
     console.error("Card design review failed", { id, error: error?.message, details: data?.error });
-    return;
+    redirect(`/dashboard/designs?sel=${id}&review_error=1`);
   }
   revalidatePath("/dashboard/prospects");
   revalidatePath("/dashboard/designs");

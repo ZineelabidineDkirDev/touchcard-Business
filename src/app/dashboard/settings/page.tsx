@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { saveDashboardSettings } from "@/app/actions/dashboard-settings";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
 import { AdminTitle, Notice, Panel, adminBtnInk } from "@/components/dashboard/admin-ui";
+import { AdminPreferences } from "@/components/dashboard/admin-preferences";
+import { getAdminSettings } from "@/lib/admin/settings";
 
 // Chaque rubrique du menu est liée aux modules activés à la création de l'espace client (formule demandée).
 const modules = [
@@ -31,6 +33,16 @@ export default async function DashboardSettingsPage({ searchParams }: { searchPa
   if (!user) redirect("/login");
   const query = await searchParams;
   const isAdmin = isPlatformSuperAdmin(user.email);
+  if (isAdmin) {
+    const settings = await getAdminSettings(supabase);
+    const notice = query.saved === "1" ? { tone: "ok" as const, text: "✓ Préférences enregistrées." }
+      : query.error === "migration" || !settings.stored ? { tone: "error" as const, text: "Les réglages ne peuvent pas encore être enregistrés : appliquez la migration « platform_settings » sur Supabase. Les valeurs par défaut sont utilisées en attendant." }
+      : query.error ? { tone: "error" as const, text: "L’enregistrement a échoué. Veuillez réessayer." } : null;
+    const lastSignIn = user.last_sign_in_at
+      ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Casablanca" }).format(new Date(user.last_sign_in_at))
+      : "—";
+    return <AdminPreferences settings={settings} email={user.email ?? ""} name={String(user.user_metadata?.full_name || "")} lastSignIn={lastSignIn} notice={notice} />;
+  }
   const preferences = (user.user_metadata?.dashboard_preferences ?? {}) as {
     hidden_modules?: string[]; notifications_enabled?: boolean; email_notifications?: boolean; browser_notifications?: boolean;
   };

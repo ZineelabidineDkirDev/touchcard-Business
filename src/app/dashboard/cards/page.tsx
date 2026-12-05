@@ -63,9 +63,10 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
         ? supabase.from("card_links").select("id,card_id,label,url,kind").in("card_id", visibleCardIds).order("position")
         : Promise.resolve({ data: [] as { id: string; card_id: string; label: string; url: string; kind: string }[] }),
       visibleCardIds.length
-        ? supabase.from("card_events").select("card_id,event_type").in("card_id", visibleCardIds)
-        : Promise.resolve({ data: [] as { card_id: string; event_type: string }[] }),
+        ? supabase.from("card_events").select("card_id,event_type,created_at").in("card_id", visibleCardIds)
+        : Promise.resolve({ data: [] as { card_id: string; event_type: string; created_at: string }[] }),
     ]);
+    const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
     const latestDesignByUser = new Map<string, { status: string; template_id: string }>();
     for (const request of designRequestsResult.data ?? []) {
       if (!latestDesignByUser.has(request.user_id)) latestDesignByUser.set(request.user_id, { status: request.status, template_id: request.template_id });
@@ -86,6 +87,7 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
               created_at: card.created_at,
               links: (linksResult.data ?? []).filter((link) => link.card_id === card.id),
               views: cardEvents.filter((event) => ["view", "qr_scan", "nfc_scan"].includes(event.event_type)).length,
+              month_views: cardEvents.filter((event) => ["view", "qr_scan", "nfc_scan"].includes(event.event_type) && new Date(event.created_at) >= monthStart).length,
               nfc_scans: cardEvents.filter((event) => event.event_type === "nfc_scan").length,
               qr_scans: cardEvents.filter((event) => event.event_type === "qr_scan").length,
               clicks: cardEvents.filter((event) => event.event_type === "click").length,
@@ -115,7 +117,9 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
         design_template: prospect.user_id ? latestDesignByUser.get(prospect.user_id)?.template_id ?? null : null,
       };
     });
-    return <AdminClientCards prospects={adminClients} />;
+    // Portefeuille : uniquement les clients validés (espace créé) et les comptes suspendus.
+    const portfolio = adminClients.filter((c) => ["approved", "in_production", "completed", "cancelled"].includes(c.status) && (c.status !== "cancelled" || c.user_id));
+    return <AdminClientCards prospects={portfolio} />;
   }
 
   const { data: membership } = await supabase.from("organization_members")
