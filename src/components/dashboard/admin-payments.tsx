@@ -160,8 +160,8 @@ function Detail({ d, flash, setFlash }: { d: PaymentRow; flash: string; setFlash
       </div>
 
       <div className="flex items-end justify-between gap-3 rounded-[20px] bg-[#0A0703] p-[18px] text-white">
-        <div><div className="text-xs font-bold tracking-[.12em] text-[#D7FF08]">MONTANT À RÉGLER</div><div className="mt-1.5 text-[40px] font-semibold leading-none tracking-[-0.04em]">{d.price}</div></div>
-        <div className="text-right text-[13px] text-white/70">Carte {d.card}<br />{d.phone}</div>
+        <div className="min-w-0"><div className="whitespace-nowrap text-xs font-bold tracking-[.12em] text-[#D7FF08]">MONTANT À RÉGLER</div><div className="mt-1.5 text-[40px] font-semibold leading-none tracking-[-0.04em]">{d.price}</div></div>
+        <div className="whitespace-nowrap text-right text-[13px] text-white/70">Carte {d.card}<br />{d.phone}</div>
       </div>
 
       <div>

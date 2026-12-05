@@ -24,7 +24,7 @@ export function AdminShell({ counts, name, children }: { counts: AdminShellCount
   ];
 
   return (
-    <div className="tc-admin min-h-screen bg-[#F4F3EE] font-sans text-[#0A0703] lg:flex lg:items-start">
+    <div className="tc-admin min-h-screen bg-[#F4F3EE] lg:bg-[linear-gradient(to_right,#0A0703_264px,#F4F3EE_264px)] font-sans text-[#0A0703] lg:flex lg:items-start">
       <aside className="flex flex-col gap-5 bg-[#0A0703] px-4 py-5 text-white lg:sticky lg:top-0 lg:min-h-screen lg:w-[264px] lg:shrink-0 lg:gap-[22px] lg:py-[22px]">
         <Link href="/" className="flex items-center gap-2.5 px-2" aria-label="TouchCard - accueil">
           <img src={LOGO} alt="" className="h-[34px] w-[34px]" />

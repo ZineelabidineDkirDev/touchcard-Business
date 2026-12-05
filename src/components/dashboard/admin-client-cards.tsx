@@ -65,7 +65,9 @@ function stateOf(c: Prospect): State {
 function moduleOf(c: Prospect) {
   if (c.card_type !== "e-business" && c.card_type !== "service") return "Aucun";
   const first = Array.isArray(c.project_needs) ? c.project_needs[0] : c.project_needs?.selected?.[0];
-  return first ? getServiceChoice(String(first))?.label ?? String(first) : "À définir";
+  if (!first) return "À définir";
+  const raw = String(first);
+  return getServiceChoice(raw)?.label ?? raw.replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
 }
 const bizOf = (c: Prospect) => c.organization_name || c.brand_name || c.full_name;
 const viewsOf = (c: Prospect) => c.cards.reduce((t, card) => t + card.views, 0);
@@ -145,7 +147,7 @@ export function AdminClientCards({ prospects }: { prospects: Prospect[] }) {
                         <span className="min-w-0"><span className="block whitespace-nowrap font-semibold">{bizOf(client)}</span><span className="block whitespace-nowrap text-xs text-[#6F6B63]">{[client.full_name, client.city].filter(Boolean).join(" · ")}</span></span>
                       </div></td>
                       <td className="px-2 py-3"><span className="inline-flex items-center gap-2 whitespace-nowrap"><span className="h-3.5 w-[22px] rounded-[3px] shadow-[inset_0_0_0_1px_rgba(10,7,3,.2)]" style={{ background: lookOf(client.card_type).bg }} />{CARD_LABELS[client.card_type] ?? client.card_type}</span></td>
-                      <td className="whitespace-nowrap px-2 py-3 text-[#3D3A34]">{moduleOf(client)}</td>
+                      <td className="px-2 py-3 text-[#3D3A34]"><span className="block max-w-[190px] truncate" title={moduleOf(client)}>{moduleOf(client)}</span></td>
                       <td className="whitespace-nowrap px-2 py-3 font-semibold">{client.cards.length ? fmt(viewsOf(client)) : "—"}</td>
                       <td className="px-2 py-3"><span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: bg, color: fg }}>{label}</span></td>
                     </tr>
