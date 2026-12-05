@@ -31,14 +31,16 @@ const COPY = {
       views: "Vues du profil · 7 jours", contacts: "3 nouveaux contacts", since: "depuis votre dernière visite", yourName: "Votre nom",
     },
     activation: {
-      kicker: "Première connexion", titleA: "Activez votre", titleB: "compte.",
-      intro: "Choisissez votre mot de passe personnel. Il remplace le mot de passe provisoire reçu après votre demande.",
-      newPw: "Nouveau mot de passe", confirm: "Confirmer le mot de passe", confirmPh: "Répétez le mot de passe",
-      rules: ["8 caractères minimum", "Une lettre et un chiffre", "Les deux mots de passe sont identiques"],
-      strength: "Sécurité", levels: ["Trop court", "Faible", "Correct", "Fort"],
-      submit: "Activer mon compte", logout: "Ce n’est pas vous ? Se déconnecter",
-      chip: "Dernière étape avant votre espace", aside: "Un mot de passe que vous seul connaissez, et votre espace est prêt à être activé.",
-      steps: ["Demande envoyée", "Mot de passe personnel", "Paiement & validation", "Espace activé"], now: "Maintenant",
+      title: "Activez votre compte", hello: (n: string) => `Bonjour ${n}, choisissez un mot de passe pour accéder à votre espace TouchCard.`, helloAnon: "Choisissez un mot de passe pour accéder à votre espace TouchCard.",
+      newPw: "Mot de passe", resetPw: "Nouveau mot de passe", confirm: "Confirmer le mot de passe", confirmPh: "Répétez le mot de passe",
+      rules: ["8 caractères minimum", "Un chiffre", "Les deux mots de passe sont identiques"],
+      strength: "Force", levels: ["—", "Faible", "Moyen", "Bon", "Excellent"],
+      error: "Vérifiez que le mot de passe respecte les règles et que les deux saisies sont identiques.",
+      submit: "Activer mon compte", already: "Déjà activé\u00a0?", signIn: "Se connecter",
+      sideChip: "Compte créé", sideTitle: "Votre compte est presque prêt.", sideText: "Il ne reste qu’à choisir votre mot de passe. Votre espace s’ouvrira après le paiement et la validation de votre demande.",
+      sideSteps: ["Demande envoyée", "Compte créé par TouchCard", "Activez votre compte"],
+      doneTitle: "Compte activé.", doneText: "Votre mot de passe est enregistré. Suivez l’avancement de votre demande jusqu’à l’ouverture de votre espace.", doneBtn: "Suivre ma demande",
+      footer: "Page d’activation personnelle. Ne partagez jamais votre mot de passe.",
     },
     forgot: {
       kicker: "Sécurité du compte", titleA: "Mot de passe", titleB: "oublié ?",
@@ -84,14 +86,16 @@ const COPY = {
       views: "Profile views · 7 days", contacts: "3 new contacts", since: "since your last visit", yourName: "Your name",
     },
     activation: {
-      kicker: "First login", titleA: "Activate your", titleB: "account.",
-      intro: "Choose your own password. It replaces the temporary password you received after your request.",
-      newPw: "New password", confirm: "Confirm password", confirmPh: "Repeat the password",
-      rules: ["At least 8 characters", "One letter and one number", "Both passwords match"],
-      strength: "Strength", levels: ["Too short", "Weak", "Good", "Strong"],
-      submit: "Activate my account", logout: "Not you? Log out",
-      chip: "Last step before your workspace", aside: "A password only you know, and your workspace is ready to be activated.",
-      steps: ["Request sent", "Personal password", "Payment & approval", "Workspace active"], now: "Now",
+      title: "Activate your account", hello: (n: string) => `Hello ${n}, choose a password to access your TouchCard workspace.`, helloAnon: "Choose a password to access your TouchCard workspace.",
+      newPw: "Password", resetPw: "New password", confirm: "Confirm password", confirmPh: "Repeat the password",
+      rules: ["At least 8 characters", "One number", "Both passwords match"],
+      strength: "Strength", levels: ["—", "Weak", "Fair", "Good", "Excellent"],
+      error: "Check that the password follows the rules and that both entries match.",
+      submit: "Activate my account", already: "Already activated?", signIn: "Log in",
+      sideChip: "Account created", sideTitle: "Your account is almost ready.", sideText: "All that's left is to choose your password. Your workspace opens after payment and approval of your request.",
+      sideSteps: ["Request sent", "Account created by TouchCard", "Activate your account"],
+      doneTitle: "Account activated.", doneText: "Your password is saved. Follow your request until your workspace opens.", doneBtn: "Track my request",
+      footer: "Personal activation page. Never share your password.",
     },
     forgot: {
       kicker: "Account security", titleA: "Forgot your", titleB: "password?",
@@ -137,14 +141,16 @@ const COPY = {
       views: "مشاهدات الملف · 7 أيام", contacts: "3 جهات اتصال جديدة", since: "منذ زيارتك الأخيرة", yourName: "اسمك",
     },
     activation: {
-      kicker: "أول تسجيل دخول", titleA: "فعّل", titleB: "حسابك.",
-      intro: "اختر كلمة مرورك الخاصة. ستحل محل كلمة المرور المؤقتة التي استلمتها بعد طلبك.",
-      newPw: "كلمة المرور الجديدة", confirm: "تأكيد كلمة المرور", confirmPh: "أعد كتابة كلمة المرور",
-      rules: ["8 أحرف على الأقل", "حرف ورقم", "كلمتا المرور متطابقتان"],
-      strength: "القوة", levels: ["قصيرة جداً", "ضعيفة", "جيدة", "قوية"],
-      submit: "تفعيل حسابي", logout: "لست أنت؟ تسجيل الخروج",
-      chip: "الخطوة الأخيرة قبل مساحتك", aside: "كلمة مرور لا يعرفها سواك، ومساحتك جاهزة للتفعيل.",
-      steps: ["تم إرسال الطلب", "كلمة المرور الشخصية", "الدفع والموافقة", "تفعيل المساحة"], now: "الآن",
+      title: "فعّل حسابك", hello: (n: string) => `مرحباً ${n}، اختر كلمة مرور للوصول إلى مساحتك على TouchCard.`, helloAnon: "اختر كلمة مرور للوصول إلى مساحتك على TouchCard.",
+      newPw: "كلمة المرور", resetPw: "كلمة المرور الجديدة", confirm: "تأكيد كلمة المرور", confirmPh: "أعد كتابة كلمة المرور",
+      rules: ["8 أحرف على الأقل", "رقم واحد", "كلمتا المرور متطابقتان"],
+      strength: "القوة", levels: ["—", "ضعيفة", "متوسطة", "جيدة", "ممتازة"],
+      error: "تحقق من أن كلمة المرور تحترم القواعد وأن الإدخالين متطابقان.",
+      submit: "تفعيل حسابي", already: "تم التفعيل مسبقاً؟", signIn: "تسجيل الدخول",
+      sideChip: "تم إنشاء الحساب", sideTitle: "حسابك جاهز تقريباً.", sideText: "لم يتبقَّ سوى اختيار كلمة المرور. تُفتح مساحتك بعد الدفع والموافقة على طلبك.",
+      sideSteps: ["تم إرسال الطلب", "أنشأ TouchCard حسابك", "فعّل حسابك"],
+      doneTitle: "تم تفعيل الحساب.", doneText: "تم حفظ كلمة مرورك. تابع تقدم طلبك حتى فتح مساحتك.", doneBtn: "متابعة طلبي",
+      footer: "صفحة تفعيل شخصية. لا تشارك كلمة مرورك أبداً.",
     },
     forgot: {
       kicker: "أمان الحساب", titleA: "نسيت", titleB: "كلمة المرور؟",
@@ -256,7 +262,7 @@ function PasswordField({ id, name, label, placeholder, autoComplete, value, onCh
 /* ------------------------------------------------------------------ */
 /* Mise en page « deux colonnes » (maquette Connexion)                  */
 /* ------------------------------------------------------------------ */
-type AsideVariant = "login" | "activation" | "recovery";
+type AsideVariant = "login" | "recovery";
 
 function AuthShell({ children, aside }: { children: ReactNode; aside: AsideVariant }) {
   const { c, locale, setLocale, dir } = useCopy();
@@ -289,8 +295,8 @@ function AuthAside({ variant }: { variant: AsideVariant }) {
   const { c } = useCopy();
   const reduce = useReducedMotion();
   const float = (amp: number, dur: number, delay = 0) => (reduce ? undefined : { animate: { y: [0, amp, 0] }, transition: { duration: dur, repeat: Infinity, ease: "easeInOut" as const, delay } });
-  const chip = variant === "login" ? c.login.chip : variant === "activation" ? c.activation.chip : c.forgot.chip;
-  const text = variant === "login" ? c.login.aside : variant === "activation" ? c.activation.aside : c.forgot.aside;
+  const chip = variant === "login" ? c.login.chip : c.forgot.chip;
+  const text = variant === "login" ? c.login.aside : c.forgot.aside;
   return (
     <aside className="relative m-4 hidden min-h-[calc(100vh-32px)] flex-1 flex-col justify-between overflow-hidden rounded-[36px] bg-[#0A0703] p-10 text-white lg:flex lg:basis-1/2 xl:p-12" aria-hidden="true">
       <motion.div className="absolute left-1/2 top-[44%] h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#D7FF08] xl:h-[620px] xl:w-[620px]"
@@ -324,20 +330,6 @@ function AuthAside({ variant }: { variant: AsideVariant }) {
             </motion.div>
           </motion.div>
         </>}
-
-        {variant === "activation" && (
-          <motion.div className="absolute right-[2%] top-[4%] w-[54%]" style={{ rotate: 6 }} initial={reduce ? false : { opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.35, ease: EASE }}>
-            <motion.ol {...float(10, 6.5)} className="grid gap-2 rounded-[22px] bg-white p-4 text-[#0A0703] shadow-[0_30px_50px_-24px_rgba(0,0,0,.6)]">
-              {c.activation.steps.map((s, i) => (
-                <li key={s} className={`flex items-center gap-3 rounded-[14px] px-2.5 py-2 text-[13px] font-semibold ${i === 1 ? "bg-[#FBFFE6] ring-[1.5px] ring-[#0A0703]" : ""}`}>
-                  <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs ${i === 0 ? "bg-[#D7FF08]" : i === 1 ? "bg-[#0A0703] text-[#D7FF08]" : "bg-[#F1F0EB] text-[#6F6B63]"}`}>{i === 0 ? <I d={CHECK} className="h-3.5 w-3.5" /> : i + 1}</span>
-                  <span className={i > 1 ? "text-[#6F6B63]" : ""}>{s}</span>
-                  {i === 1 && <span className="ms-auto rounded-full bg-[#D7FF08] px-2 py-0.5 text-[10px] font-bold">{c.activation.now}</span>}
-                </li>
-              ))}
-            </motion.ol>
-          </motion.div>
-        )}
 
         {variant === "recovery" && (
           <motion.div className="absolute right-[10%] top-[8%]" initial={reduce ? false : { opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 220, damping: 16, delay: 0.4 }}>
@@ -408,51 +400,53 @@ export function LoginView({ notice }: { notice?: "registered" | "password_update
 /* ------------------------------------------------------------------ */
 /* Activation du compte (première connexion) et nouveau mot de passe   */
 /* ------------------------------------------------------------------ */
-function strengthOf(pw: string) {
-  if (pw.length < 8) return 0;
-  let s = 1;
-  if (/[a-zA-Z]/.test(pw) && /\d/.test(pw)) s++;
-  if (pw.length >= 12 || /[^a-zA-Z0-9]/.test(pw)) s++;
-  return s;
+/* Jauge identique à la maquette : 4 critères, 4 barres */
+function scoreOf(pw: string) {
+  return [pw.length >= 8, /[A-Z]/.test(pw) && /[a-z]/.test(pw), /\d/.test(pw), /[^A-Za-z0-9]/.test(pw)].filter(Boolean).length;
 }
+const BAR_COLORS = ["#E3E1DA", "#E8593C", "#F2B705", "#9BC200", "#0A0703"];
 
-function NewPasswordForm({ mode }: { mode: "setup" | "update" }) {
+function NewPasswordForm({ mode, onDone }: { mode: "setup" | "update"; onDone?: () => void }) {
   const { c } = useCopy();
-  const [state, action, pending] = useActionState<AuthState, FormData>(updatePassword, {});
+  const a = c.activation;
+  const [state, action, pending] = useActionState<AuthState, FormData>(async (prev, fd) => {
+    const result = await updatePassword(prev, fd);
+    if (mode === "setup" && result.success) onDone?.();
+    return result;
+  }, {});
   const [pw, setPw] = useState("");
   const [confirm, setConfirm] = useState("");
-  const level = strengthOf(pw);
-  const rules = [pw.length >= 8, /[a-zA-Z]/.test(pw) && /\d/.test(pw), pw.length > 0 && pw === confirm];
-  const colors = ["#E3E1DA", "#F5A524", "#9BC200", "#0A0703"];
+  const [localError, setLocalError] = useState(false);
+  const score = scoreOf(pw);
+  const rules = [pw.length >= 8, /\d/.test(pw), pw.length > 0 && pw === confirm];
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form noValidate action={action} onSubmit={(e) => { if (!rules.every(Boolean)) { e.preventDefault(); setLocalError(true); } }} className="flex flex-col gap-5">
       {mode === "setup" && <input type="hidden" name="clientSetup" value="1" />}
-      <Rise i={1}>
-        <PasswordField id="p-new" name="password" label={c.activation.newPw} placeholder={c.passwordPh} autoComplete="new-password" value={pw} onChange={setPw} />
-        <div className="mt-3 flex items-center gap-3" aria-live="polite">
-          <div className="flex flex-1 gap-1.5" aria-hidden="true">
-            {[1, 2, 3].map((n) => <motion.span key={n} className="h-1.5 flex-1 rounded-full" animate={{ backgroundColor: level >= n ? colors[level] : "#ECEBE6" }} transition={{ duration: 0.3 }} />)}
-          </div>
-          <span className="w-24 text-end text-xs font-semibold text-[#6F6B63]">{pw ? `${c.activation.strength} : ${c.activation.levels[level]}` : ""}</span>
+      <Rise i={2}>
+        <PasswordField id="p-new" name="password" label={mode === "setup" ? a.newPw : a.resetPw} placeholder={c.passwordPh} autoComplete="new-password" value={pw} onChange={(v) => { setPw(v); setLocalError(false); }} />
+        <div aria-hidden="true" className="mt-2.5 grid grid-cols-4 gap-1.5">
+          {[0, 1, 2, 3].map((i) => <motion.span key={i} className="h-1.5 rounded-full" animate={{ backgroundColor: i < score ? BAR_COLORS[score] : "#ECEBE6" }} transition={{ duration: 0.3 }} />)}
         </div>
+        <div className="mt-2 text-[13px] text-[#6F6B63]" aria-live="polite">{a.strength} : <span className="font-semibold text-[#0A0703]">{a.levels[score]}</span></div>
       </Rise>
-      <Rise i={2}><PasswordField id="p-confirm" name="confirmation" label={c.activation.confirm} placeholder={c.activation.confirmPh} autoComplete="new-password" value={confirm} onChange={setConfirm} /></Rise>
+      <Rise i={3}><PasswordField id="p-confirm" name="confirmation" label={a.confirm} placeholder={a.confirmPh} autoComplete="new-password" value={confirm} onChange={(v) => { setConfirm(v); setLocalError(false); }} /></Rise>
       <Rise i={3}>
-        <ul className="grid gap-2 rounded-[18px] bg-[#F4F3EE] p-4">
-          {c.activation.rules.map((r, i) => (
-            <li key={r} className={`flex items-center gap-2.5 text-sm transition-colors ${rules[i] ? "font-semibold text-[#0A0703]" : "text-[#6F6B63]"}`}>
-              <motion.span animate={{ backgroundColor: rules[i] ? "#D7FF08" : "#FFFFFF", scale: rules[i] ? [1, 1.15, 1] : 1 }} transition={{ duration: 0.3 }} className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#E3E1DA]">
-                {rules[i] && <I d={CHECK} className="h-3 w-3" />}
+        <ul className="grid gap-2 text-sm">
+          {a.rules.map((r, i) => (
+            <li key={r} className={`flex items-center gap-2.5 transition-colors ${rules[i] ? "text-[#0A0703]" : "text-[#6F6B63]"}`}>
+              <motion.span animate={{ backgroundColor: rules[i] ? "#D7FF08" : "#ECEBE6", scale: rules[i] ? [1, 1.15, 1] : 1 }} transition={{ duration: 0.3 }} className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full">
+                <I d={CHECK} className="h-[11px] w-[11px]" />
               </motion.span>{r}
             </li>
           ))}
         </ul>
       </Rise>
-      {state.error && <Notice tone="error">{state.error}</Notice>}
-      {state.success && <Notice tone="success">{state.success}</Notice>}
-      <Rise i={4} className="flex flex-col gap-3">
-        <button disabled={pending} className={btnInk}>
-          {pending ? c.wait : mode === "setup" ? c.activation.submit : c.reset.submit}
+      {localError && <Notice tone="error">{a.error}</Notice>}
+      {state.error && !localError && <Notice tone="error">{state.error}</Notice>}
+      {state.success && mode === "update" && <Notice tone="success">{state.success}</Notice>}
+      <Rise i={4}>
+        <button disabled={pending} className={`${btnInk} w-full`}>
+          {pending ? c.wait : mode === "setup" ? a.submit : c.reset.submit}
           {pending ? <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-[#D7FF08]" /> : <I d={ARROW} className="h-[18px] w-[18px] rtl:-scale-x-100" />}
         </button>
       </Rise>
@@ -460,19 +454,87 @@ function NewPasswordForm({ mode }: { mode: "setup" | "update" }) {
   );
 }
 
-export function ActivationView({ email }: { email?: string }) {
-  const { c } = useCopy();
+/* Activation du compte : reprend la maquette « Inscription » (visuel lime + formulaire) */
+export function ActivationView({ email, firstName }: { email?: string; firstName?: string }) {
+  const { c, locale, setLocale, dir } = useCopy();
+  const a = c.activation;
+  const reduce = useReducedMotion();
+  const [done, setDone] = useState(false);
+  const next = (locale === "fr" ? "en" : locale === "en" ? "ar" : "fr") as L;
   return (
-    <AuthShell aside="activation">
-      <div className="flex flex-col gap-6">
-        <Heading kicker={c.activation.kicker} a={c.activation.titleA} b={c.activation.titleB} intro={c.activation.intro} />
-        {email && <Rise i={0}><p className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-[#F7F6F2] px-3.5 py-3 text-sm"><span className="text-[#6F6B63]">{c.email}</span><strong className="font-semibold [overflow-wrap:anywhere]" dir="ltr">{email}</strong></p></Rise>}
-        <NewPasswordForm mode="setup" />
-        <form action={signOut} className="text-center">
-          <button className="text-sm font-medium text-[#6F6B63] underline underline-offset-4 hover:text-[#0A0703]">{c.activation.logout}</button>
-        </form>
-      </div>
-    </AuthShell>
+    <div dir={dir} className="flex min-h-screen bg-white text-[#0A0703]">
+      {/* visuel lime */}
+      <aside className="relative m-4 hidden min-h-[calc(100vh-32px)] flex-col justify-between overflow-hidden rounded-[36px] bg-[#D7FF08] p-10 lg:flex lg:basis-[46%] xl:p-12">
+        <Link href="/" className="relative flex items-center gap-2.5" aria-label="TouchCard Business">
+          <img src={LOGO} alt="" className="h-[38px] w-[38px]" />
+          <span className="text-xl font-bold tracking-[-0.02em]">TouchCard <span className="font-medium text-[#3D3A34]">Business</span></span>
+        </Link>
+        <motion.div aria-hidden="true" className="absolute -right-[140px] top-[120px] h-[480px] w-[480px] rounded-full border-[1.5px] border-dashed border-[#0A0703]/25 rtl:-left-[140px] rtl:right-auto"
+          animate={reduce ? undefined : { rotate: 360 }} transition={{ duration: 18, repeat: Infinity, ease: "linear" }} />
+        <motion.div className="relative" initial={reduce ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }}>
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#0A0703] px-3.5 py-2 text-[13px] font-semibold text-[#D7FF08]">{a.sideChip}</span>
+          <h2 className="mt-5 max-w-[460px] text-[clamp(2.5rem,4.4vw,3.75rem)] font-semibold leading-[1.03] tracking-[-0.045em]">{a.sideTitle}</h2>
+          <p className="mt-4 max-w-[420px] text-lg leading-[1.6] text-[#3D3A34]">{a.sideText}</p>
+        </motion.div>
+        <ol className="relative grid gap-3">
+          {a.sideSteps.map((step, i) => {
+            const last = i === a.sideSteps.length - 1;
+            return (
+              <motion.li key={step} initial={reduce ? false : { opacity: 0, x: dir === "rtl" ? 20 : -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, delay: 0.25 + i * 0.1, ease: EASE }}
+                className={`flex items-center gap-3.5 rounded-[18px] px-4 py-3.5 text-[15px] font-medium ${last && !done ? "bg-[#0A0703] text-white" : "bg-[#0A0703]/6"}`}>
+                <span className={`inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${last && !done ? "bg-[#D7FF08] text-[#0A0703]" : "bg-[#0A0703] text-[#D7FF08]"}`}>
+                  {last && !done ? i + 1 : <I d={CHECK} className="h-3.5 w-3.5" />}
+                </span>{step}
+              </motion.li>
+            );
+          })}
+        </ol>
+      </aside>
+
+      {/* formulaire */}
+      <main className="flex min-h-screen flex-1 flex-col px-4 py-6 sm:px-[max(5vw,24px)] sm:py-7">
+        <div className="flex items-center justify-between gap-3 lg:justify-end">
+          <Link href="/" className="flex items-center gap-2.5 lg:hidden" aria-label="TouchCard Business">
+            <img src={LOGO} alt="" className="h-[38px] w-[38px]" /><span className="text-lg font-bold tracking-[-0.02em]">TouchCard</span>
+          </Link>
+          <button type="button" onClick={() => setLocale(next)} aria-label={c.language} className="h-[42px] rounded-full border border-[#ECEBE6] bg-white px-3.5 text-[13px] font-semibold uppercase hover:bg-[#F4F3EE]">{locale}</button>
+        </div>
+        <div className="flex flex-1 items-center justify-center py-10 sm:py-12">
+          <div className="w-full max-w-[440px]">
+            {/* rappel compact du parcours (téléphone) */}
+            {!done && (
+              <ol className="mb-8 flex items-center gap-2 lg:hidden" aria-label={a.sideTitle}>
+                {a.sideSteps.map((step, i) => <li key={step} className={`h-1.5 flex-1 rounded-full ${i < 2 ? "bg-[#0A0703]" : "bg-[#D7FF08]"}`} title={step} />)}
+              </ol>
+            )}
+            {done ? (
+              <div className="text-center">
+                <motion.span initial={reduce ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: [0.6, 1.08, 1], opacity: 1 }} transition={{ duration: 0.45, ease: EASE }} className="inline-flex h-24 w-24 items-center justify-center rounded-full bg-[#D7FF08]"><I d={CHECK} className="h-11 w-11" /></motion.span>
+                <Rise i={0}><h1 className="mt-6 text-[44px] font-semibold tracking-[-0.04em]">{a.doneTitle}</h1></Rise>
+                <Rise i={1}><p className="mt-3 text-[17px] leading-[1.6] text-[#5E5A52]">{a.doneText}</p></Rise>
+                <Rise i={2}><Link href="/account-pending" className={`${btnInk} mt-7`}>{a.doneBtn}<I d={ARROW} className="h-[18px] w-[18px] rtl:-scale-x-100" /></Link></Rise>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-5">
+                <Rise i={0}>
+                  <h1 className="text-[clamp(2.25rem,3.8vw,3rem)] font-semibold leading-[1.05] tracking-[-0.04em]">{a.title}</h1>
+                  <p className="mt-3 text-[17px] leading-[1.6] text-[#5E5A52]">{firstName ? a.hello(firstName) : a.helloAnon}</p>
+                </Rise>
+                {email && (
+                  <Rise i={1}>
+                    <label htmlFor="a-email" className="mb-2 block text-[15px] font-semibold">{c.email}</label>
+                    <input id="a-email" type="email" value={email} readOnly className={`${field} bg-[#F4F3EE] text-[#5E5A52]`} dir="ltr" />
+                  </Rise>
+                )}
+                <NewPasswordForm mode="setup" onDone={() => setDone(true)} />
+                <p className="text-center text-sm text-[#6F6B63]">{a.already} <Link href="/login" className="font-semibold text-[#0A0703] underline underline-offset-4 hover:text-[#0135B4]">{a.signIn}</Link></p>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="text-[13px] text-[#6F6B63]">{a.footer}</div>
+      </main>
+    </div>
   );
 }
 

@@ -20,7 +20,7 @@ async function SetupPasswordContent() {
 
   const { data: request } = await supabase
     .from("prospect_requests")
-    .select("status, password_initialized")
+    .select("status, password_initialized, full_name")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -28,5 +28,6 @@ async function SetupPasswordContent() {
   if (!request) redirect("/dashboard");
   if (request.password_initialized) redirect("/account-pending");
 
-  return <ActivationView email={user.email ?? undefined} />;
+  const firstName = String(request.full_name || user.user_metadata.full_name || "").trim().split(/\s+/)[0] || undefined;
+  return <ActivationView email={user.email ?? undefined} firstName={firstName} />;
 }

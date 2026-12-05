@@ -138,7 +138,8 @@ export async function updatePassword(_state: AuthState, formData: FormData): Pro
     return { error: getSafeAuthError(error) };
   }
 
-  if (isClientSetup) redirect("/account-pending");
+  // L'écran « Compte activé » s'affiche, puis le client suit sa demande sur /account-pending.
+  if (isClientSetup) return { success: "activated" };
   redirect("/login?password_updated=1");
 }
 
