@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { updateWorkspaceRequestStatus } from "@/app/actions/workspace-requests";
+import { ClientEmpty, ClientKpis, ClientPageHeader, ClientPill, clientPanel } from "@/components/dashboard/client-ui";
 
 const labels: Record<string, string> = { order: "Commande", booking: "Réservation", quote: "Demande de devis" };
 const statusLabels: Record<string, string> = {
@@ -37,35 +38,50 @@ export default async function WorkspaceRequestsPage() {
   const bookingCount = (requests ?? []).filter((request) => request.request_type === "booking").length;
   const quoteCount = (requests ?? []).filter((request) => request.request_type === "quote").length;
 
-  return <div className="mx-auto max-w-7xl space-y-7">
-    <header><p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600">Espace client · {organization?.name || "TouchCard"}</p><h1 className="mt-2 text-3xl font-black text-slate-950">Demandes clients</h1><p className="mt-2 text-sm text-slate-500">Commandes, réservations et demandes de devis reçues depuis votre carte publique.</p></header>
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric label="À traiter" value={pendingCount}/><Metric label="Commandes" value={orderCount}/><Metric label="Réservations" value={bookingCount}/><Metric label="Devis" value={quoteCount}/>
-    </section>
-    {error && <p className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">Impossible de charger les demandes. Vérifiez les droits de votre organisation.</p>}
-    <section className="space-y-4">
-      {(requests ?? []).map((request) => {
+  const list = requests ?? [];
+  const pendingTotal = list.filter((r) => r.status === "pending").reduce((sum, r) => sum + (r.request_type === "order" ? Number(r.total) || 0 : 0), 0);
+  const title = orderCount > 0 && quoteCount === 0 && bookingCount === 0 ? "Commandes" : "Demandes clients";
+
+  return <div className="tc-client-ui flex flex-col gap-5">
+    <ClientPageHeader title={title} sub="Commandes, réservations et demandes de devis reçues depuis votre page publique." />
+    <ClientKpis items={[
+      { label: "À traiter", value: pendingCount, note: pendingCount ? "en attente de réponse" : "tout est à jour", chip: pendingCount ? "Nouveau" : undefined },
+      { label: "Commandes", value: orderCount, note: pendingTotal ? `${pendingTotal.toLocaleString("fr-FR")} DH en attente` : "reçues" },
+      { label: "Réservations", value: bookingCount, note: "reçues" },
+      { label: "Devis", value: quoteCount, note: "reçus" },
+    ]} />
+    {error && <p className="rounded-[20px] bg-[#FFF1E0] p-4 text-sm text-[#8A4B00]">Impossible de charger les demandes. Vérifiez les droits de votre organisation.</p>}
+    <section className="grid gap-3.5 lg:grid-cols-2">
+      {list.map((request) => {
         const items = Array.isArray(request.items) ? request.items as RequestItem[] : [];
-        return <article key={request.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        const tone = request.status === "pending" ? "pending" : request.status === "in_progress" ? "progress" : ["completed", "confirmed"].includes(request.status) ? "done" : "muted";
+        return <article key={request.id} className={`${clientPanel} flex flex-col gap-4`} style={request.status === "pending" ? { boxShadow: "inset 4px 0 0 #F2B45A" } : undefined}>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-black text-slate-950">{request.customer_name}</h2><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">{labels[request.request_type] ?? request.request_type}</span></div><p className="mt-1 text-xs text-slate-500">Reçue le {new Date(request.created_at).toLocaleString("fr-FR")}</p></div>
-            <span className={"rounded-full px-3 py-1.5 text-xs font-bold " + (request.status === "pending" ? "bg-amber-50 text-amber-800" : request.status === "completed" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-700")}>{statusLabels[request.status] ?? request.status}</span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold">{request.customer_name}</h2><span className="rounded-full bg-[#F4F3EE] px-2.5 py-1 text-[11px] font-bold">{labels[request.request_type] ?? request.request_type}</span></div>
+              <p className="mt-1 text-[13px] text-[#6F6B63]">Reçue le {new Date(request.created_at).toLocaleString("fr-FR", { timeZone: "Africa/Casablanca", dateStyle: "medium", timeStyle: "short" })}</p>
+            </div>
+            <ClientPill tone={tone}>{statusLabels[request.status] ?? request.status}</ClientPill>
           </div>
-          <div className="mt-4 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
-            <p><strong className="text-slate-900">Téléphone :</strong> <a className="text-indigo-700" href={"tel:" + request.customer_phone}>{request.customer_phone}</a></p>
-            <p><strong className="text-slate-900">E-mail :</strong> {request.customer_email ? <a className="text-indigo-700" href={"mailto:" + request.customer_email}>{request.customer_email}</a> : "Non fourni"}</p>
-            {request.requested_at && <p className="sm:col-span-2"><strong className="text-slate-900">Date souhaitée :</strong> {new Date(request.requested_at).toLocaleString("fr-FR")}</p>}
-            {request.message && <p className="sm:col-span-2 whitespace-pre-line rounded-xl bg-slate-50 p-3">{request.message}</p>}
+          <div className="flex flex-wrap gap-2 text-sm">
+            <a className="inline-flex h-9 items-center gap-2 rounded-full bg-[#F4F3EE] px-3.5 font-semibold hover:bg-[#ECEBE6]" href={"tel:" + request.customer_phone}>{request.customer_phone}</a>
+            {request.customer_phone && <a className="inline-flex h-9 items-center rounded-full bg-[#F4F3EE] px-3.5 font-semibold hover:bg-[#ECEBE6]" target="_blank" rel="noopener noreferrer" href={"https://wa.me/" + String(request.customer_phone).replace(/\D/g, "").replace(/^0/, "212")}>WhatsApp</a>}
+            {request.customer_email && <a className="inline-flex h-9 items-center rounded-full bg-[#F4F3EE] px-3.5 font-semibold hover:bg-[#ECEBE6]" href={"mailto:" + request.customer_email}>{request.customer_email}</a>}
           </div>
-          {items.length > 0 && <div className="mt-4 rounded-xl bg-slate-50 p-3"><p className="mb-2 text-xs font-black uppercase tracking-wider text-slate-500">Articles / prestations</p>{items.map((item) => <div key={item.product_id} className="flex justify-between gap-3 py-1 text-sm"><span>{item.name} × {item.quantity}</span><strong>{Number(item.line_total).toLocaleString("fr-MA")} {request.currency}</strong></div>)}{request.request_type === "order" && <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-sm font-black"><span>Total</span><span>{Number(request.total).toLocaleString("fr-MA")} {request.currency}</span></div>}</div>}
-          <form action={updateWorkspaceRequestStatus} className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4"><input type="hidden" name="id" value={request.id}/><select name="status" defaultValue={request.status} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm">{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><button className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Mettre à jour</button></form>
+          {request.requested_at && <p className="text-sm"><span className="text-[#6F6B63]">Date souhaitée :</span> <strong className="font-semibold">{new Date(request.requested_at).toLocaleString("fr-FR", { timeZone: "Africa/Casablanca", dateStyle: "full", timeStyle: "short" })}</strong></p>}
+          {request.message && <p className="whitespace-pre-line rounded-[18px] bg-[#FAFAF7] p-3.5 text-sm text-[#3D3A34]">{request.message}</p>}
+          {items.length > 0 && <div className="rounded-[18px] border border-[#ECEBE6] p-3.5">
+            {items.map((item, i) => <div key={item.product_id ?? i} className="flex justify-between gap-3 py-1 text-sm"><span>{item.name} <span className="text-[#6F6B63]">× {item.quantity}</span></span><span className="font-semibold">{Number(item.line_total).toLocaleString("fr-FR")} DH</span></div>)}
+            {request.request_type === "order" && <div className="mt-2 flex justify-between border-t border-[#ECEBE6] pt-2 font-semibold"><span>Total</span><span>{Number(request.total).toLocaleString("fr-FR")} DH</span></div>}
+          </div>}
+          <form action={updateWorkspaceRequestStatus} className="mt-auto flex flex-wrap items-center gap-2 border-t border-[#ECEBE6] pt-4">
+            <input type="hidden" name="id" value={request.id}/>
+            <select name="status" defaultValue={request.status} aria-label="Statut" className="h-10 rounded-full border-[1.5px] border-[#E2E0D8] bg-white px-4 text-sm font-semibold">{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+            <button className="h-10 rounded-full bg-[#0A0703] px-4 text-sm font-semibold text-white transition hover:-translate-y-0.5">Mettre à jour</button>
+          </form>
         </article>;
       })}
-      {!(requests?.length) && !error && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><h2 className="font-bold text-slate-900">Aucune demande pour le moment</h2><p className="mt-2 text-sm text-slate-500">Les commandes, réservations et demandes de devis apparaîtront ici.</p></div>}
     </section>
+    {!list.length && !error && <ClientEmpty title="Aucune demande pour le moment">Les commandes, réservations et demandes de devis apparaîtront ici.</ClientEmpty>}
   </div>;
-}
-
-function Metric({ label, value }: { label: string; value: number }) {
-  return <article className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-black text-slate-950">{value}</p></article>;
 }

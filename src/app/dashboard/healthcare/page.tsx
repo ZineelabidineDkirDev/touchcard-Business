@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { ClientKpis } from "@/components/dashboard/client-ui";
 import { createClient } from "@/lib/supabase/server";
 import { MediaImagePicker } from "@/components/dashboard/media-image-picker";
 import {
@@ -42,8 +43,8 @@ export default async function HealthcarePage(){
  const serviceName=(id:string|null)=>services.find((s:any)=>s.id===id)?.name??"Consultation générale";
  const locationName=(id:string|null)=>locations.find((l:any)=>l.id===id)?.name??"Lieu à confirmer";
  return <div className="mx-auto max-w-7xl space-y-7">
-  <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600">Espace client · {organization?.name||"TouchCard"}</p><h1 className="mt-2 text-3xl font-black text-slate-950">Espace santé</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Gérez votre équipe médicale, les spécialités, les lieux de consultation, les horaires et les rendez-vous des patients.</p></div><a href="/dashboard" className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">Retour au tableau de bord</a></header>
-  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Praticiens" value={practitioners.length} hint="Profils actifs"/><Metric label="Prestations" value={services.length} hint="Services de consultation"/><Metric label="Lieux de consultation" value={locations.length} hint="Cabinets et établissements"/><Metric label="Rendez-vous en attente" value={pending} hint="À confirmer par l’équipe"/></div>
+  <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="mt-2 text-3xl font-black text-slate-950">Espace santé</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Gérez votre équipe médicale, les spécialités, les lieux de consultation, les horaires et les rendez-vous des patients.</p></div><a href="/dashboard" className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">Retour au tableau de bord</a></header>
+  <ClientKpis items={[{ label: "Praticiens", value: (practitioners.length), note: "Profils actifs" }, { label: "Prestations", value: (services.length), note: "Services de consultation" }, { label: "Lieux de consultation", value: (locations.length), note: "Cabinets et établissements" }, { label: "Rendez-vous en attente", value: (pending), note: "À confirmer par l’équipe" }]} />
 
   {canManage&&<section className="grid gap-5 xl:grid-cols-2">
    <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -112,6 +113,5 @@ export default async function HealthcarePage(){
   <section className="rounded-2xl border border-blue-100 bg-blue-50 p-4"><p className="text-sm font-bold text-blue-950">Confidentialité des patients</p><p className="mt-1 text-xs leading-5 text-blue-900">Ce module gère les rendez-vous et les coordonnées de contact uniquement. Il n’est pas un dossier médical électronique et ne doit pas être utilisé pour stocker des diagnostics, ordonnances, résultats d’examens ou notes cliniques.</p></section>
  </div>;
 }
-function Metric({label,value,hint}:{label:string;value:number;hint:string}){return <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold text-slate-500">{label}</p><p className="mt-2 text-3xl font-black text-slate-950">{value}</p><p className="mt-1 text-[11px] text-slate-400">{hint}</p></div>}
 function Heading({title,description}:{title:string;description:string}){return <div><h2 className="text-lg font-black text-slate-950">{title}</h2><p className="mt-1 text-sm leading-5 text-slate-500">{description}</p></div>}
 function Empty({text}:{text:string}){return <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">{text}</p>}

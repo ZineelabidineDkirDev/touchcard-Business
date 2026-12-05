@@ -49,7 +49,7 @@ export default async function BusinessModulesPage() {
   const dayNames = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 
   return <div className="mx-auto max-w-7xl space-y-8">
-    <header><p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600">Espace client · {organization?.name || "TouchCard"}</p><h1 className="mt-2 text-3xl font-black text-slate-950">Mes modules métier</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Gérez vos prestations, disponibilités, rendez-vous, abonnements et inscriptions depuis un espace unique. Seuls les modules activés par TouchCard apparaissent ici.</p></header>
+    <header><h1 className="mt-2 text-3xl font-black text-slate-950">Mes modules métier</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Gérez vos prestations, disponibilités, rendez-vous, abonnements et inscriptions depuis un espace unique. Seuls les modules activés par TouchCard apparaissent ici.</p></header>
 
     {canCatalog && <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <SectionTitle title={isRestaurant ? "Menu du restaurant" : isSpa ? "Prestations du spa" : "Catalogue métier"} description={isRestaurant ? "Ajoutez vos plats, leurs descriptions, photos et prix. Ils seront visibles sur votre carte publique." : isSpa ? "Présentez vos soins et prestations avec photos, durées et tarifs." : "Ajoutez les éléments qui seront présentés sur votre carte publique."}/>

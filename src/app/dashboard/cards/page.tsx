@@ -339,7 +339,7 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div><p className="text-sm font-bold uppercase tracking-wider text-indigo-600">Espace client · {organization?.name ?? "TouchCard"}</p><h1 className="mt-2 text-3xl font-black text-slate-950">Ma carte NFC</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">Modifiez votre carte et voyez le résultat en direct. Vos visiteurs ne voient les changements qu’après l’enregistrement.</p></div>
+        <div><h1 className="mt-2 text-3xl font-black text-slate-950">Ma carte NFC</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">Modifiez votre carte et voyez le résultat en direct. Vos visiteurs ne voient les changements qu’après l’enregistrement.</p></div>
         <div className="flex flex-wrap items-center gap-3"><Link href="/dashboard" className="text-sm font-semibold text-indigo-700">← Tableau de bord</Link>
                   <PopupDialog title="Créer une carte NFC" description="Configurez les informations principales de votre nouvelle carte." triggerLabel="+ Créer une carte"><form action={createClientCard} className="grid gap-3 sm:grid-cols-2">
           <input name="full_name" required placeholder="Nom affiché sur la carte" className="rounded-xl border border-slate-200 px-3 py-3 text-sm" />

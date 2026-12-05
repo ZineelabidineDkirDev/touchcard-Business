@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
+import { ClientKpis } from "@/components/dashboard/client-ui";
 import { createClient } from "@/lib/supabase/server";
 import { MediaImagePicker } from "@/components/dashboard/media-image-picker";
 import {
@@ -43,17 +44,11 @@ export default async function RentalsPage() {
 
   return <div className="mx-auto max-w-7xl space-y-7">
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600">Espace client · {organization?.name || "TouchCard"}</p><h1 className="mt-2 text-3xl font-black text-slate-950">Gestion de flotte</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Gérez vos véhicules, agences, demandes de location et opérations d’entretien depuis un espace dédié.</p></div>
+      <div><h1 className="mt-2 text-3xl font-black text-slate-950">Gestion de flotte</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Gérez vos véhicules, agences, demandes de location et opérations d’entretien depuis un espace dédié.</p></div>
       <a href="/dashboard" className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">Retour au tableau de bord</a>
     </header>
 
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric label="Véhicules" value={vehicles.length} hint="Dans votre flotte"/>
-      <Metric label="Annonces publiées" value={vehicles.filter((v:any)=>v.is_published&&v.is_active).length} hint="Visibles sur votre carte NFC"/>
-      <Metric label="Demandes en attente" value={pending} hint="À traiter"/>
-      <Metric label="Entretiens planifiés" value={activeMaintenance} hint="Véhicules temporairement indisponibles"/>
-      <Metric label="Véhicules archivés" value={archivedVehiclesCount} hint="Historique conservé, non publiés"/>
-    </div>
+    <ClientKpis items={[{ label: "Véhicules", value: (vehicles.length), note: "Dans votre flotte" }, { label: "Annonces publiées", value: (vehicles.filter((v:any)=>v.is_published&&v.is_active).length), note: "Visibles sur votre carte NFC" }, { label: "Demandes en attente", value: (pending), note: "À traiter" }, { label: "Entretiens planifiés", value: (activeMaintenance), note: "Véhicules temporairement indisponibles" }, { label: "Véhicules archivés", value: (archivedVehiclesCount), note: "Historique conservé, non publiés" }]} />
 
     {canManage && <section className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
       <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -131,9 +126,6 @@ export default async function RentalsPage() {
   </div>;
 }
 
-function Metric({label,value,hint}:{label:string;value:number;hint:string}) {
- return <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold text-slate-500">{label}</p><p className="mt-2 text-3xl font-black text-slate-950">{value}</p><p className="mt-1 text-[11px] text-slate-400">{hint}</p></div>;
-}
 function SectionHeading({title,description}:{title:string;description:string}) {
  return <div><h2 className="text-lg font-black text-slate-950">{title}</h2><p className="mt-1 text-sm leading-5 text-slate-500">{description}</p></div>;
 }

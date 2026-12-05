@@ -146,3 +146,25 @@ html[data-theme="dark"] nav a:not(.bg-indigo-600):hover { background: rgba(255, 
 :is(html[data-theme="dark"], .tc-dark-surface) img[src="/brand/touchcard-mark.svg"] { content: url("/brand/touchcard-mark-dark.svg"); }
 /* Mot mis en avant : surligné lime sur fond clair, texte lime sur fond noir */
 :is(html[data-theme="dark"], .tc-dark-surface) .tc-gradient-text { color: var(--tc-lime); background: none; }
+
+/* ---------- Espace client : charte de la maquette appliquée à toutes les sous-pages ----------
+   Les pages historiques utilisent slate / font-black / rounded-2xl : on remappe ces jetons
+   uniquement dans le contenu de l’espace client (ni l’admin ni la page publique ne sont touchés). */
+.tc-client main {
+  --color-slate-50: #fafaf7; --color-slate-100: #f4f3ee; --color-slate-200: #ecebe6; --color-slate-300: #e2e0d8;
+  --color-slate-400: #a19d94; --color-slate-500: #6f6b63; --color-slate-600: #5e5a52; --color-slate-700: #3d3a34;
+  --color-slate-800: #2a241c; --color-slate-900: #0a0703; --color-slate-950: #0a0703;
+  --color-gray-50: #fafaf7; --color-gray-100: #f4f3ee; --color-gray-200: #ecebe6; --color-gray-500: #6f6b63; --color-gray-900: #0a0703;
+  --font-weight-black: 650; --font-weight-extrabold: 620;
+  --radius-xl: 14px; --radius-2xl: 24px; --radius-3xl: 28px;
+}
+.tc-client main button, .tc-client main input, .tc-client main select, .tc-client main textarea { font: revert-layer; }
+.tc-client main .shadow-sm, .tc-client main .shadow { box-shadow: none; }
+.tc-client main h1 { font-size: clamp(30px, 3.2vw, 42px); font-weight: 600; line-height: 1.12; letter-spacing: -0.035em; }
+.tc-client main h2 { letter-spacing: -0.02em; }
+.tc-client main .tc-page-title { margin: 0; }
+/* Boutons principaux historiques (indigo remappé en noir) : forme pilule comme la maquette */
+.tc-client main button.bg-indigo-600, .tc-client main a.bg-indigo-600, .tc-client main button.bg-slate-900, .tc-client main a.bg-slate-900, .tc-client main button.bg-slate-950, .tc-client main a.bg-slate-950 { border-radius: 999px; }
+/* Champs : bordure chaude et focus lime */
+.tc-client main :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="color"]) { border-color: #e2e0d8; }
+.tc-client main :is(input, select, textarea):focus-visible { outline: none; border-color: #0a0703; box-shadow: 0 0 0 4px rgb(215 255 8 / 55%); }

@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import Link from "next/link";
+import { ClientKpis } from "@/components/dashboard/client-ui";
 import { createClient } from "@/lib/supabase/server";
 import { createAvailabilityRule, setBusinessAvailabilityRuleState, updateAppointmentStatus } from "@/app/actions/business-modules";
 import {
@@ -143,11 +144,11 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
 
   return <div className="mx-auto max-w-7xl space-y-7">
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600">Espace client · {organization?.name||"TouchCard"}</p><h1 className="mt-2 text-3xl font-black text-slate-950">Calendrier & disponibilités</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Centralisez les rendez-vous, locations et périodes d’indisponibilité de votre activité.</p></div>
+      <div><h1 className="mt-2 text-3xl font-black text-slate-950">Calendrier & disponibilités</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Centralisez les rendez-vous, locations et périodes d’indisponibilité de votre activité.</p></div>
       <Link href="/dashboard" className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">Retour au tableau de bord</Link>
     </header>
 
-    <div className="grid gap-3 sm:grid-cols-3"><Metric label="Événements du mois" value={events.filter((e)=>e.startKey.slice(0,7)===month).length}/><Metric label="Demandes en attente" value={pending}/><Metric label="Disponibilités actives" value={businessRules.filter((r:any)=>r.is_available).length+healthRules.filter((r:any)=>r.is_available).length}/></div>
+    <ClientKpis items={[{ label: "Événements du mois", value: (events.filter((e)=>e.startKey.slice(0,7)===month).length) }, { label: "Demandes en attente", value: (pending) }, { label: "Disponibilités actives", value: (businessRules.filter((r:any)=>r.is_available).length+healthRules.filter((r:any)=>r.is_available).length) }]} />
 
     <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -180,7 +181,6 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
   </div>;
 }
 
-function Metric({label,value}:{label:string;value:number}){return <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold text-slate-500">{label}</p><p className="mt-2 text-3xl font-black text-slate-950">{value}</p></div>}
 function Heading({title,description}:{title:string;description:string}){return <div><h2 className="text-lg font-black text-slate-950">{title}</h2><p className="mt-1 text-sm leading-5 text-slate-500">{description}</p></div>}
 function Empty({text}:{text:string}){return <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center text-xs text-slate-500">{text}</p>}
 function Legend({color,label}:{color:string;label:string}){return <span className="inline-flex items-center gap-1.5"><span className={"h-2 w-2 rounded-full "+color}/>{label}</span>}

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { connection } from "next/server";
+import { ClientKpis } from "@/components/dashboard/client-ui";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
 import { createContact, updateContact, addContactActivity, completeContactActivity } from "@/app/actions/contacts";
@@ -9,6 +10,8 @@ import { PopupDialog } from "@/components/dashboard/popup-dialog";
 const statusLabels: Record<string,string> = { new: "Nouveau", to_contact: "À contacter", qualified: "Qualifié", negotiation: "En négociation", won: "Gagné", lost: "Perdu" };
 const priorityLabels: Record<string,string> = { low: "Basse", normal: "Normale", high: "Haute", urgent: "Urgente" };
 const sourceLabels: Record<string,string> = { manual: "Ajout manuel", nfc_form: "Formulaire NFC", qr_form: "Formulaire QR", website: "Site web", whatsapp: "WhatsApp", referral: "Recommandation", import: "Import" };
+const statusDisplay: Record<string,string> = { ...statusLabels, contacted: "Contacté" };
+const sourceDisplay: Record<string,string> = { ...sourceLabels, card: "Carte NFC", nfc: "Scan NFC", qr: "QR code", public_card: "Page publique" };
 const activityLabels: Record<string,string> = { call: "Appel", email: "E-mail", meeting: "Rendez-vous", note: "Note", whatsapp: "WhatsApp", follow_up: "Relance", status_change: "Changement de statut" };
 
 export default async function ContactsPage() {
@@ -17,7 +20,7 @@ export default async function ContactsPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   if (isPlatformSuperAdmin(user.email)) {
-    return <div className="mx-auto max-w-4xl rounded-3xl border border-slate-200 bg-white p-8"><p className="text-xs font-black uppercase tracking-[.2em] text-indigo-600">TouchCard Business · CRM</p><h1 className="mt-3 text-3xl font-black text-slate-950">Contacts & prospects</h1><p className="mt-3 text-slate-600">Le CRM est organisé par entreprise. Connectez-vous à l'espace d'un client pour consulter ses contacts, son pipeline et son historique sans mélanger les données de plusieurs organisations.</p><Link href="/dashboard/cards" className="mt-6 inline-flex rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white">Retour aux cartes clients →</Link></div>;
+    return <div className="mx-auto max-w-4xl rounded-3xl border border-slate-200 bg-white p-8"><h1 className="mt-3 text-3xl font-black text-slate-950">Contacts & prospects</h1><p className="mt-3 text-slate-600">Le CRM est organisé par entreprise. Connectez-vous à l'espace d'un client pour consulter ses contacts, son pipeline et son historique sans mélanger les données de plusieurs organisations.</p><Link href="/dashboard/cards" className="mt-6 inline-flex rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white">Retour aux cartes clients →</Link></div>;
   }
   const { data: membership } = await supabase.from("organization_members").select("organization_id, role").eq("user_id", user.id).limit(1).maybeSingle();
   if (!membership?.organization_id) return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">Votre espace entreprise n'est pas encore configuré. Contactez l'administrateur.</div>;
@@ -37,14 +40,8 @@ export default async function ContactsPage() {
   const conversion = rows.length ? Math.round((won / rows.length) * 100) : 0;
 
   return <div className="mx-auto max-w-7xl space-y-7">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.2em] text-indigo-600">{organization?.name || "Votre entreprise"} · CRM</p><h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Contacts & prospects</h1><p className="mt-2 text-sm text-slate-500">Centralisez vos relations, qualifiez vos opportunités et ne manquez aucune relance.</p></div><a href="#nouveau-contact" className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-500">+ Ajouter un contact</a></header>
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      <Metric label="Contacts" value={rows.length} detail="Fiches enregistrées"/>
-      <Metric label="Pipeline actif" value={open} detail="Opportunités ouvertes"/>
-      <Metric label="À relancer" value={overdue} detail="Relances en retard"/>
-      <Metric label="Gagnés" value={won} detail="Conversions réussies"/>
-      <Metric label="Taux de conversion" value={conversion+"%"} detail="Gagnés / contacts"/>
-    </section>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Contacts & prospects</h1><p className="mt-2 text-sm text-slate-500">Centralisez vos relations, qualifiez vos opportunités et ne manquez aucune relance.</p></div><a href="#nouveau-contact" className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-500">+ Ajouter un contact</a></header>
+    <ClientKpis items={[{ label: "Contacts", value: (rows.length), note: "Fiches enregistrées" }, { label: "Pipeline actif", value: (open), note: "Opportunités ouvertes" }, { label: "À relancer", value: (overdue), note: "Relances en retard" }, { label: "Gagnés", value: (won), note: "Conversions réussies" }, { label: "Taux de conversion", value: (conversion+"%"), note: "Gagnés / contacts" }]} />
     <section className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,.8fr)]">
       <div className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-black text-slate-950">Répertoire commercial</h2><p className="mt-1 text-sm text-slate-500">Les contacts transmis volontairement ou ajoutés par votre équipe.</p></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600">{rows.length} contact(s)</span></div>
@@ -53,7 +50,7 @@ export default async function ContactsPage() {
           const activities = [...(contact.contact_activities ?? [])].sort((a:any,b:any)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()).slice(0,4);
           return <article key={contact.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-100 to-violet-100 font-black text-indigo-700">{contact.full_name.split(/\s+/).slice(0,2).map((x:string)=>x[0]).join("").toUpperCase()}</div><div><h3 className="font-bold text-slate-950">{contact.full_name}</h3><p className="mt-0.5 text-xs text-slate-500">{[contact.job_title,contact.company].filter(Boolean).join(" · ") || "Contact professionnel"}</p><p className="mt-1 text-xs text-slate-500">{[contact.email,contact.phone,contact.city].filter(Boolean).join(" · ") || "Aucune coordonnée"}</p></div></div><span className={"rounded-full px-3 py-1.5 text-xs font-bold "+(contact.priority==="urgent"?"bg-rose-50 text-rose-700":contact.priority==="high"?"bg-amber-50 text-amber-700":"bg-slate-100 text-slate-600")}>{priorityLabels[contact.priority] || "Normale"}</span></div>
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full bg-indigo-50 px-2.5 py-1 font-bold text-indigo-700">{statusLabels[contact.status] || contact.status}</span><span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{sourceLabels[contact.source] || contact.source}</span>{contact.cards?.full_name && <span className="rounded-full bg-violet-50 px-2.5 py-1 text-violet-700">Carte : {contact.cards.full_name}</span>}{contact.next_follow_up_at && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-800">Relance : {new Date(contact.next_follow_up_at).toLocaleDateString("fr-FR")}</span>}</div>
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full bg-indigo-50 px-2.5 py-1 font-bold text-indigo-700">{statusDisplay[contact.status] || contact.status}</span><span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{sourceDisplay[contact.source] || contact.source}</span>{contact.cards?.full_name && <span className="rounded-full bg-violet-50 px-2.5 py-1 text-violet-700">Carte : {contact.cards.full_name}</span>}{contact.next_follow_up_at && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-800">Relance : {new Date(contact.next_follow_up_at).toLocaleDateString("fr-FR")}</span>}</div>
             <PopupDialog title={"Fiche contact · " + contact.full_name} description="Modifiez la photo, le suivi commercial et l’historique de ce contact." triggerLabel="Modifier la fiche" triggerClassName="mt-4 border-t border-slate-100 pt-3 text-sm font-bold text-indigo-700">
               <form action={updateContact} className="mt-3 grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-3"><input type="hidden" name="id" value={contact.id}/><label className="text-xs font-semibold text-slate-600">Étape commerciale<select name="status" defaultValue={contact.status} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm">{Object.entries(statusLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label className="text-xs font-semibold text-slate-600">Priorité<select name="priority" defaultValue={contact.priority} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm">{Object.entries(priorityLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label className="text-xs font-semibold text-slate-600">Prochaine relance<input type="datetime-local" name="next_follow_up_at" defaultValue={contact.next_follow_up_at ? new Date(new Date(contact.next_follow_up_at).getTime()-new Date(contact.next_follow_up_at).getTimezoneOffset()*60000).toISOString().slice(0,16) : ""} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2 text-sm"/></label><div className="sm:col-span-3"><button className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white">Enregistrer le suivi</button></div></form>
               {contact.notes && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{contact.notes}</p>}
@@ -68,6 +65,3 @@ export default async function ContactsPage() {
   </div>;
 }
 
-function Metric({label,value,detail}:{label:string;value:number|string;detail:string}) {
-  return <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-sm font-semibold text-slate-500">{label}</p><p className="mt-3 text-3xl font-black tracking-tight text-slate-950">{value}</p><p className="mt-1 text-xs text-slate-400">{detail}</p></article>;
-}
