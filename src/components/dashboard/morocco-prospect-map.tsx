@@ -86,16 +86,16 @@ export default function MoroccoProspectMap({ cities }: { cities: CityDemand[] })
         const radius = Math.min(18, 7 + count * 2);
         const marker = L.circleMarker([place.lat, place.lng], {
           radius,
-          color: "#ffffff",
+          color: "#0A0703",
           weight: 2,
-          fillColor: "#4f46e5",
-          fillOpacity: 0.88,
+          fillColor: "#D7FF08",
+          fillOpacity: 0.95,
         }).addTo(map);
         marker.bindPopup(
           '<div style="font-family:Arial,sans-serif;min-width:150px">' +
           '<strong style="font-size:14px">' + city.replace(/[&<>"]/g, "") + '</strong>' +
-          '<div style="margin-top:5px;color:#4f46e5;font-weight:700">' + count + ' demande(s)</div>' +
-          '<div style="margin-top:3px;color:#64748b;font-size:12px">' + place.region + '</div></div>'
+          '<div style="margin-top:5px;color:#0A0703;font-weight:700">' + count + ' demande(s)</div>' +
+          '<div style="margin-top:3px;color:#6F6B63;font-size:12px">' + place.region + '</div></div>'
         );
         marker.bindTooltip(city + " · " + count, { direction: "top", offset: [0, -radius] });
       });
@@ -116,15 +116,15 @@ export default function MoroccoProspectMap({ cities }: { cities: CityDemand[] })
 
   return (
     <div className="space-y-3">
-      <div ref={mapElement} className="h-[360px] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 sm:h-[430px]" aria-label="Carte géographique réelle du Maroc avec les villes des prospects" />
-      <div className="flex flex-wrap gap-2 text-xs text-slate-500">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-indigo-600" /> Villes avec demandes</span>
+      <div ref={mapElement} className="h-[360px] w-full overflow-hidden rounded-[20px] border border-[#ECEBE6] bg-[#F4F3EE] sm:h-[430px]" aria-label="Carte géographique réelle du Maroc avec les villes des prospects" />
+      <div className="flex flex-wrap gap-2 text-xs text-[#6F6B63]">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#0A0703] bg-[#D7FF08]" /> Villes avec demandes</span>
         <span>· Taille du cercle proportionnelle au nombre de demandes</span>
       </div>
       {knownRegions.size > 0 && (
         <div className="flex flex-wrap gap-2">
           {[...knownRegions.entries()].sort((a, b) => b[1] - a[1]).map(([region, count]) => (
-            <span key={region} className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700">{region} · {count}</span>
+            <span key={region} className="rounded-full bg-[#F4F3EE] px-3 py-1.5 text-xs font-semibold text-[#0A0703]">{region} · {count}</span>
           ))}
         </div>
       )}

@@ -2,6 +2,8 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { saveDashboardSettings } from "@/app/actions/dashboard-settings";
+import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
+import { AdminTitle, Notice, Panel, adminBtnInk } from "@/components/dashboard/admin-ui";
 
 // Chaque rubrique du menu est liée aux modules activés à la création de l'espace client (formule demandée).
 const modules = [
@@ -11,60 +13,71 @@ const modules = [
   { id: "analytics", title: "Statistiques", description: "Consultation des vues, scans et interactions.", workspace: ["analytics"] },
 ];
 
+function Toggle({ name, title, text, checked, disabled, hiddenField }: { name: string; title: string; text: string; checked: boolean; disabled?: boolean; hiddenField?: string }) {
+  return (
+    <label className={`flex items-center justify-between gap-4 py-4 ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
+      <span className="min-w-0"><span className="block text-[15px] font-semibold">{title}</span><span className="mt-0.5 block text-[13px] text-[#6F6B63]">{text}</span></span>
+      {hiddenField && <input type="hidden" name="rendered_module" value={hiddenField} />}
+      <input type="checkbox" name={name} defaultChecked={checked} disabled={disabled} className="peer sr-only" />
+      <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full bg-[#E3E1DA] transition peer-checked:bg-[#0A0703] peer-focus-visible:ring-4 peer-focus-visible:ring-[#D7FF08]/70 after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5 peer-checked:after:bg-[#D7FF08] rtl:after:left-auto rtl:after:right-1 rtl:peer-checked:after:-translate-x-5" />
+    </label>
+  );
+}
+
 export default async function DashboardSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   const query = await searchParams;
+  const isAdmin = isPlatformSuperAdmin(user.email);
   const preferences = (user.user_metadata?.dashboard_preferences ?? {}) as {
-    hidden_modules?: string[];
-    notifications_enabled?: boolean;
-    email_notifications?: boolean;
-    browser_notifications?: boolean;
+    hidden_modules?: string[]; notifications_enabled?: boolean; email_notifications?: boolean; browser_notifications?: boolean;
   };
   const hidden = Array.isArray(preferences.hidden_modules) ? preferences.hidden_modules : [];
-  const { data: membership } = await supabase.from("organization_members").select("organization_id").eq("user_id", user.id).limit(1).maybeSingle();
   let enabledModules: string[] = [];
   let hasWorkspaceConfig = false;
-  if (membership?.organization_id) {
-    const { data: organization } = await supabase.from("organizations").select("workspace_config").eq("id", membership.organization_id).maybeSingle();
-    const config = organization?.workspace_config as { version?: number; modules?: string[] } | null;
-    hasWorkspaceConfig = Boolean(config?.version);
-    enabledModules = Array.isArray(config?.modules) ? config.modules : [];
+  if (!isAdmin) {
+    const { data: membership } = await supabase.from("organization_members").select("organization_id").eq("user_id", user.id).limit(1).maybeSingle();
+    if (membership?.organization_id) {
+      const { data: organization } = await supabase.from("organizations").select("workspace_config").eq("id", membership.organization_id).maybeSingle();
+      const config = organization?.workspace_config as { version?: number; modules?: string[] } | null;
+      hasWorkspaceConfig = Boolean(config?.version);
+      enabledModules = Array.isArray(config?.modules) ? config.modules : [];
+    }
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="mb-7"><p className="text-sm font-semibold text-indigo-600">Personnalisation</p><h1 className="mt-2 text-3xl font-black text-slate-950">Paramètres</h1><p className="mt-2 text-sm text-slate-500">Adaptez votre tableau de bord à votre manière de travailler.</p></div>
-      {query.saved === "1" && <p role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">Vos paramètres ont été enregistrés.</p>}
-      {query.error && <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">L'enregistrement a échoué. Veuillez réessayer.</p>}
-      <form action={saveDashboardSettings} className="space-y-6">
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="mb-5"><h2 className="text-lg font-bold text-slate-900">Modules du tableau de bord</h2><p className="mt-1 text-sm text-slate-500">Activez ou masquez les rubriques dans votre menu. Cela ne modifie pas votre abonnement ni vos données.</p></div>
-          <div className="divide-y divide-slate-100">
-            {modules.map((module) => {
-              const included = !hasWorkspaceConfig || module.workspace.some((id) => enabledModules.includes(id));
-              return (
-                <label key={module.id} className={`flex items-center justify-between gap-4 py-4 ${included ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}>
-                  <span><span className="block text-sm font-semibold text-slate-800">{module.title}</span><span className="mt-1 block text-xs text-slate-500">{included ? module.description : "Non inclus dans votre formule actuelle."}</span></span>
-                  {included && <input type="hidden" name="rendered_module" value={module.id} />}
-                  <input type="checkbox" name={module.id} defaultChecked={included && !hidden.includes(module.id)} disabled={!included} className="peer sr-only" />
-                  <span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full border border-blue-300/40 bg-[#1b2f78]/40 transition peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-cyan-400 peer-checked:to-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-300 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
-                </label>
-              );
-            })}
+    <div className="flex max-w-[880px] flex-col gap-5">
+      <AdminTitle title="Préférences" text={isAdmin ? "Vos réglages personnels d’administrateur." : "Adaptez votre tableau de bord à votre manière de travailler."} />
+      {query.saved === "1" && <Notice tone="ok">✓ Vos préférences ont été enregistrées.</Notice>}
+      {query.error && <Notice tone="error">L’enregistrement a échoué. Veuillez réessayer.</Notice>}
+
+      <form action={saveDashboardSettings} className="flex flex-col gap-5">
+        {!isAdmin && (
+          <Panel title="Rubriques du menu" text="Affichez ou masquez des rubriques. Cela ne modifie ni votre formule ni vos données.">
+            <div className="-my-4 divide-y divide-[#ECEBE6]">
+              {modules.map((m) => {
+                const included = !hasWorkspaceConfig || m.workspace.some((id) => enabledModules.includes(id));
+                return <Toggle key={m.id} name={m.id} title={m.title} text={included ? m.description : "Non inclus dans votre formule actuelle."} checked={included && !hidden.includes(m.id)} disabled={!included} hiddenField={included ? m.id : undefined} />;
+              })}
+            </div>
+          </Panel>
+        )}
+        <Panel title="Notifications" text={isAdmin ? "Comment être prévenu des nouvelles demandes et des paiements." : "Choisissez comment être prévenu de votre activité."}>
+          <div className="-my-4 divide-y divide-[#ECEBE6]">
+            <Toggle name="notifications_enabled" title="Alertes dans l’espace" text={isAdmin ? "Compteurs des nouvelles demandes et paiements dans le menu." : "Afficher les alertes dans la barre supérieure."} checked={preferences.notifications_enabled ?? true} />
+            <Toggle name="email_notifications" title="Notifications par e-mail" text="Préférence enregistrée ; l’envoi sera activé avec le service de notifications." checked={preferences.email_notifications ?? false} />
+            <Toggle name="browser_notifications" title="Notifications du navigateur" text="Préférence enregistrée pour les futures alertes du navigateur." checked={preferences.browser_notifications ?? false} />
           </div>
-        </section>
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="mb-5"><h2 className="text-lg font-bold text-slate-900">Notifications</h2><p className="mt-1 text-sm text-slate-500">Choisissez les préférences de notification de votre espace.</p></div>
-          <div className="space-y-4">
-            <label className="flex items-center justify-between gap-4"><span><span className="block text-sm font-semibold text-slate-800">Notifications dans le tableau de bord</span><span className="text-xs text-slate-500">Activer l'affichage des alertes dans la barre supérieure.</span></span><input type="checkbox" name="notifications_enabled" defaultChecked={preferences.notifications_enabled ?? true} className="peer sr-only" /><span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full border border-blue-300/40 bg-[#1b2f78]/40 transition peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-cyan-400 peer-checked:to-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-300 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" /></label>
-            <label className="flex items-center justify-between gap-4"><span><span className="block text-sm font-semibold text-slate-800">Notifications par e-mail</span><span className="text-xs text-slate-500">Préférence enregistrée, l'envoi automatique sera activé avec le service de notifications.</span></span><input type="checkbox" name="email_notifications" defaultChecked={preferences.email_notifications ?? false} className="peer sr-only" /><span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full border border-blue-300/40 bg-[#1b2f78]/40 transition peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-cyan-400 peer-checked:to-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-300 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" /></label>
-            <label className="flex items-center justify-between gap-4"><span><span className="block text-sm font-semibold text-slate-800">Notifications du navigateur</span><span className="text-xs text-slate-500">Préférence enregistrée pour les futures alertes navigateur.</span></span><input type="checkbox" name="browser_notifications" defaultChecked={preferences.browser_notifications ?? false} className="peer sr-only" /><span aria-hidden="true" className="relative h-7 w-12 shrink-0 rounded-full border border-blue-300/40 bg-[#1b2f78]/40 transition peer-checked:border-transparent peer-checked:bg-gradient-to-r peer-checked:from-cyan-400 peer-checked:to-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-300 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" /></label>
-          </div>
-        </section>
-        <div className="flex justify-end"><button type="submit" className="btn-primary">Enregistrer les paramètres</button></div>
+        </Panel>
+        <Panel title="Compte">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+            <dt className="text-[#6F6B63]">E-mail</dt><dd className="font-medium [overflow-wrap:anywhere]">{user.email}</dd>
+            <dt className="text-[#6F6B63]">Rôle</dt><dd className="font-medium">{isAdmin ? "Super admin TouchCard" : "Client TouchCard Business"}</dd>
+          </dl>
+        </Panel>
+        <div className="flex justify-end"><button type="submit" className={adminBtnInk}>Enregistrer les préférences</button></div>
       </form>
     </div>
   );

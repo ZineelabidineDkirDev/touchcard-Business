@@ -70,6 +70,8 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
     monthPayments: paidThisMonth.length,
   };
 
+  // Préférence « Alertes dans l'espace » : masque les compteurs du menu si elle est désactivée.
+  if (preferences.notifications_enabled === false) { counts.newRequests = 0; counts.pendingPayments = 0; counts.pendingDesigns = 0; }
   return <AdminShell counts={counts} name={String(user.user_metadata.full_name || user.email || "")}>{children}</AdminShell>;
 }
 
