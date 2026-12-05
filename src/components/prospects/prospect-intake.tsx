@@ -1,21 +1,30 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
-import { PhysicalNfcCard } from "@/components/cards/physical-nfc-card";
-import { useI18n, type Locale } from "@/i18n/provider";
+import { useI18n } from "@/i18n/provider";
 import { createClient } from "@/lib/supabase/client";
 import { submitProspectRequest, type ProspectInput } from "@/app/actions/prospects";
 import { getServiceChoices, getServiceChoice } from "@/lib/cards/service-choice-registry";
+import { EASE } from "@/components/ui/motion";
+import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
 
-const sectors = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Sport & fitness", "Consulting", "Artisanat", "Services", "E-commerce", "Marketing", "Autre"];
-const cards = [
-  { id: "service", title: "Personnalisée", desc: "Une carte et un service digital adaptés à votre identité.", mark: "P" },
-  { id: "google-review", title: "Avis Google", desc: "Facilitez l’accès à votre page Google et la collecte d’avis clients.", mark: "G" },
-  { id: "contact", title: "E-Contact", desc: "Une carte personnelle avec coordonnées, portfolio, CV et réseaux sociaux.", mark: "C" },
-  { id: "e-business", title: "E-Business", desc: "Réunissez votre présence digitale et vos services.", mark: "E" },
-];
+/* Les secteurs restent en français : ce sont les valeurs enregistrées et lues par l'admin. */
+const SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Sport & fitness", "Consulting", "Artisanat", "Services", "E-commerce", "Marketing", "Autre"];
+const BUSINESS_SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Sport & fitness", "E-commerce", "Artisanat", "Services"];
+const CARD_IDS = ["service", "google-review", "contact", "e-business"] as const;
+const PRICES: Record<string, string> = { contact: "149 DH", "google-review": "199 DH", "e-business": "399 DH", service: "499 DH" };
+const PLATFORMS = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube", "WhatsApp", "Site web", "CV / Portfolio", "Autre"];
+const LOGO = "/brand/touchcard-mark.svg";
+const LOGO_DARK = "/brand/touchcard-mark-dark.svg";
+
+const LOOK: Record<string, { bg: string; fg: string; shadow: string; logo: string }> = {
+  service: { bg: "#D7FF08", fg: "#0A0703", shadow: "0 16px 28px -18px rgba(10,7,3,.6), inset 0 0 0 1px rgba(10,7,3,.08)", logo: LOGO },
+  "google-review": { bg: "#FFFFFF", fg: "#0A0703", shadow: "0 16px 28px -18px rgba(10,7,3,.45), inset 0 0 0 1px #E6E4DD", logo: LOGO },
+  contact: { bg: "#0A0703", fg: "#FFFFFF", shadow: "0 16px 28px -18px rgba(10,7,3,.6)", logo: LOGO_DARK },
+  "e-business": { bg: "#1D1A16", fg: "#FFFFFF", shadow: "0 16px 28px -18px rgba(10,7,3,.6), inset 0 0 0 1px rgba(255,255,255,.06)", logo: LOGO_DARK },
+};
 
 const DRAFT_KEY = "touchcard-prospect-draft-v3";
 const LEGACY_DRAFT_KEY = "touchcard-prospect-draft-v2";
@@ -27,54 +36,69 @@ const empty: ProspectInput = {
   projectNeeds: [], reservationMode: "", reservationChannels: [], managementNeeds: [],
 };
 
-const INTRO: Record<Locale, { title: string; accent: string; sub: string; steps: string[]; q: string[]; q5a: string; q5b: string; next: string; prev: string; send: string; saving: string; later: string; legal: string }> = {
-  fr: {
-    title: "Devenez", accent: "client",
-    sub: "Rejoignez TouchCard Business et créez votre carte digitale en quelques étapes simples.",
-    steps: ["Informations personnelles", "Votre entreprise", "Choix de carte", "Services", "Liens sociaux", "Confirmation"],
-    q: ["Comment pouvons-nous vous appeler ?", "Dans quelle ville exercez-vous ?", "Quel est votre domaine professionnel ?", "Comment pouvons-nous vous joindre ?", "Quelle solution correspond à votre besoin ?", "", "Ajoutez votre site web, votre CV / portfolio et vos réseaux sociaux.", "Souhaitez-vous une carte personnalisée ?", "Relisez votre demande avant de l’envoyer."],
-    q5a: "Choisissez une seule formule adaptée à votre activité.", q5b: "Indiquez l’adresse où votre carte ou votre espace sera rattaché.",
-    next: "Continuer", prev: "Précédent", send: "Envoyer ma demande", saving: "Enregistrement...", later: "Quitter et revenir plus tard",
-    legal: "En confirmant, vous acceptez que TouchCard utilise ces informations pour traiter votre demande et vous contacter à ce sujet.",
-  },
-  en: {
-    title: "Become a", accent: "client",
-    sub: "Join TouchCard Business and create your digital card in a few simple steps.",
-    steps: ["Personal information", "Your company", "Card choice", "Services", "Social links", "Confirmation"],
-    q: ["What should we call you?", "Which city do you work in?", "What is your professional field?", "How can we reach you?", "Which solution fits your needs?", "", "Add your website, CV / portfolio and social networks.", "Would you like a customized card?", "Review your request before sending it."],
-    q5a: "Choose one service plan suited to your business.", q5b: "Enter the address your card or workspace will be linked to.",
-    next: "Continue", prev: "Back", send: "Send my request", saving: "Saving...", later: "Quit and come back later",
-    legal: "By confirming, you agree that TouchCard uses this information to process your request and contact you about it.",
-  },
-  ar: {
-    title: "كن", accent: "عميلاً",
-    sub: "انضم إلى TouchCard Business وأنشئ بطاقتك الرقمية في خطوات بسيطة.",
-    steps: ["المعلومات الشخصية", "شركتك", "اختيار البطاقة", "الخدمات", "الروابط الاجتماعية", "التأكيد"],
-    q: ["كيف يمكننا أن نناديك؟", "في أي مدينة تمارس نشاطك؟", "ما هو مجالك المهني؟", "كيف يمكننا التواصل معك؟", "ما الحل الذي يناسب احتياجك؟", "", "أضف موقعك الإلكتروني وسيرتك الذاتية وشبكاتك الاجتماعية.", "هل تريد بطاقة مخصصة؟", "راجع طلبك قبل إرساله."],
-    q5a: "اختر صيغة خدمة واحدة تناسب نشاطك.", q5b: "أدخل العنوان الذي ستُربط به بطاقتك أو مساحتك.",
-    next: "متابعة", prev: "السابق", send: "إرسال طلبي", saving: "جارٍ الحفظ...", later: "الخروج والعودة لاحقاً",
-    legal: "بتأكيدك، توافق على أن تستخدم TouchCard هذه المعلومات لمعالجة طلبك والتواصل معك بشأنه.",
-  },
-};
-/* Les 9 étapes internes sont regroupées en 6 étapes visibles, comme sur la maquette */
+/* 9 étapes internes regroupées en 6 étapes visibles (5 sans « Services ») */
 const GROUP_OF_STEP = [0, 0, 1, 2, 2, 3, 4, 5, 5];
 
-function StepIcon({ index }: { index: number }) {
-  const c = { viewBox: "0 0 24 24", "aria-hidden": true as const, className: "h-6 w-6", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  switch (index) {
-    case 0: return <svg {...c}><circle cx="12" cy="8" r="4" fill="currentColor" stroke="none" /><path d="M4 21a8 8 0 0 1 16 0" fill="currentColor" stroke="none" /></svg>;
-    case 1: return <svg {...c}><path d="M4 21V4h10v5h6v12M8 8h2M8 12h2M8 16h2M16 13h2M16 17h2" /></svg>;
-    case 2: return <svg {...c}><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3 10h18" /></svg>;
-    case 3: return <svg {...c}><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" /></svg>;
-    case 4: return <svg {...c}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>;
-    default: return <svg {...c}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
-  }
+/* ---------- petits éléments graphiques ---------- */
+const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+function I({ d, className = "h-4 w-4", children }: { d?: string; className?: string; children?: ReactNode }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className={className} {...stroke}>{d ? <path d={d} /> : children}</svg>;
+}
+const CHECK = "m5 12.5 4.5 4.5L19 7.5";
+const ARROW = "M5 12h14m-6-6 6 6-6 6";
+const NFC = "M6 8.5a6 6 0 0 1 0 7M9.5 6a10 10 0 0 1 0 12M13 3.5a14 14 0 0 1 0 17";
+
+function Stars({ size = "h-[15px] w-[15px]", label }: { size?: string; label: string }) {
+  return (
+    <span role="img" aria-label={label} className="flex gap-0.5">
+      {[0, 1, 2, 3, 4].map((i) => <svg key={i} aria-hidden="true" viewBox="0 0 24 24" className={size}><path fill="#FBBC05" d="m12 2.5 2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" /></svg>)}
+    </span>
+  );
+}
+function GoogleG({ className = "h-[30px] w-[30px]" }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 48 48" className={className}>
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
+function WhatsAppIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.7 11.7 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.4-.3z" /></svg>;
 }
 
-function ExitIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>;
+/* Visuel de carte d'une offre (même rendu que la maquette) */
+function MiniCard({ id, title, finish, stars }: { id: string; title: string; finish: string; stars: string }) {
+  const look = LOOK[id];
+  return (
+    <div className="relative aspect-[1.586] w-full overflow-hidden rounded-[14px]" style={{ background: look.bg, color: look.fg, boxShadow: look.shadow }} dir="ltr">
+      {id === "google-review" ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2"><Stars label={stars} /><GoogleG /><span className="text-[11px] font-semibold text-[#3C3A36]">Avis Google</span></div>
+      ) : (
+        <div className="absolute inset-0 flex flex-col justify-between p-3">
+          <span className="flex items-center gap-1.5"><img src={look.logo} alt="" className="h-[22px] w-[22px]" /><span className="text-[11px] font-semibold">TouchCard</span></span>
+          {id !== "contact" && <span><span className="block text-sm font-semibold">{title}</span><span className="block text-[10px] tracking-[.14em] opacity-70">{finish}</span></span>}
+        </div>
+      )}
+    </div>
+  );
 }
 
+const field = "h-14 w-full rounded-2xl border-[1.5px] border-[#E3E1DA] bg-white px-[18px] text-base font-medium text-[#0A0703] outline-none transition-[border-color,box-shadow] placeholder:text-[#A19D94] focus:border-[#0A0703] focus:shadow-[0_0_0_4px_rgba(215,255,8,.55)]";
+const btnBase = "inline-flex items-center justify-center gap-2.5 rounded-full font-semibold transition-[transform,background-color,color] duration-200 hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none motion-reduce:hover:translate-y-0";
+
+function Field({ id, label, hint, ...input }: { id: string; label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block text-[15px] font-semibold">{label}{hint && <span className="font-normal text-[#6F6B63]"> {hint}</span>}</label>
+      <input id={id} {...input} className={`${field} ${input.className ?? ""}`} />
+    </div>
+  );
+}
+
+/* ============================================================ */
 export function ProspectIntake() {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<ProspectInput>(empty);
@@ -85,34 +109,32 @@ export function ProspectIntake() {
   const [temporaryPassword, setTemporaryPassword] = useState("");
   const [copiedPassword, setCopiedPassword] = useState(false);
   const [draftLoaded, setDraftLoaded] = useState(false);
-  const discardDraftOnExit = useRef(false);
-  const reduceMotion = useReducedMotion();
-  const { locale, setLocale } = useI18n();
   const [logoName, setLogoName] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
-  const serviceChoiceRequired = form.cardType === "e-business" || form.cardType === "service";
+  const formRef = useRef<HTMLFormElement>(null);
+  const reduce = useReducedMotion();
+  const { locale, setLocale } = useI18n();
+  const c = DEMANDE_COPY[(locale as DemandeLocale)] ?? DEMANDE_COPY.fr;
+  const svc = form.cardType === "e-business" || form.cardType === "service";
 
+  /* ---- brouillon local (24 h) ---- */
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(DRAFT_KEY) || window.localStorage.getItem(LEGACY_DRAFT_KEY);
       if (saved) {
         const draft = JSON.parse(saved) as { savedAt?: number; step?: number; form?: ProspectInput };
-        const draftAge = typeof draft.savedAt === "number" ? Date.now() - draft.savedAt : Number.POSITIVE_INFINITY;
-        const draftIsFresh = draftAge >= 0 && draftAge <= 24 * 60 * 60 * 1000;
-        if (draftIsFresh && draft.form && typeof draft.form === "object") {
+        const age = typeof draft.savedAt === "number" ? Date.now() - draft.savedAt : Number.POSITIVE_INFINITY;
+        const fresh = age >= 0 && age <= 24 * 60 * 60 * 1000;
+        if (fresh && draft.form && typeof draft.form === "object") {
           const savedLogoUrl = String(draft.form.logoUrl ?? "");
-          const restoredForm = { ...draft.form, logoUrl: savedLogoUrl.startsWith("https://") || savedLogoUrl.startsWith("http://") ? savedLogoUrl : "" };
-          const restoredStep = Number.isInteger(draft.step) ? Number(draft.step) : 0;
-          const safeStep = Math.min(8, Math.max(0, restoredStep));
-          const reorderedStep = safeStep === 3 ? 2 : safeStep === 4 ? 3 : safeStep;
-          const migratedStep = reorderedStep === 5 && restoredForm.cardType !== "e-business" && restoredForm.cardType !== "service" ? 6 : reorderedStep;
-          setForm((current) => ({ ...current, ...restoredForm }));
-          setStep(migratedStep);
+          const restored = { ...draft.form, logoUrl: savedLogoUrl.startsWith("https://") || savedLogoUrl.startsWith("http://") ? savedLogoUrl : "" };
+          const s = Math.min(8, Math.max(0, Number.isInteger(draft.step) ? Number(draft.step) : 0));
+          const restoredSvc = restored.cardType === "e-business" || restored.cardType === "service";
+          // L'étape « domaine » n'existe que pour E-Business et Personnalisée.
+          setForm((current) => ({ ...current, ...restored }));
+          setStep(s === 4 && !restoredSvc ? 5 : s);
         }
-        if (!draftIsFresh) {
-          window.localStorage.removeItem(DRAFT_KEY);
-          window.localStorage.removeItem(LEGACY_DRAFT_KEY);
-        }
+        if (!fresh) { window.localStorage.removeItem(DRAFT_KEY); window.localStorage.removeItem(LEGACY_DRAFT_KEY); }
       }
     } catch {
       window.localStorage.removeItem(DRAFT_KEY);
@@ -121,71 +143,57 @@ export function ProspectIntake() {
   }, []);
 
   useEffect(() => {
-    if (!draftLoaded) return;
-    const saveDraft = () => {
-      if (discardDraftOnExit.current) return;
-      try {
-        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 4, savedAt: Date.now(), step, form }));
-        window.localStorage.removeItem(LEGACY_DRAFT_KEY);
-      } catch { /* Storage may be disabled; the form remains usable. */ }
+    if (!draftLoaded || done) return;
+    const save = () => {
+      try { window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 5, savedAt: Date.now(), step, form })); window.localStorage.removeItem(LEGACY_DRAFT_KEY); } catch { /* stockage indisponible */ }
     };
-    saveDraft();
-    window.addEventListener("pagehide", saveDraft);
-    window.addEventListener("beforeunload", saveDraft);
-    return () => {
-      if (!discardDraftOnExit.current) saveDraft();
-      window.removeEventListener("pagehide", saveDraft);
-      window.removeEventListener("beforeunload", saveDraft);
-    };
-  }, [step, form, draftLoaded]);
-
-  function persistDraft(nextStep: number, nextForm: ProspectInput) {
-    try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 4, savedAt: Date.now(), step: nextStep, form: nextForm }));
-    } catch { /* Keep the form usable if browser storage is unavailable. */ }
-  }
+    save();
+    window.addEventListener("pagehide", save);
+    window.addEventListener("beforeunload", save);
+    return () => { save(); window.removeEventListener("pagehide", save); window.removeEventListener("beforeunload", save); };
+  }, [step, form, draftLoaded, done]);
 
   function update<K extends keyof ProspectInput>(key: K, value: ProspectInput[K]) {
-    setForm((current) => {
-      const next = { ...current, [key]: value };
-      persistDraft(step, next);
-      return next;
-    });
+    setForm((current) => ({ ...current, [key]: value }));
+    setError("");
   }
 
   function selectCard(cardId: string) {
-    setForm((current) => {
-      const next = { ...current, cardType: cardId, projectNeeds: [], reservationMode: "", reservationChannels: [], managementNeeds: [] };
-      persistDraft(step, next);
-      return next;
-    });
+    setForm((current) => ({ ...current, cardType: cardId, projectNeeds: [], reservationMode: "", reservationChannels: [], managementNeeds: [] }));
+    setError("");
   }
 
   function onLogoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) {
-      setError("Choisissez une image de 2 Mo maximum.");
-      event.target.value = "";
-      return;
-    }
+    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) { setError(c.errors.logo); event.target.value = ""; return; }
     setLogoName(file.name);
     setLogoFile(file);
     setError("");
-    // The logo is collected as a file name for the first request. Upload is handled after admin review.
     update("logoUrl", file.name);
   }
 
   function validateStep() {
-    if (step === 0 && !form.fullName.trim()) return "Indiquez votre nom et prénom.";
-    if (step === 1 && !form.city.trim()) return "Indiquez votre ville.";
-    if (step === 4 && serviceChoiceRequired && (!form.sector || form.sector.includes("|") || (form.sector === "Autre" && !form.sectorOther.trim()))) return "Choisissez un seul domaine professionnel.";
-    if (step === 4 && serviceChoiceRequired && !form.brandName.trim()) return "Indiquez le nom de votre activité ou de votre marque."
-    if (step === 2 && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) || !form.phone.trim())) return "Indiquez un e-mail valide et votre téléphone.";
-    if (step === 3 && !form.cardType) return "Choisissez le type de carte qui vous intéresse.";
-    if (step === 5 && serviceChoiceRequired && !form.projectNeeds[0]) return "Choisissez une formule de service pour continuer.";
-    if (step === 5 && !serviceChoiceRequired && !form.businessAddress.trim()) return "Indiquez l’adresse de votre établissement (rue, quartier et ville).";
+    if (step === 0 && !form.fullName.trim()) return c.errors.name;
+    if (step === 1 && !form.city.trim()) return c.errors.city;
+    if (step === 2 && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) || !form.phone.trim())) return c.errors.contact;
+    if (step === 3 && !form.cardType) return c.errors.card;
+    if (step === 4 && svc && (!form.sector || form.sector.includes("|") || (form.sector === "Autre" && !form.sectorOther.trim()))) return c.errors.sector;
+    if (step === 4 && svc && !form.brandName.trim()) return c.errors.brand;
+    if (step === 5 && svc && !form.projectNeeds[0]) return c.errors.formula;
+    if (step === 5 && !svc && !form.businessAddress.trim()) return c.errors.address;
     return "";
+  }
+
+  function scrollToForm() {
+    const top = formRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 80) window.scrollBy({ top: top - 96, behavior: reduce ? "auto" : "smooth" });
+  }
+
+  function goBack() {
+    setError("");
+    setStep((s) => (s === 5 && !svc ? 3 : s - 1));
+    scrollToForm();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -194,9 +202,9 @@ export function ProspectIntake() {
     const validation = validateStep();
     if (validation) { setError(validation); return; }
     if (step < 8) {
-      const nextStep = step === 3 && !serviceChoiceRequired ? 6 : step + 1;
-      persistDraft(nextStep, form);
-      setStep(nextStep);
+      // Sans formule de service, on passe directement de la carte à l'adresse.
+      setStep(step === 3 && !svc ? 5 : step + 1);
+      scrollToForm();
       return;
     }
 
@@ -209,167 +217,458 @@ export function ProspectIntake() {
       const { data: uploaded, error: uploadError } = await supabase.storage
         .from("prospect-logos")
         .upload(`${requestId}/brand-logo.${extension}`, logoFile, { contentType: logoFile.type, upsert: false });
-      if (uploadError || !uploaded) {
-        setError("Le logo n'a pas pu être envoyé. Réessayez ou continuez sans logo.");
-        setBusy(false);
-        return;
-      }
+      if (uploadError || !uploaded) { setError(c.errors.logoUpload); setBusy(false); return; }
       const { data: publicUrl } = supabase.storage.from("prospect-logos").getPublicUrl(uploaded.path);
       requestData = { ...form, logoUrl: publicUrl.publicUrl };
     }
     const result = await submitProspectRequest(requestData, requestId);
     if (!result.ok) { setError(result.error); setBusy(false); return; }
+    if (!result.temporaryPassword) { setError(c.errors.noPassword); setBusy(false); return; }
 
-    if (!result.temporaryPassword) {
-      setError("La demande a été enregistrée, mais les identifiants temporaires n’ont pas pu être récupérés. Contactez le support avant toute connexion.");
-      setBusy(false);
-      return;
-    }
     setSubmittedRequestId(requestId);
     setTemporaryPassword(result.temporaryPassword);
-    // Remove locally cached contact details after a successful submission.
-    try { window.localStorage.removeItem(DRAFT_KEY); window.localStorage.removeItem(LEGACY_DRAFT_KEY); } catch { /* Storage may be disabled. */ }
-    // Le compte est créé sans e-mail de confirmation, mais reste verrouillé jusqu’à validation du Super Admin.
+    try { window.localStorage.removeItem(DRAFT_KEY); window.localStorage.removeItem(LEGACY_DRAFT_KEY); } catch { /* stockage indisponible */ }
     setDone(true);
     setBusy(false);
+    scrollToForm();
   }
 
-  if (done) {
-    return (
-      <main className="tc-dark-surface tc-auth-bg relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-16 text-slate-900">
-        <div className="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-indigo-600/20 blur-[100px]" />
-        <div className="relative w-full max-w-2xl rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-2xl backdrop-blur-xl sm:p-12">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-3xl text-emerald-700">✓</div>
-          <p className="mt-8 text-xs font-black uppercase tracking-[.24em] text-violet-700">TouchCard Business</p>
-          <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-5xl">Merci pour votre confiance !</h1>
-          <p className="mx-auto mt-5 max-w-lg leading-8 text-slate-600">Votre demande a bien été transmise à notre équipe. Après sa validation, votre espace client sera créé automatiquement dans un délai maximal d’une heure.</p>
-          <div className="mt-8 rounded-2xl border border-violet-100 bg-violet-50/70 p-5 text-left">
-            <p className="font-bold">Numéro de demande : <span className="font-mono">{submittedRequestId}</span></p>
-            <p className="font-bold">Votre demande est enregistrée et votre mot de passe a été généré automatiquement.</p>
-            <p className="mt-2 text-sm text-slate-600">Identifiant : <strong>{form.email}</strong></p>
-            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-violet-200 bg-white p-3"><code className="min-w-0 flex-1 break-all text-sm font-bold text-slate-900">{temporaryPassword}</code><button type="button" onClick={async () => { try { await navigator.clipboard.writeText(temporaryPassword); setCopiedPassword(true); } catch { setCopiedPassword(false); } }} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white">{copiedPassword ? "Copié ✓" : "Copier"}</button></div>
-            <p className="mt-3 text-sm text-slate-600">Conservez ce mot de passe provisoire. Lors de votre première connexion, vous choisirez votre mot de passe personnel sans avoir à ressaisir l’ancien. L’espace restera verrouillé jusqu’à validation de votre demande.</p>
-          </div>
-          <div className="mt-8 flex flex-wrap justify-center gap-3"><Link href="/login" className="inline-flex rounded-xl bg-violet-700 px-7 py-4 font-bold text-white transition hover:bg-violet-800">Se connecter</Link><Link href="/" className="inline-flex rounded-xl border border-slate-200 bg-white px-7 py-4 font-bold text-slate-700 transition hover:bg-slate-50">Retour à l'accueil</Link></div>
-        </div>
-      </main>
-    );
-  }
+  /* ---- valeurs dérivées ---- */
+  const visible = svc ? c.groups : c.groups.filter((_, i) => i !== 3);
+  let active = GROUP_OF_STEP[step] ?? 0;
+  if (!svc) active = active === 3 ? 2 : active > 3 ? active - 1 : active;
+  const pct = done ? 100 : Math.round(((active + 1) / visible.length) * 100);
+  const question = step <= 4 ? c.q[step] : step === 5 ? (svc ? c.q[5] : c.q[6]) : c.q[step + 1];
+  const chosen = form.cardType ? c.cards[form.cardType] : null;
+  const sectorShown = form.sector === "Autre" ? form.sectorOther || "Autre" : form.sector || "—";
+  const shortRef = submittedRequestId ? `TC-${submittedRequestId.slice(0, 8).toUpperCase()}` : "";
+  const waNumber = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/[^0-9]/g, "");
+  const waText = c.sent.waMsg(`${shortRef} (${submittedRequestId})`, chosen ? `${c.sent.card} ${chosen.title}, ${PRICES[form.cardType]}` : "", form.fullName.trim());
+  const waHref = `https://wa.me/${waNumber}?text=${encodeURIComponent(waText)}`;
+  const nextLocale = (locale === "fr" ? "en" : locale === "en" ? "ar" : "fr") as DemandeLocale;
+  const dir = locale === "ar" ? "rtl" : "ltr";
+  const wrap = "mx-auto w-full max-w-[1240px]";
+  const pad = "px-4 sm:px-6 lg:px-[max(4vw,16px)]";
 
-  const l = INTRO[locale];
-  const visibleSteps = serviceChoiceRequired ? l.steps : l.steps.filter((_, index) => index !== 3);
-  const activeGroup = serviceChoiceRequired
-    ? (GROUP_OF_STEP[step] ?? 0)
-    : (step <= 4 ? (GROUP_OF_STEP[step] ?? 0) : Math.max(0, (GROUP_OF_STEP[step] ?? 0) - 1));
-  const question = step === 5 ? l.q5a : step === 2 ? l.q[3] : step === 3 ? l.q[4] : step === 4 ? l.q[2] : l.q[step];
-  const languages = [["fr", "🇫🇷", "FR"], ["en", "🇬🇧", "EN"], ["ar", "🇲🇦", "AR"]] as const;
+  const reviewRows: [string, string][] = [
+    [c.review.name, form.fullName], [c.review.city, form.city], [c.review.sector, svc ? sectorShown : "—"],
+    [c.review.email, form.email], [c.review.phone, form.phone],
+    [c.review.links, form.socialLinks.filter((k) => k.url.trim()).map((k) => `${k.platform} : ${k.url}`).join(" · ") || c.review.none],
+    [c.review.brand, form.brandName || (form.cardType === "contact" ? form.fullName : "")],
+    [c.review.card, chosen?.title ?? ""],
+    ...(!svc ? [[c.review.address, form.businessAddress] as [string, string]] : []),
+    [c.review.price, PRICES[form.cardType] ?? c.toConfirm],
+    [c.review.formula, getServiceChoice(form.projectNeeds[0])?.label || form.projectNeeds[0] || (form.cardType === "contact" ? c.review.naContact : form.cardType === "google-review" ? c.review.naGoogle : c.review.notSelected)],
+    [c.review.custom, form.customRequested ? c.review.yes : c.review.no],
+    ...(form.customRequested ? [[c.review.logo, logoName || c.review.noLogo] as [string, string], ...(form.cardType !== "contact" ? [[c.review.proPhone, form.businessPhone] as [string, string]] : [])] : []),
+  ];
+
+  const stepAnim = reduce ? {} : { initial: { opacity: 0, x: dir === "rtl" ? -24 : 24 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: dir === "rtl" ? 24 : -24 }, transition: { duration: 0.35, ease: EASE } };
 
   return (
-    <main className="touchcard-intake tc-dark-surface relative min-h-screen overflow-hidden text-white">
-      <div aria-hidden="true" className="tc-auth-bg absolute inset-0" />
-      {/* Visuel carte NFC (moitié gauche sur grand écran, bandeau flouté sur mobile) */}
-      <div aria-hidden="true" className="fixed inset-y-0 left-0 hidden w-[52%] bg-[url('/brand/touchcard-demande-hero.webp')] bg-[length:auto_100%] bg-left bg-no-repeat [mask-image:linear-gradient(to_right,black_72%,transparent)] lg:block" />
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[320px] bg-[url('/brand/touchcard-demande-hero.webp')] bg-cover bg-top opacity-45 [mask-image:linear-gradient(to_bottom,black,transparent)] lg:hidden" />
-
-      <header dir="ltr" className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-4 pt-6 sm:gap-3 sm:px-8 lg:px-[72px] lg:pt-10">
-        <Link href="/" aria-label="TouchCard Business" className="inline-flex items-center gap-3 lg:gap-4">
-          <img src="/brand/touchcard-mark-dark.svg" alt="" className="h-10 w-10 object-contain drop-shadow-lg sm:h-12 sm:w-12 lg:h-[72px] lg:w-[72px]" />
-          <span className="flex flex-col leading-none"><strong className="text-xl font-semibold tracking-tight text-white sm:text-2xl lg:text-[2.4rem]">TouchCard</strong><span className="mt-1 text-sm font-light tracking-wide text-white sm:text-lg lg:text-[1.7rem]">Business</span></span>
-        </Link>
-        <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3" role="group" aria-label="Language">
-          {languages.map(([code, flag, label]) => (
-            <button key={code} type="button" aria-pressed={locale === code} onClick={() => setLocale(code)} className={`inline-flex items-center gap-1 rounded-full border bg-[#1d1a16]/70 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-md transition sm:gap-2 sm:px-3 sm:py-2 sm:text-sm lg:px-4 ${locale === code ? "border-cyan-300 shadow-[0_0_0_2px_rgba(215,255,8,.2)]" : "border-white/20 hover:border-white/40"}`}><span aria-hidden="true">{flag}</span>{label}</button>
-          ))}
-          <Link href="/" onClick={() => { discardDraftOnExit.current = true; try { window.localStorage.removeItem(DRAFT_KEY); window.localStorage.removeItem(LEGACY_DRAFT_KEY); } catch { /* Storage may be disabled. */ } }} aria-label="Fermer et revenir à l’accueil" title="Fermer — votre demande sera sauvegardée" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-[#1d1a16]/80 text-lg font-semibold text-white shadow-lg backdrop-blur-md transition hover:border-rose-300/70 hover:bg-rose-500/20 hover:text-rose-100 sm:h-10 sm:w-10" >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="m18 6-12 12M6 6l12 12" /></svg>
+    <main className="overflow-x-clip bg-white text-[#0A0703]" dir={dir}>
+      {/* ===== HEADER ===== */}
+      <header className="sticky top-0 z-30 border-b border-[#ECEBE6] bg-white/92 backdrop-blur-xl">
+        <div className={`${wrap} ${pad} flex items-center justify-between gap-3 py-3.5`}>
+          <Link href="/" className="flex items-center gap-2.5" aria-label="TouchCard Business">
+            <img src={LOGO} alt="" className="h-[38px] w-[38px]" />
+            <span className="text-lg font-bold tracking-[-0.02em] sm:text-xl">TouchCard <span className="hidden font-medium text-[#6F6B63] sm:inline">Business</span></span>
           </Link>
+          <div className="flex items-center gap-2.5">
+            <Link href="/" className="hidden items-center gap-2 text-[15px] font-medium text-[#5E5A52] hover:text-[#0135B4] md:inline-flex"><I d="M19 12H5m6 6-6-6 6-6" className="h-4 w-4 rtl:-scale-x-100" />{c.back}</Link>
+            <button type="button" onClick={() => setLocale(nextLocale)} aria-label={c.language} className="h-[42px] rounded-full border border-[#ECEBE6] bg-white px-3.5 text-[13px] font-semibold uppercase hover:bg-[#F4F3EE]">{locale}</button>
+            <Link href="/login" className={`${btnBase} h-11 border-[1.5px] border-[#0A0703] px-5 text-[15px] hover:bg-[#0A0703] hover:text-white`}>{c.login}</Link>
+          </div>
         </div>
       </header>
 
-      <div dir="ltr" className="relative z-10 flex min-h-screen items-center justify-center px-4 pb-10 pt-28 sm:px-8 lg:px-10 lg:pt-24">
-        <section dir={locale === "ar" ? "rtl" : "ltr"} className="relative mx-auto w-full max-w-[860px] rounded-[2.25rem] border border-white/50 bg-[linear-gradient(145deg,rgba(22,19,15,.82),rgba(10,7,3,.78)_55%,rgba(29,26,22,.7))] p-6 text-white shadow-[0_0_60px_rgba(215,255,8,.16),inset_0_0_0_1px_rgba(255,255,255,.05)] backdrop-blur-2xl sm:p-9 lg:px-12 lg:py-10">
-          <div className="text-center">
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-[3.4rem]">{l.title} <span className="tc-gradient-text">{l.accent}</span></h1>
-            <p className="mx-auto mt-3 max-w-xl text-base font-medium leading-snug text-white sm:text-xl">{l.sub}</p>
-          </div>
-
-          <ol className="relative mt-8 flex items-start justify-between">
-            <div aria-hidden="true" className="absolute inset-x-[8%] top-[22px] h-px bg-lime-brand/30 sm:top-[26px]" />
-            <div aria-hidden="true" className="absolute start-[8%] top-[22px] h-px bg-cyan-400 transition-all duration-500 sm:top-[26px]" style={{ width: `${(activeGroup / (visibleSteps.length - 1)) * 84}%` }} />
-            {visibleSteps.map((label, index) => (
-              <li key={label} aria-current={index === activeGroup ? "step" : undefined} className="relative z-10 flex w-1/6 min-w-0 flex-col items-center text-center">
-                <span className={`flex h-11 w-11 items-center justify-center rounded-full border-2 transition sm:h-[52px] sm:w-[52px] ${index === activeGroup ? "border-transparent bg-lime-brand text-ink shadow-[0_0_28px_rgba(215,255,8,.45)]" : index < activeGroup ? "border-cyan-300/80 bg-[#1d1a16] text-cyan-200" : "border-white/60 bg-[#1d1a16] text-white/80"}`}><StepIcon index={index} /></span>
-                <span className="mt-2 text-sm font-bold">{index + 1}</span>
-                <span className={`mt-0.5 px-0.5 text-[11px] leading-tight sm:text-xs ${index === activeGroup ? "block font-semibold text-white" : "hidden text-white/80 sm:block"}`}>{label}</span>
+      {/* ===== HERO ===== */}
+      <section className={`relative overflow-hidden pb-12 pt-12 sm:pb-14 sm:pt-[72px] ${pad}`}>
+        <motion.div aria-hidden="true" className="absolute -right-[150px] -top-[190px] h-[300px] w-[300px] rounded-full bg-[#D7FF08] opacity-90 sm:-right-[180px] sm:-top-[220px] sm:h-[560px] sm:w-[560px] rtl:-left-[180px] rtl:right-auto"
+          initial={reduce ? false : { scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 0.9 }} transition={{ duration: 0.9, ease: EASE }} />
+        <div aria-hidden="true" className="absolute right-[60px] top-10 hidden h-[300px] w-[300px] rounded-full border-[1.5px] border-dashed border-[#0A0703]/20 md:block rtl:left-[60px] rtl:right-auto" />
+        <div className={`relative ${wrap}`}>
+          <motion.div initial={reduce ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}
+            className="inline-flex max-w-full items-center gap-2.5 rounded-full border border-[#ECEBE6] bg-white py-1.5 pe-4 ps-1.5 text-sm font-medium text-[#3D3A34]">
+            <span className="shrink-0 rounded-full bg-[#0A0703] px-2.5 py-1 text-xs font-semibold text-[#D7FF08]">{c.badgeSteps}</span><span className="truncate">{c.badge}</span>
+          </motion.div>
+          <motion.h1 initial={reduce ? false : { opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.08, ease: EASE }}
+            className="mt-6 max-w-[820px] text-[clamp(2.75rem,6.6vw,5.75rem)] font-semibold leading-[1.02] tracking-[-0.045em]">
+            {c.titleA}{" "}
+            <span className="relative inline-block px-[.12em]">
+              <motion.span aria-hidden="true" className="absolute inset-0 origin-left rounded-[.14em] bg-[#D7FF08] rtl:origin-right" initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.8, delay: 0.3, ease: EASE }} />
+              <span className="relative">{c.titleB}</span>
+            </span>
+          </motion.h1>
+          <motion.p initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.16, ease: EASE }}
+            className="mt-5 max-w-[600px] text-[17px] leading-[1.6] text-[#5E5A52] sm:text-[19px]">{c.sub}</motion.p>
+          <motion.ul initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.24, ease: EASE }} className="mt-7 flex flex-wrap gap-2.5">
+            {c.chips.map((chip, i) => (
+              <li key={chip} className="inline-flex items-center gap-2 rounded-full bg-[#F4F3EE] px-4 py-2.5 text-sm font-medium">
+                {i === 0 ? <I className="h-4 w-4"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></I> : i === 1 ? <I className="h-4 w-4"><path d="M5 4h11l3 3v13H5z" /><path d="M8 4v5h7V4" /></I> : <I d={CHECK} />}
+                {chip}
               </li>
             ))}
-          </ol>
+          </motion.ul>
+        </div>
+      </section>
 
-          <div className="mt-9 flex items-center gap-3">
-            <span aria-hidden="true" className="h-8 w-1.5 shrink-0 rounded-full bg-cyan-400" />
-            <h2 className="text-xl font-extrabold leading-snug text-white sm:text-[1.65rem]">{question}</h2>
-          </div>
-          <form onSubmit={submit} className="mt-6">
-          {step === 0 && <Field label={locale === "ar" ? "الاسم الكامل" : locale === "en" ? "Full name" : "Nom et prénom"} value={form.fullName} onChange={(v) => update("fullName", v)} placeholder={locale === "ar" ? "مثال: أحمد بنعلي" : locale === "en" ? "e.g. Ahmed Benali" : "Ex: Ahmed Benali"} autoComplete="name" withUserIcon/>}
-          {step === 1 && <Field label="Ville" value={form.city} onChange={(v) => update("city", v)} placeholder="Ex. : Casablanca" />}
-          {serviceChoiceRequired && step === 4 && <div className="space-y-4"><Field label="Nom de votre activité / marque (facultatif pour E-Contact et Avis Google)" value={form.brandName} onChange={(v) => update("brandName", v)} placeholder="Ex. : MMC Event" autoComplete="organization"/><p className="text-sm text-slate-600">Sélectionnez un seul domaine correspondant à votre activité principale. Facultatif pour E-Contact et Avis Google.</p><div className="grid gap-3 sm:grid-cols-2">{sectors.map((sector) => <label key={sector} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition ${form.sector === sector ? "border-violet-500 bg-violet-50 ring-2 ring-violet-200" : "border-slate-200 bg-white hover:border-violet-300 hover:bg-violet-50"}`}><input type="radio" name="professional_sector" value={sector} checked={form.sector === sector} onChange={() => update("sector", sector)} className="h-4 w-4 accent-violet-700"/><span className="font-semibold text-slate-800">{sector}</span>{form.sector === sector && <span className="ml-auto text-xs font-bold text-violet-700">Choisi ✓</span>}</label>)}</div>{form.sector === "Autre" && <Field label="Précisez votre activité" value={form.sectorOther} onChange={(v) => update("sectorOther", v)} placeholder="Votre secteur d'activité"/>}</div>}
-          {step === 2 && <div className="grid gap-5"><Field label="Adresse e-mail" type="email" value={form.email} onChange={(v) => update("email", v)} placeholder="vous@exemple.com" autoComplete="email"/><Field label="Téléphone" type="tel" value={form.phone} onChange={(v) => update("phone", v)} placeholder="+212 6 XX XX XX XX" autoComplete="tel"/></div>}
-          {step === 3 && <div className="space-y-5">{form.cardType === "contact" && ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Sport & fitness", "E-commerce", "Artisanat", "Services"].includes(form.sector) && <p role="note" className="mb-4 rounded-xl border border-amber-300/50 bg-amber-50 p-3 text-sm leading-6 text-amber-900">E-Contact est une carte personnelle (coordonnées, portfolio, CV). Pour présenter une entreprise, ses services, des réservations ou des demandes, choisissez plutôt Personnalisée ou E-Business.</p>}
-            <div className="grid gap-5 sm:grid-cols-2">{cards.map((card) => <div key={card.id} role="checkbox" aria-checked={form.cardType === card.id} tabIndex={0} onClick={() => selectCard(card.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectCard(card.id); } }} className={`group cursor-pointer rounded-2xl border p-3 text-left transition focus:outline-none focus:ring-2 focus:ring-violet-400 ${form.cardType === card.id ? "border-violet-500 bg-violet-50 ring-2 ring-violet-200" : "border-slate-200 bg-white hover:border-violet-300 hover:bg-violet-50"}`}><div className="relative aspect-[1.586/1] w-full"><PhysicalNfcCard title={card.title} cardType={card.id} clientName={form.fullName || "M./Mme Client"}/>{form.cardType === card.id && <span className="absolute -right-2 -top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-violet-700 text-lg font-black text-white shadow-lg" aria-label="Sélectionné">✓</span>}</div><div className="mt-4 flex items-center justify-between gap-2"><h3 className="font-extrabold text-slate-900">{card.title}</h3>{form.cardType === card.id && <span className="text-xs font-bold text-violet-700">Choisie ✓</span>}</div><p className="mt-1 text-xs leading-5 text-slate-600">{card.desc}</p></div>)}</div><div><label className="mb-2 block text-sm font-semibold text-slate-800">Pourquoi avez-vous choisi cette carte ?</label><textarea value={form.reason} onChange={(event) => update("reason", event.target.value)} rows={3} placeholder="Expliquez-nous votre besoin..." className="w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-400/20"/></div></div>}{serviceChoiceRequired && step === 5 && <div className="space-y-5">
-  <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-5">
-    <p className="text-sm font-bold text-slate-900">Quel espace souhaitez-vous créer ?</p>
-    <p className="mt-1 text-sm leading-6 text-slate-600">Choisissez une seule formule. Les modules adaptés à votre secteur seront ensuite préparés automatiquement et vérifiés par notre équipe.</p>
-    <p className="mt-2 text-xs font-semibold text-violet-800">Activité : {form.sector === "Autre" ? form.sectorOther || "Autre" : form.sector}</p>
-  </div>
-  <div className="grid gap-3">
-    {getServiceChoices(form.sector === "Autre" ? form.sectorOther : form.sector).map((choice) => (
-      <label key={choice.id} className={form.projectNeeds[0] === choice.id ? "flex cursor-pointer items-start gap-3 rounded-xl border border-violet-500 bg-violet-50 px-4 py-4 text-left text-sm font-bold text-violet-900 ring-2 ring-violet-200" : "flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-sm font-bold text-slate-700 hover:border-violet-300 hover:bg-violet-50"}>
-        <input type="radio" name="service_formula" value={choice.id} checked={form.projectNeeds[0] === choice.id} onChange={() => update("projectNeeds", [choice.id])} className="mt-1 h-5 w-5 shrink-0 accent-violet-700"/>
-        <span className="flex-1"><span className="block">{choice.label}</span><span className="mt-1 block text-xs font-normal leading-5 text-slate-500">{choice.description}</span></span>
-        {form.projectNeeds[0] === choice.id && <span className="text-xs font-black text-violet-700">CHOISIE</span>}
-      </label>
-    ))}
-  </div>
-</div>}{step === 6 && <div className="space-y-5"><p className="text-sm leading-6 text-slate-600">{form.cardType === "contact" ? "Ajoutez votre site web personnel, votre CV / portfolio et vos réseaux sociaux." : "Ajoutez les liens de vos pages professionnelles et réseaux sociaux. Vous pouvez en ajouter plusieurs ou supprimer ceux qui ne sont pas utiles."}</p><div className="space-y-3">{form.socialLinks.map((item, index) => <div key={index} className="grid gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 p-3 sm:grid-cols-[.8fr_1.4fr_auto] sm:items-end"><div><label className="mb-2 block text-xs font-bold text-slate-700">Plateforme</label><select value={item.platform} onChange={(event) => update("socialLinks", form.socialLinks.map((link, i) => i === index ? { ...link, platform: event.target.value } : link))} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-400"><option>Instagram</option><option>Facebook</option><option>TikTok</option><option>LinkedIn</option><option>YouTube</option><option>WhatsApp</option><option>Site web</option><option>CV / Portfolio</option><option>Autre</option></select></div><div><label className="mb-2 block text-xs font-bold text-slate-700">Lien de votre page</label><input type="url" value={item.url} onChange={(event) => update("socialLinks", form.socialLinks.map((link, i) => i === index ? { ...link, url: event.target.value } : link))} placeholder="https://..." className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-violet-400"/></div><div className="flex gap-2"><button type="button" aria-label="Ajouter un lien" onClick={() => update("socialLinks", [...form.socialLinks, { platform: "Instagram", url: "" }])} className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-700 text-2xl text-white shadow-md hover:bg-violet-800">+</button><button type="button" aria-label="Supprimer ce lien" disabled={form.socialLinks.length === 1} onClick={() => update("socialLinks", form.socialLinks.filter((_, i) => i !== index))} className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-2xl text-slate-600 hover:bg-rose-50 disabled:opacity-30">−</button></div></div>)}</div></div>}{step === 7 && <div className="space-y-5">
-  <p className="text-sm text-slate-600">{form.cardType === "contact" ? "Personnalisez votre carte personnelle avec une photo ou un logo. Vos coordonnées et votre portfolio restent au centre de la carte." : "Nous pouvons adapter le design et les informations de votre carte à votre marque."}</p>
-  <div className="grid grid-cols-2 gap-3"><Choice selected={form.customRequested} onClick={() => update("customRequested", true)}>Oui, personnaliser</Choice><Choice selected={!form.customRequested} onClick={() => update("customRequested", false)}>Non, passer</Choice></div>
-  {form.customRequested && <div className="grid gap-4 rounded-2xl border border-violet-100 bg-violet-50/60 p-4 sm:grid-cols-2">
-    {form.cardType !== "contact" && <><Field label="Nom de marque" value={form.brandName} onChange={(v) => update("brandName", v)} placeholder="Votre brand name"/><Field label="Adresse professionnelle" value={form.businessAddress} onChange={(v) => update("businessAddress", v)} placeholder="Adresse"/><Field label="Téléphone professionnel" value={form.businessPhone} onChange={(v) => update("businessPhone", v)} placeholder="+212..."/></>}
-    <div><label className="mb-2 block text-sm font-semibold text-slate-700">Logo (image, 2 Mo max.)</label><input type="file" accept="image/*" onChange={onLogoChange} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-500 file:px-3 file:py-2 file:font-bold file:text-white"/>{logoName && <p className="mt-2 text-xs text-emerald-700">{logoName}</p>}</div>
-  </div>}
-</div>}{step === 8 && <div className="space-y-3 rounded-2xl border border-violet-100 bg-violet-50/50 p-5 text-sm"><Review label="Nom" value={form.fullName}/><Review label="Ville" value={form.city}/><Review label="Secteur" value={form.sector === "Autre" ? form.sectorOther : form.sector}/><Review label="E-mail" value={form.email}/><Review label="Téléphone" value={form.phone}/><Review label="Pages & réseaux" value={form.socialLinks.filter((item) => item.url.trim()).map((item) => item.platform + ": " + item.url).join(" · ") || "Non renseignés"}/><Review label="Nom de l’activité" value={form.brandName || (form.cardType === "contact" ? form.fullName : "")}/><Review label="Carte souhaitée" value={cards.find((card) => card.id === form.cardType)?.title || ""}/>{!serviceChoiceRequired && <Review label="Adresse de l’établissement" value={form.businessAddress}/>}<Review label="Prix indicatif" value={({ contact: "149 DH", "google-review": "199 DH", "e-business": "399 DH", service: "499 DH" } as Record<string, string>)[form.cardType] || "À confirmer"}/><Review label="Formule choisie" value={getServiceChoice(form.projectNeeds[0])?.label || form.projectNeeds[0] || (form.cardType === "contact" ? "Non applicable — E-Contact" : form.cardType === "google-review" ? "Non applicable — Avis Google" : "Non sélectionnée")}/><Review label="Personnalisation" value={form.customRequested ? "Oui" : "Non"}/>{form.customRequested && <><Review label="Marque" value={form.brandName}/><Review label="Logo" value={logoName || "Non fourni"}/><Review label="Adresse" value={form.businessAddress}/><Review label="Téléphone professionnel" value={form.businessPhone}/></>}</div>}
-          {error && <p role="alert" className="mt-5 rounded-xl border border-rose-400/20 bg-rose-400/10 p-3 text-sm text-rose-700">{error}</p>}
-          <div className="mt-8 flex flex-col items-center gap-5">
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {step > 0 && <button type="button" disabled={busy} onClick={() => { setError(""); setStep((value) => value === 8 ? 7 : value === 6 && !serviceChoiceRequired ? 3 : value - 1); }} className="rounded-full border border-white/25 bg-white/5 px-7 py-4 text-base font-bold text-white transition hover:bg-white/10 disabled:opacity-30">{l.prev}</button>}
-              <button type="submit" disabled={busy} className="inline-flex min-w-[250px] items-center justify-center gap-2 rounded-full bg-lime-brand px-10 py-4 text-xl font-bold text-ink shadow-[0_10px_34px_rgba(215,255,8,.25)] transition hover:-translate-y-0.5 hover:brightness-110 disabled:opacity-60">{busy ? l.saving : step === 8 ? l.send : l.next}<span aria-hidden="true">{locale === "ar" ? "←" : "→"}</span></button>
+      {/* ===== FORMULAIRE ===== */}
+      <section className={`pb-20 lg:pb-28 ${pad}`}>
+        <motion.div initial={reduce ? false : { opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.32, ease: EASE }}
+          className={`${wrap} grid items-stretch gap-5 lg:grid-cols-[minmax(320px,380px)_1fr]`}>
+
+          {/* panneau noir : progression + aperçu */}
+          <aside className="relative flex flex-col gap-8 overflow-hidden rounded-[28px] bg-[#0A0703] p-6 text-white sm:rounded-[32px] sm:p-8">
+            <div aria-hidden="true" className="absolute -bottom-40 -left-[120px] h-[360px] w-[360px] rounded-full bg-[radial-gradient(circle,rgba(1,53,180,.45),transparent_70%)]" />
+            <div className="relative">
+              <div className="flex items-baseline justify-between"><span className="text-sm text-white/60">{c.progress}</span><span className="text-sm font-semibold text-[#D7FF08]">{pct}%</span></div>
+              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/12" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={c.progress}>
+                <motion.div className="h-full rounded-full bg-[#D7FF08]" animate={{ width: `${pct}%` }} transition={{ duration: 0.5, ease: EASE }} />
+              </div>
+              {/* liste complète (tablette / ordinateur) */}
+              <ol className="mt-6 hidden gap-1.5 sm:grid">
+                {visible.map((label, i) => {
+                  const isDone = done || i < active, cur = !done && i === active;
+                  return (
+                    <li key={label} aria-current={cur ? "step" : undefined} className={`flex items-center gap-3.5 rounded-2xl px-3 py-2.5 text-[15px] font-medium transition-colors ${cur ? "bg-white/8 text-white" : isDone ? "text-white" : "text-white/50"}`}>
+                      <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold ${isDone ? "bg-[#D7FF08] text-[#0A0703]" : cur ? "bg-white text-[#0A0703]" : "border-[1.5px] border-white/30"}`}>
+                        {isDone ? <I d={CHECK} className="h-3.5 w-3.5" /> : i + 1}
+                      </span>{label}
+                    </li>
+                  );
+                })}
+              </ol>
+              {/* pastilles compactes (téléphone) */}
+              <ol className="mt-4 flex gap-1.5 sm:hidden" aria-hidden="true">
+                {visible.map((label, i) => <li key={label} className={`h-1 flex-1 rounded-full ${done || i <= active ? "bg-[#D7FF08]" : "bg-white/15"}`} />)}
+              </ol>
             </div>
-            <Link href="/" className="inline-flex items-center gap-2 text-base text-white/85 transition hover:text-white"><ExitIcon />{l.later}</Link>
-          </div>
+
+            <div className="relative mt-auto hidden sm:block">
+              <div className="text-sm text-white/60">{c.previewTitle}</div>
+              <motion.div key={form.cardType || "none"} initial={reduce ? false : { opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.45, ease: EASE }} className="mt-4">
+                <motion.div animate={reduce ? undefined : { y: [0, -10, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} style={{ rotate: -6, background: chosen ? LOOK[form.cardType].bg : "#0A0703", color: chosen ? LOOK[form.cardType].fg : "#fff", boxShadow: "0 30px 50px -24px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.12)" }}
+                  className="relative mx-auto flex aspect-[1.586] w-full max-w-[320px] flex-col justify-between rounded-[18px] p-5" dir="ltr">
+                  <div className="flex items-center justify-between"><span className="flex items-center gap-2"><img src={chosen ? LOOK[form.cardType].logo : LOGO_DARK} alt="" className="h-[30px] w-[30px]" /><span className="text-[13px] font-semibold">TouchCard</span></span><span className="text-[10px] tracking-[.18em] opacity-70">{chosen ? chosen.title.toUpperCase() : "TOUCHCARD"}</span></div>
+                  {form.cardType === "google-review" && <div className="flex flex-col items-center gap-2"><Stars size="h-[18px] w-[18px]" label={c.stars} /><GoogleG className="h-[34px] w-[34px]" /></div>}
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="min-w-0"><div className="truncate text-xl font-semibold tracking-[-0.02em]">{form.fullName.trim() || c.yourName}</div><div className="mt-0.5 truncate text-xs opacity-70">{chosen ? form.brandName.trim() || form.city.trim() || "TouchCard Business" : form.city.trim() || c.chooseCard}</div></div>
+                    <I d={NFC} className="h-6 w-6 shrink-0" />
+                  </div>
+                </motion.div>
+              </motion.div>
+              <div className="mt-5 flex items-baseline justify-between border-t border-white/12 pt-4"><span className="text-sm text-white/60">{c.indicative}</span><span className="text-[26px] font-semibold tracking-[-0.02em]">{PRICES[form.cardType] ?? c.toConfirm}</span></div>
+            </div>
+          </aside>
+
+          {/* carte formulaire */}
+          <form ref={formRef} onSubmit={submit} noValidate className="flex min-h-[460px] scroll-mt-24 sm:min-h-[640px] flex-col rounded-[28px] border border-[#ECEBE6] bg-white p-5 sm:rounded-[32px] sm:p-[clamp(24px,4vw,48px)] lg:min-h-[720px]">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-semibold text-[#6F6B63]">{done ? c.finished : c.stepOf(active + 1, visible.length, visible[active])}</span>
+              {!done && <span className="hidden items-center gap-1.5 text-[13px] text-[#6F6B63] sm:inline-flex"><span className="h-2 w-2 rounded-full bg-[#9BC200]" />{c.draftSaved}</span>}
+            </div>
+
+            <AnimatePresence mode="wait" initial={false}>
+              {!done ? (
+                <motion.div key={`step-${step}`} {...stepAnim}>
+                  <h2 className="mt-5 text-[clamp(1.6rem,3.2vw,2.5rem)] font-semibold leading-[1.12] tracking-[-0.035em]">{question}</h2>
+
+                  {step === 0 && (
+                    <div className="mt-7">
+                      <label htmlFor="f-name" className="mb-2 block text-[15px] font-semibold">{c.fullName}</label>
+                      <div className="relative">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute start-[18px] top-[18px] h-5 w-5" fill="#6F6B63"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+                        <input id="f-name" autoFocus value={form.fullName} onChange={(e) => update("fullName", e.target.value)} placeholder={c.fullNamePh} autoComplete="name" className={`${field} ps-[50px]`} />
+                      </div>
+                    </div>
+                  )}
+
+                  {step === 1 && <div className="mt-7"><Field id="f-city" autoFocus label={c.city} value={form.city} onChange={(e) => update("city", e.target.value)} placeholder={c.cityPh} autoComplete="address-level2" /></div>}
+
+                  {step === 2 && (
+                    <div className="mt-7 grid gap-[18px]">
+                      <Field id="f-email" autoFocus type="email" label={c.email} value={form.email} onChange={(e) => update("email", e.target.value)} placeholder={c.emailPh} autoComplete="email" dir="ltr" />
+                      <Field id="f-phone" type="tel" label={c.phone} value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder={c.phonePh} autoComplete="tel" dir="ltr" />
+                    </div>
+                  )}
+
+                  {step === 3 && (
+                    <div className="mt-7 flex flex-col gap-[22px]">
+                      {form.cardType === "contact" && BUSINESS_SECTORS.includes(form.sector) && <p role="note" className="rounded-2xl border border-[#F2D27A] bg-[#FFF6DB] px-4 py-3.5 text-sm leading-[1.6] text-[#6B4A00]">{c.contactWarn}</p>}
+                      <div className="grid gap-3.5 sm:grid-cols-2" role="radiogroup" aria-label={c.q[3]}>
+                        {CARD_IDS.map((id) => {
+                          const on = form.cardType === id;
+                          const meta = c.cards[id];
+                          return (
+                            <motion.button key={id} type="button" role="radio" aria-checked={on} onClick={() => selectCard(id)} whileHover={reduce ? undefined : { y: -3 }}
+                              className={`relative rounded-[22px] p-3.5 text-start transition-[border-color,box-shadow] hover:shadow-[0_18px_36px_-24px_rgba(10,7,3,.4)] ${on ? "border-2 border-[#0A0703] bg-[#FBFFE6]" : "border-[1.5px] border-[#ECEBE6] bg-white"}`}>
+                              <MiniCard id={id} title={meta.title} finish={meta.finish} stars={c.stars} />
+                              <div className="mt-3.5 flex items-baseline justify-between gap-2"><span className="text-lg font-semibold">{meta.title}</span><span className="whitespace-nowrap text-[15px] font-semibold">{PRICES[id]}</span></div>
+                              <div className="mt-1 text-sm leading-[1.5] text-[#5E5A52]">{meta.desc}</div>
+                              <AnimatePresence>
+                                {on && <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} aria-label={c.selected} className="absolute -end-2 -top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-white bg-[#0A0703] text-[#D7FF08]"><I d={CHECK} className="h-[15px] w-[15px]" /></motion.span>}
+                              </AnimatePresence>
+                            </motion.button>
+                          );
+                        })}
+                      </div>
+                      <div>
+                        <label htmlFor="f-why" className="mb-2 block text-[15px] font-semibold">{c.why}</label>
+                        <textarea id="f-why" rows={3} value={form.reason} onChange={(e) => update("reason", e.target.value)} placeholder={c.whyPh} className={`${field} h-auto resize-y py-3.5`} />
+                      </div>
+                    </div>
+                  )}
+
+                  {step === 4 && svc && (
+                    <div className="mt-7 flex flex-col gap-5">
+                      <Field id="f-brand" autoFocus label={c.brand} value={form.brandName} onChange={(e) => update("brandName", e.target.value)} placeholder={c.brandPh} autoComplete="organization" />
+                      <p className="text-[15px] text-[#5E5A52]">{c.sectorHelp}</p>
+                      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3" role="radiogroup" aria-label={c.sectorGroup}>
+                        {SECTORS.map((s) => {
+                          const on = form.sector === s;
+                          return (
+                            <button key={s} type="button" role="radio" aria-checked={on} onClick={() => update("sector", s)}
+                              className={`flex min-h-[54px] items-center gap-3 rounded-2xl px-4 text-start text-[15px] font-semibold transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-24px_rgba(10,7,3,.4)] ${on ? "border-[1.5px] border-[#0A0703] bg-[#0A0703] text-white" : "border-[1.5px] border-[#E3E1DA] bg-white"}`}>
+                              <span className={`h-[18px] w-[18px] shrink-0 rounded-full ${on ? "border-[5px] border-[#D7FF08] bg-[#0A0703]" : "border-[1.5px] border-[#BDB9B0] bg-white"}`} />{s}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {form.sector === "Autre" && <Field id="f-other" label={c.sectorOther} value={form.sectorOther} onChange={(e) => update("sectorOther", e.target.value)} placeholder={c.sectorOtherPh} />}
+                    </div>
+                  )}
+
+                  {step === 5 && svc && (
+                    <div className="mt-7 flex flex-col gap-4">
+                      <div className="rounded-[20px] bg-[#F4F3EE] px-5 py-[18px]">
+                        <div className="text-base font-semibold">{c.formulaTitle}</div>
+                        <div className="mt-1 text-sm leading-[1.6] text-[#5E5A52]">{c.formulaHelp}</div>
+                        <div className="mt-2.5 inline-block rounded-full bg-[#0A0703] px-3 py-1 text-[13px] font-semibold text-[#D7FF08]">{c.activity} : {sectorShown}</div>
+                      </div>
+                      <div className="grid gap-2.5" role="radiogroup" aria-label={c.formulaGroup}>
+                        {getServiceChoices(form.sector === "Autre" ? form.sectorOther : form.sector).map((o) => {
+                          const on = form.projectNeeds[0] === o.id;
+                          return (
+                            <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => update("projectNeeds", [o.id])}
+                              className={`flex items-start gap-3.5 rounded-[18px] px-[18px] py-4 text-start transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-24px_rgba(10,7,3,.4)] ${on ? "border-2 border-[#0A0703] bg-[#FBFFE6]" : "border-[1.5px] border-[#ECEBE6] bg-white"}`}>
+                              <span className={`mt-0.5 h-5 w-5 shrink-0 rounded-full ${on ? "border-[6px] border-[#0A0703] bg-[#D7FF08]" : "border-[1.5px] border-[#BDB9B0] bg-white"}`} />
+                              <span className="flex-1"><span className="block text-base font-semibold">{o.label}</span><span className="mt-0.5 block text-sm leading-[1.5] text-[#5E5A52]">{o.description}</span></span>
+                              {on && <span className="rounded-full bg-[#D7FF08] px-2.5 py-0.5 text-xs font-bold">{c.chosen}</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {step === 5 && !svc && <div className="mt-7"><Field id="f-addr" autoFocus label={c.address} value={form.businessAddress} onChange={(e) => update("businessAddress", e.target.value)} placeholder={c.addressPh} autoComplete="street-address" /></div>}
+
+                  {step === 6 && (
+                    <div className="mt-7 flex flex-col gap-3.5">
+                      <p className="text-[15px] leading-[1.6] text-[#5E5A52]">{form.cardType === "contact" ? c.linksHelpContact : c.linksHelp}</p>
+                      <AnimatePresence initial={false}>
+                        {form.socialLinks.map((item, index) => (
+                          <motion.div key={index} layout initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, y: -8 }}
+                            className="grid gap-2.5 rounded-[20px] bg-[#F4F3EE] p-3 sm:grid-cols-[minmax(0,.8fr)_minmax(0,1.4fr)_auto] sm:items-end">
+                            <div>
+                              <label htmlFor={`f-pl-${index}`} className="mb-1.5 block text-[13px] font-semibold">{c.platform}</label>
+                              <select id={`f-pl-${index}`} value={item.platform} onChange={(e) => update("socialLinks", form.socialLinks.map((l, i) => i === index ? { ...l, platform: e.target.value } : l))} className={`${field} h-[52px] cursor-pointer`}>
+                                {PLATFORMS.map((p) => <option key={p}>{p}</option>)}
+                              </select>
+                            </div>
+                            <div>
+                              <label htmlFor={`f-url-${index}`} className="mb-1.5 block text-[13px] font-semibold">{c.pageLink}</label>
+                              <input id={`f-url-${index}`} type="url" dir="ltr" value={item.url} onChange={(e) => update("socialLinks", form.socialLinks.map((l, i) => i === index ? { ...l, url: e.target.value } : l))} placeholder="https://..." className={`${field} h-[52px]`} />
+                            </div>
+                            <div className="flex gap-2">
+                              <button type="button" aria-label={c.addLink} onClick={() => update("socialLinks", [...form.socialLinks, { platform: PLATFORMS[form.socialLinks.length % 7] ?? "Instagram", url: "" }])} className="inline-flex h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-[#0A0703] text-[#D7FF08] transition-colors hover:bg-[#2A241C]"><I d="M12 5v14M5 12h14" className="h-5 w-5" /></button>
+                              <button type="button" aria-label={c.removeLink} disabled={form.socialLinks.length === 1} onClick={() => update("socialLinks", form.socialLinks.filter((_, i) => i !== index))} className="inline-flex h-[52px] w-[52px] items-center justify-center rounded-[14px] border-[1.5px] border-[#E3E1DA] bg-white transition-colors hover:bg-[#FFF1EE] disabled:opacity-35"><I d="M5 12h14" className="h-5 w-5" /></button>
+                            </div>
+                          </motion.div>
+                        ))}
+                      </AnimatePresence>
+                    </div>
+                  )}
+
+                  {step === 7 && (
+                    <div className="mt-7 flex flex-col gap-[18px]">
+                      <p className="text-[15px] leading-[1.6] text-[#5E5A52]">{form.cardType === "contact" ? c.customHelpContact : c.customHelp}</p>
+                      <div className="grid grid-cols-2 gap-3">
+                        {([[true, c.customYes], [false, c.customNo]] as const).map(([val, label]) => {
+                          const on = form.customRequested === val;
+                          return <button key={String(val)} type="button" aria-pressed={on} onClick={() => update("customRequested", val)} className={`h-16 rounded-[18px] px-2 text-base font-semibold transition-[transform,box-shadow] hover:-translate-y-0.5 ${on ? "border-2 border-[#0A0703] bg-[#0A0703] text-[#D7FF08]" : "border-[1.5px] border-[#E3E1DA] bg-white"}`}>{label}</button>;
+                        })}
+                      </div>
+                      <AnimatePresence initial={false}>
+                        {form.customRequested && (
+                          <motion.div initial={reduce ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={reduce ? undefined : { opacity: 0, height: 0 }} className="overflow-hidden">
+                            <div className="grid gap-3.5 rounded-[22px] bg-[#F4F3EE] p-[18px] sm:grid-cols-2">
+                              {form.cardType !== "contact" && <>
+                                <Field id="f-bn" label={c.brandName} value={form.brandName} onChange={(e) => update("brandName", e.target.value)} placeholder={c.brandNamePh} />
+                                <Field id="f-ba" label={c.proAddress} value={form.businessAddress} onChange={(e) => update("businessAddress", e.target.value)} placeholder={c.proAddressPh} />
+                                <Field id="f-bp" type="tel" dir="ltr" label={c.proPhone} value={form.businessPhone} onChange={(e) => update("businessPhone", e.target.value)} placeholder={c.proPhonePh} />
+                              </>}
+                              <div>
+                                <span className="mb-2 block text-[15px] font-semibold">{c.logo}</span>
+                                <label htmlFor="f-logo" className="flex h-14 cursor-pointer items-center gap-2.5 rounded-2xl border-[1.5px] border-dashed border-[#0A0703] bg-white px-4 text-[15px] font-semibold transition-colors hover:bg-[#FBFFE6] focus-within:shadow-[0_0_0_4px_rgba(215,255,8,.55)]">
+                                  <I d="M12 16V4M6 10l6-6 6 6M4 20h16" className="h-[18px] w-[18px] shrink-0" /><span className="truncate">{logoName || c.importLogo}</span>
+                                  <input id="f-logo" type="file" accept="image/*" onChange={onLogoChange} className="sr-only" />
+                                </label>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  )}
+
+                  {step === 8 && (
+                    <div className="mt-6 flex flex-col gap-4">
+                      <div className="rounded-3xl bg-[#F4F3EE] px-5 py-1.5 sm:px-[22px]">
+                        {reviewRows.map(([label, value], i) => (
+                          <div key={label} className={`flex flex-wrap justify-between gap-x-4 gap-y-1 py-[13px] text-[15px] ${i === reviewRows.length - 1 ? "" : "border-b border-[#E3E1DA]"}`}>
+                            <span className="text-[#6F6B63]">{label}</span><span className="max-w-full text-end font-semibold [overflow-wrap:anywhere] sm:max-w-[65%]">{value || "—"}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[13px] leading-[1.6] text-[#6F6B63]">{c.legal}</p>
+                    </div>
+                  )}
+
+                  <AnimatePresence>
+                    {error && <motion.div role="alert" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-[18px] rounded-[14px] border border-[#F5C2B8] bg-[#FFF1EE] px-4 py-3 text-sm text-[#9A2A12]">{error}</motion.div>}
+                  </AnimatePresence>
+                </motion.div>
+              ) : (
+                /* ===== DEMANDE ENVOYÉE ===== */
+                <motion.div key="sent" {...stepAnim} className="pt-2">
+                  <div className="flex flex-wrap items-center gap-[18px]">
+                    <motion.span initial={reduce ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 300, damping: 16 }} className="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#D7FF08]"><I d={CHECK} className="h-[30px] w-[30px]" /></motion.span>
+                    <div>
+                      <h2 className="text-[clamp(1.75rem,3vw,2.4rem)] font-semibold tracking-[-0.035em]">{c.sent.title}</h2>
+                      <p className="mt-1.5 text-base leading-[1.55] text-[#5E5A52]">{c.sent.sub}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 rounded-3xl border-[1.5px] border-[#ECEBE6] p-5 sm:p-[22px]">
+                    <div className="flex flex-wrap items-baseline justify-between gap-3"><h3 className="text-[17px] font-semibold">{c.sent.creds}</h3><span className="text-[13px] text-[#6F6B63]">{c.sent.reqNo} <strong className="font-mono text-[#0A0703]" title={submittedRequestId}>{shortRef}</strong></span></div>
+                    <div className="mt-3.5 grid gap-2.5">
+                      <div className="flex flex-wrap justify-between gap-3 rounded-[14px] bg-[#F7F6F2] px-3.5 py-3 text-sm"><span className="text-[#6F6B63]">{c.sent.login}</span><strong className="font-semibold [overflow-wrap:anywhere]" dir="ltr">{form.email}</strong></div>
+                      <div className="flex flex-wrap items-center gap-2.5 rounded-[14px] bg-[#F7F6F2] py-2 pe-2 ps-3.5 text-sm">
+                        <span className="text-[#6F6B63]">{c.sent.tempPwd}</span>
+                        <code className="min-w-0 flex-1 text-end font-mono text-[15px] font-semibold tracking-[.04em] [overflow-wrap:anywhere]" dir="ltr">{temporaryPassword}</code>
+                        <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(temporaryPassword); setCopiedPassword(true); window.setTimeout(() => setCopiedPassword(false), 2500); } catch { setCopiedPassword(false); } }} className={`${btnBase} h-9 shrink-0 bg-[#0A0703] px-3.5 text-[13px] text-white hover:bg-[#2A241C]`} aria-live="polite">{copiedPassword ? c.sent.copied : c.sent.copy}</button>
+                      </div>
+                    </div>
+                    <p className="mt-3 text-[13px] leading-[1.6] text-[#6F6B63]">{c.sent.keep}</p>
+                  </div>
+
+                  <div className="relative mt-4 overflow-hidden rounded-3xl bg-[#0A0703] p-5 text-white sm:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div><div className="text-xs font-semibold tracking-[.16em] text-[#D7FF08]">{c.sent.payKicker}</div><h3 className="mt-2 text-[22px] font-semibold tracking-[-0.02em]">{c.sent.payTitle}</h3></div>
+                      <div className="text-end"><div className="text-[13px] text-white/60">{chosen ? `${c.sent.card} ${chosen.title}` : c.sent.yourCard}</div><div className="whitespace-nowrap text-[30px] font-semibold tracking-[-0.03em]">{PRICES[form.cardType] ?? c.toConfirm}</div><div className="text-xs text-white/50">{c.sent.excl}</div></div>
+                    </div>
+                    <p className="mt-3.5 max-w-[520px] text-[15px] leading-[1.6] text-white/75">{c.sent.payText}</p>
+                    <a href={waHref} target="_blank" rel="noopener noreferrer" className={`${btnBase} mt-[18px] h-[54px] w-full bg-[#25D366] px-[26px] text-base text-white hover:bg-[#1EBE5D] sm:w-auto`}><WhatsAppIcon />{c.sent.pay}</a>
+                    <div className="mt-3.5 flex items-center gap-2 text-[13px] text-white/60"><I className="h-[15px] w-[15px] shrink-0"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></I>{c.sent.never}</div>
+                  </div>
+
+                  <ol className="mt-[22px] grid gap-3 sm:grid-cols-3">
+                    {c.sent.steps.map(([title, sub], i) => (
+                      <li key={title} className={`rounded-[18px] border-[1.5px] p-4 ${i === 0 ? "border-[#0A0703] bg-[#FBFFE6]" : "border-[#ECEBE6] bg-white"}`}>
+                        <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-bold ${i === 0 ? "bg-[#0A0703] text-[#D7FF08]" : "bg-[#F1F0EB]"}`}>{i + 1}</span>
+                        <div className="mt-2.5 text-[15px] font-semibold">{title}</div><div className="mt-0.5 text-[13px] text-[#6F6B63]">{sub}</div>
+                      </li>
+                    ))}
+                  </ol>
+
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <Link href="/login" className={`${btnBase} h-[50px] bg-[#0A0703] px-6 text-[15px] text-white hover:bg-[#2A241C]`}>{c.sent.signIn}</Link>
+                    <Link href="/" className={`${btnBase} h-[50px] border-[1.5px] border-[#0A0703] px-6 text-[15px] hover:bg-[#0A0703] hover:text-white`}>{c.back}</Link>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {!done && (
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-8">
+                {step > 0 ? (
+                  <button type="button" disabled={busy} onClick={goBack} className={`${btnBase} h-[54px] border-[1.5px] border-[#0A0703] bg-white px-6 text-base hover:bg-[#0A0703] hover:text-white`}><I d="M19 12H5m6 6-6-6 6-6" className="h-4 w-4 rtl:-scale-x-100" />{c.prev}</button>
+                ) : (
+                  <Link href="/" className="text-[15px] font-medium text-[#5E5A52] hover:text-[#0135B4]">{c.later}</Link>
+                )}
+                <button type="submit" disabled={busy} className={`${btnBase} h-[54px] bg-[#0A0703] px-[30px] text-base text-white hover:bg-[#2A241C] max-sm:flex-1`}>
+                  {busy ? c.saving : step === 8 ? c.send : c.next}
+                  {busy ? <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-[#D7FF08]" /> : <I d={ARROW} className="h-[18px] w-[18px] rtl:-scale-x-100" />}
+                </button>
+              </div>
+            )}
           </form>
-          {step === 8 && <p className="mt-6 text-center text-[11px] leading-5 text-white/55">{l.legal}</p>}
-        </section>
-      </div>
+        </motion.div>
+      </section>
+
+      {/* ===== ET ENSUITE ? ===== */}
+      <section className={`bg-[#F4F3EE] py-20 lg:py-28 ${pad}`}>
+        <div className={wrap}>
+          <motion.div initial={reduce ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.7, ease: EASE }} className="grid items-end gap-x-16 gap-y-5 lg:grid-cols-2">
+            <h2 className="text-[clamp(2.25rem,4.6vw,3.75rem)] font-semibold leading-[1.04] tracking-[-0.04em]">{c.after.title}</h2>
+            <p className="text-[17px] leading-[1.6] text-[#5E5A52] sm:text-lg">{c.after.intro}</p>
+          </motion.div>
+          <div className="mt-12 grid gap-5 md:grid-cols-3 lg:mt-14">
+            {c.after.steps.map(([title, text], i) => {
+              const tone = [
+                { card: "bg-white", dot: "bg-[#0A0703] text-white", p: "text-[#5E5A52]" },
+                { card: "bg-[#D7FF08]", dot: "bg-[#0A0703] text-[#D7FF08]", p: "text-[#3D3A34]" },
+                { card: "bg-[#0A0703] text-white", dot: "bg-[#D7FF08] text-[#0A0703]", p: "text-white/70" },
+              ][i];
+              return (
+                <motion.article key={title} initial={reduce ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.6, delay: i * 0.1, ease: EASE }} whileHover={reduce ? undefined : { y: -6 }}
+                  className={`flex min-h-[240px] flex-col gap-4 rounded-[28px] p-7 sm:p-8 md:min-h-[280px] ${tone.card}`}>
+                  <span className={`inline-flex h-14 w-14 items-center justify-center rounded-full text-xl font-semibold ${tone.dot}`}>{i + 1}</span>
+                  <h3 className="mt-auto text-2xl font-semibold tracking-[-0.02em]">{title}</h3>
+                  <p className={`text-base leading-[1.6] ${tone.p}`}>{text}</p>
+                </motion.article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ===== AIDE ===== */}
+      <section className={`py-16 lg:py-24 ${pad}`}>
+        <motion.div initial={reduce ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.7, ease: EASE }} className={`${wrap} grid gap-5 md:grid-cols-2`}>
+          <div className="flex items-start gap-5 rounded-[28px] border border-[#ECEBE6] p-6 sm:p-8">
+            <span className="inline-flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#0135B4,#6A4DF4)] text-white"><WhatsAppIcon className="h-6 w-6" /></span>
+            <div>
+              <h3 className="text-[22px] font-semibold tracking-[-0.02em]">{c.help.title}</h3>
+              {waNumber ? (
+                <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-base font-semibold underline underline-offset-4 hover:text-[#0135B4]">{c.help.wa} · <span dir="ltr">+{waNumber}</span></a>
+              ) : <p className="mt-2 text-base leading-[1.6] text-[#5E5A52]">{c.help.noWa}</p>}
+            </div>
+          </div>
+          <div className="flex items-start gap-5 rounded-[28px] border border-[#ECEBE6] p-6 sm:p-8">
+            <span className="inline-flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[#D7FF08]"><I className="h-6 w-6"><rect x="3" y="11" width="18" height="10" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></I></span>
+            <div>
+              <h3 className="text-[22px] font-semibold tracking-[-0.02em]">{c.help.clientTitle}</h3>
+              <p className="mt-2 text-base leading-[1.6] text-[#5E5A52]">{c.help.clientText}</p>
+              <Link href="/login" className="mt-2.5 inline-flex items-center gap-1.5 text-[15px] font-semibold underline underline-offset-4 hover:text-[#0135B4]">{c.help.signIn}<I d={ARROW} className="h-4 w-4 rtl:-scale-x-100" /></Link>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* ===== FOOTER ===== */}
+      <footer className={`border-t border-[#ECEBE6] py-7 ${pad}`}>
+        <div className={`${wrap} flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#6F6B63]`}>
+          <span className="flex items-center gap-2"><img src={LOGO} alt="" className="h-[22px] w-[22px]" />© 2026 TouchCard Business</span>
+          <span className="flex gap-2">
+            {(["fr", "en", "ar"] as const).map((l) => (
+              <button key={l} type="button" onClick={() => setLocale(l)} aria-pressed={locale === l} className={`rounded-full px-2.5 py-1 font-semibold uppercase ${locale === l ? "bg-[#0A0703] text-[#D7FF08]" : "border border-[#ECEBE6] hover:bg-[#F4F3EE]"}`}>{l}</button>
+            ))}
+          </span>
+        </div>
+      </footer>
     </main>
   );
-}
-
-function Field({ label, value, onChange, placeholder, type = "text", autoComplete, withUserIcon = false }: { label: string; value: string; onChange: (value: string) => void; placeholder: string; type?: string; autoComplete?: string; withUserIcon?: boolean }) {
-  return (
-    <div>
-      <label className="mb-3 block text-lg font-medium text-[#d7ff08]">{label}</label>
-      <div className="relative">
-        {withUserIcon && <span aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 text-white/90"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><circle cx="12" cy="8.5" r="3.6" /><path d="M5 20c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8z" /></svg></span>}
-        <input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} autoComplete={autoComplete} className={`w-full rounded-2xl border border-white/60 bg-[#0a0703]/80 py-[1.15rem] pe-5 text-lg text-white outline-none transition placeholder:text-slate-300/80 focus:border-cyan-300 focus:ring-2 focus:ring-cyan-400/25 ${withUserIcon ? "ps-16" : "ps-5"}`} />
-      </div>
-    </div>
-  );
-}
-
-function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-pressed={selected} onClick={onClick} className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-4 text-left text-sm font-bold transition ${selected ? "border-violet-500 bg-violet-50 text-violet-900 ring-2 ring-violet-200" : "border-slate-200 bg-white text-slate-700 hover:border-violet-300 hover:bg-violet-50"}`}><span>{children}</span><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${selected ? "border-violet-700 bg-violet-700 text-white" : "border-slate-300 bg-white text-transparent"}`} aria-hidden="true">✓</span></button>;
-}
-
-function Review({ label, value }: { label: string; value: string }) {
-  return <div className="flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-2 last:border-0"><span className="text-slate-500">{label}</span><span className="max-w-[65%] text-right font-semibold text-slate-900">{value || "—"}</span></div>;
 }
