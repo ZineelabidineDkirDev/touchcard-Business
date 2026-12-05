@@ -273,32 +273,32 @@ export function ProspectIntake() {
 
       <header dir="ltr" className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-4 pt-6 sm:gap-3 sm:px-8 lg:px-[72px] lg:pt-10">
         <Link href="/" aria-label="TouchCard Business" className="inline-flex items-center gap-3 lg:gap-4">
-          <img src="/brand/touchcard-mark.svg" alt="" className="h-10 w-10 object-contain drop-shadow-lg sm:h-12 sm:w-12 lg:h-[72px] lg:w-[72px]" />
+          <img src="/brand/touchcard-mark-dark.svg" alt="" className="h-10 w-10 object-contain drop-shadow-lg sm:h-12 sm:w-12 lg:h-[72px] lg:w-[72px]" />
           <span className="flex flex-col leading-none"><strong className="text-xl font-semibold tracking-tight text-white sm:text-2xl lg:text-[2.4rem]">TouchCard</strong><span className="mt-1 text-sm font-light tracking-wide text-white sm:text-lg lg:text-[1.7rem]">Business</span></span>
         </Link>
         <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3" role="group" aria-label="Language">
           {languages.map(([code, flag, label]) => (
-            <button key={code} type="button" aria-pressed={locale === code} onClick={() => setLocale(code)} className={`inline-flex items-center gap-1 rounded-full border bg-[#0a1a45]/70 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-md transition sm:gap-2 sm:px-3 sm:py-2 sm:text-sm lg:px-4 ${locale === code ? "border-cyan-300 shadow-[0_0_0_2px_rgba(0,200,255,.25)]" : "border-white/20 hover:border-white/40"}`}><span aria-hidden="true">{flag}</span>{label}</button>
+            <button key={code} type="button" aria-pressed={locale === code} onClick={() => setLocale(code)} className={`inline-flex items-center gap-1 rounded-full border bg-[#1d1a16]/70 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-md transition sm:gap-2 sm:px-3 sm:py-2 sm:text-sm lg:px-4 ${locale === code ? "border-cyan-300 shadow-[0_0_0_2px_rgba(215,255,8,.2)]" : "border-white/20 hover:border-white/40"}`}><span aria-hidden="true">{flag}</span>{label}</button>
           ))}
-          <Link href="/" onClick={() => { discardDraftOnExit.current = true; try { window.localStorage.removeItem(DRAFT_KEY); window.localStorage.removeItem(LEGACY_DRAFT_KEY); } catch { /* Storage may be disabled. */ } }} aria-label="Fermer et revenir à l’accueil" title="Fermer — votre demande sera sauvegardée" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-[#0a1a45]/80 text-lg font-semibold text-white shadow-lg backdrop-blur-md transition hover:border-rose-300/70 hover:bg-rose-500/20 hover:text-rose-100 sm:h-10 sm:w-10" >
+          <Link href="/" onClick={() => { discardDraftOnExit.current = true; try { window.localStorage.removeItem(DRAFT_KEY); window.localStorage.removeItem(LEGACY_DRAFT_KEY); } catch { /* Storage may be disabled. */ } }} aria-label="Fermer et revenir à l’accueil" title="Fermer — votre demande sera sauvegardée" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-[#1d1a16]/80 text-lg font-semibold text-white shadow-lg backdrop-blur-md transition hover:border-rose-300/70 hover:bg-rose-500/20 hover:text-rose-100 sm:h-10 sm:w-10" >
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="m18 6-12 12M6 6l12 12" /></svg>
           </Link>
         </div>
       </header>
 
       <div dir="ltr" className="relative z-10 flex min-h-screen items-center justify-center px-4 pb-10 pt-28 sm:px-8 lg:px-10 lg:pt-24">
-        <section dir={locale === "ar" ? "rtl" : "ltr"} className="relative mx-auto w-full max-w-[860px] rounded-[2.25rem] border border-blue-400/50 bg-[linear-gradient(145deg,rgba(14,32,84,.74),rgba(8,16,46,.68)_55%,rgba(52,40,140,.62))] p-6 text-white shadow-[0_0_60px_rgba(40,110,255,.35),inset_0_0_0_1px_rgba(255,255,255,.05)] backdrop-blur-2xl sm:p-9 lg:px-12 lg:py-10">
+        <section dir={locale === "ar" ? "rtl" : "ltr"} className="relative mx-auto w-full max-w-[860px] rounded-[2.25rem] border border-white/50 bg-[linear-gradient(145deg,rgba(22,19,15,.82),rgba(10,7,3,.78)_55%,rgba(29,26,22,.7))] p-6 text-white shadow-[0_0_60px_rgba(215,255,8,.16),inset_0_0_0_1px_rgba(255,255,255,.05)] backdrop-blur-2xl sm:p-9 lg:px-12 lg:py-10">
           <div className="text-center">
             <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-[3.4rem]">{l.title} <span className="tc-gradient-text">{l.accent}</span></h1>
             <p className="mx-auto mt-3 max-w-xl text-base font-medium leading-snug text-white sm:text-xl">{l.sub}</p>
           </div>
 
           <ol className="relative mt-8 flex items-start justify-between">
-            <div aria-hidden="true" className="absolute inset-x-[8%] top-[22px] h-px bg-blue-300/30 sm:top-[26px]" />
+            <div aria-hidden="true" className="absolute inset-x-[8%] top-[22px] h-px bg-lime-brand/30 sm:top-[26px]" />
             <div aria-hidden="true" className="absolute start-[8%] top-[22px] h-px bg-cyan-400 transition-all duration-500 sm:top-[26px]" style={{ width: `${(activeGroup / (visibleSteps.length - 1)) * 84}%` }} />
             {visibleSteps.map((label, index) => (
               <li key={label} aria-current={index === activeGroup ? "step" : undefined} className="relative z-10 flex w-1/6 min-w-0 flex-col items-center text-center">
-                <span className={`flex h-11 w-11 items-center justify-center rounded-full border-2 transition sm:h-[52px] sm:w-[52px] ${index === activeGroup ? "border-transparent bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-[0_0_28px_rgba(0,200,255,.65)]" : index < activeGroup ? "border-cyan-300/80 bg-[#0a1a45] text-cyan-200" : "border-blue-300/60 bg-[#0a1a45] text-blue-100"}`}><StepIcon index={index} /></span>
+                <span className={`flex h-11 w-11 items-center justify-center rounded-full border-2 transition sm:h-[52px] sm:w-[52px] ${index === activeGroup ? "border-transparent bg-lime-brand text-ink shadow-[0_0_28px_rgba(215,255,8,.45)]" : index < activeGroup ? "border-cyan-300/80 bg-[#1d1a16] text-cyan-200" : "border-white/60 bg-[#1d1a16] text-white/80"}`}><StepIcon index={index} /></span>
                 <span className="mt-2 text-sm font-bold">{index + 1}</span>
                 <span className={`mt-0.5 px-0.5 text-[11px] leading-tight sm:text-xs ${index === activeGroup ? "block font-semibold text-white" : "hidden text-white/80 sm:block"}`}>{label}</span>
               </li>
@@ -342,7 +342,7 @@ export function ProspectIntake() {
           <div className="mt-8 flex flex-col items-center gap-5">
             <div className="flex flex-wrap items-center justify-center gap-3">
               {step > 0 && <button type="button" disabled={busy} onClick={() => { setError(""); setStep((value) => value === 8 ? 7 : value === 6 && !serviceChoiceRequired ? 3 : value - 1); }} className="rounded-full border border-white/25 bg-white/5 px-7 py-4 text-base font-bold text-white transition hover:bg-white/10 disabled:opacity-30">{l.prev}</button>}
-              <button type="submit" disabled={busy} className="inline-flex min-w-[250px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-600 px-10 py-4 text-xl font-bold text-white shadow-[0_10px_34px_rgba(0,140,255,.45)] transition hover:-translate-y-0.5 hover:brightness-110 disabled:opacity-60">{busy ? l.saving : step === 8 ? l.send : l.next}<span aria-hidden="true">{locale === "ar" ? "←" : "→"}</span></button>
+              <button type="submit" disabled={busy} className="inline-flex min-w-[250px] items-center justify-center gap-2 rounded-full bg-lime-brand px-10 py-4 text-xl font-bold text-ink shadow-[0_10px_34px_rgba(215,255,8,.25)] transition hover:-translate-y-0.5 hover:brightness-110 disabled:opacity-60">{busy ? l.saving : step === 8 ? l.send : l.next}<span aria-hidden="true">{locale === "ar" ? "←" : "→"}</span></button>
             </div>
             <Link href="/" className="inline-flex items-center gap-2 text-base text-white/85 transition hover:text-white"><ExitIcon />{l.later}</Link>
           </div>
@@ -357,10 +357,10 @@ export function ProspectIntake() {
 function Field({ label, value, onChange, placeholder, type = "text", autoComplete, withUserIcon = false }: { label: string; value: string; onChange: (value: string) => void; placeholder: string; type?: string; autoComplete?: string; withUserIcon?: boolean }) {
   return (
     <div>
-      <label className="mb-3 block text-lg font-medium text-[#3da5ff]">{label}</label>
+      <label className="mb-3 block text-lg font-medium text-[#d7ff08]">{label}</label>
       <div className="relative">
         {withUserIcon && <span aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 text-white/90"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><circle cx="12" cy="8.5" r="3.6" /><path d="M5 20c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8z" /></svg></span>}
-        <input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} autoComplete={autoComplete} className={`w-full rounded-2xl border border-blue-400/60 bg-[#06102e]/80 py-[1.15rem] pe-5 text-lg text-white outline-none transition placeholder:text-slate-300/80 focus:border-cyan-300 focus:ring-2 focus:ring-cyan-400/25 ${withUserIcon ? "ps-16" : "ps-5"}`} />
+        <input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} autoComplete={autoComplete} className={`w-full rounded-2xl border border-white/60 bg-[#0a0703]/80 py-[1.15rem] pe-5 text-lg text-white outline-none transition placeholder:text-slate-300/80 focus:border-cyan-300 focus:ring-2 focus:ring-cyan-400/25 ${withUserIcon ? "ps-16" : "ps-5"}`} />
       </div>
     </div>
   );

@@ -98,8 +98,9 @@ export function DashboardTopbar({ name, email, avatarUrl = "", notificationsEnab
   }, [isSuperAdmin, notificationsEnabled]);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("touchcard-dashboard-theme");
-    const enabled = saved !== "light";
+    // Thème clair par défaut (charte Lime / Noir / Blanc). Le mode sombre reste disponible sur demande.
+    const saved = window.localStorage.getItem("touchcard-dashboard-theme-v2");
+    const enabled = saved === "dark";
     setDark(enabled);
     document.documentElement.dataset.theme = enabled ? "dark" : "light";
     return () => { document.documentElement.dataset.theme = "light"; };
@@ -131,7 +132,7 @@ export function DashboardTopbar({ name, email, avatarUrl = "", notificationsEnab
     const next = !dark;
     setDark(next);
     document.documentElement.dataset.theme = next ? "dark" : "light";
-    window.localStorage.setItem("touchcard-dashboard-theme", next ? "dark" : "light");
+    window.localStorage.setItem("touchcard-dashboard-theme-v2", next ? "dark" : "light");
   }
 
   return (

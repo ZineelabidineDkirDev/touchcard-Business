@@ -76,7 +76,7 @@ function BrandFace({ service, displayName, isGoogle, interactivePreview }: { ser
           </div>
         </div>
         <div className="pointer-events-none absolute inset-x-0 top-[21%] flex flex-col items-center">
-          <img src="/brand/touchcard-mark.svg" alt="Logo TouchCard" className="w-[16%] object-contain " />
+          <img src="/brand/touchcard-mark-dark.svg" alt="Logo TouchCard" className="w-[16%] object-contain " />
           <span className="mt-[2%] text-[clamp(12px,2.7vw,28px)] font-bold leading-none tracking-[-.02em] text-white">TouchCard</span>
           <span className="mt-[1%] text-[clamp(8px,1.6vw,16px)] font-light leading-none tracking-[.03em] text-white/90">Business</span>
         </div>
@@ -198,7 +198,7 @@ export function PhysicalNfcCardBack({ colorTheme = "metallic-black" }: { colorTh
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[1.15rem] border p-[7%]" style={{ background: backBackgrounds[colorTheme], borderColor: lightTheme ? "rgba(71,85,105,.25)" : colorTheme === "metallic-black" ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.2)", color: lightTheme ? ink : "#ffffff", ...(colorTheme === "metallic-black" ? { boxShadow: "0 18px 40px -18px rgba(0,0,0,.6)" } : {}) }}>
       <div className="absolute left-[7%] top-[8%] flex items-center gap-2 opacity-100">
-        <img src="/brand/touchcard-mark.svg" alt="Logo TouchCard" className="h-5 w-5" style={{ filter: lightTheme ? "grayscale(1) brightness(.45)" : colorTheme === "metallic-black" ? "none" : "grayscale(1) brightness(2)" }}/>
+        <img src={lightTheme ? "/brand/touchcard-mark.svg" : "/brand/touchcard-mark-dark.svg"} alt="Logo TouchCard" className="h-5 w-5" style={{ filter: lightTheme ? "grayscale(1) brightness(.45)" : colorTheme === "metallic-black" ? "none" : "grayscale(1) brightness(2)" }}/>
         <span className="flex flex-col leading-[.92]"><span className="text-xs font-black tracking-[-.04em]" style={{ color: lightTheme ? "rgba(36,23,7,.78)" : "#d0d5dc" }}>TouchCard</span><span className="mt-1 text-[8px] font-medium tracking-[.04em]" style={{ color: lightTheme ? "rgba(36,23,7,.68)" : "#aeb7c4" }}>Business</span></span>
       </div>
       <div className="w-[36%] max-w-28"><QrDemo/></div>

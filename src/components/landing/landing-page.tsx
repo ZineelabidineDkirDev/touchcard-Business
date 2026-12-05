@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useI18n } from "@/i18n/provider";
 import { PhysicalNfcCard, type CardColorTheme } from "@/components/cards/physical-nfc-card";
 
 const LIME = "#D7FF08";
-const INK = "#0A0703";
 
 /* ---------- icons ---------- */
 const svgProps = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -103,7 +102,7 @@ function HeroCardFace({ tone }: { tone: "ink" | "lime" }) {
   const ink = tone === "ink";
   return (
     <div className={`relative aspect-[1.586/1] w-full overflow-hidden rounded-[22px] p-[6%] shadow-[0_40px_70px_-24px_rgba(10,7,3,.55)] ${ink ? "text-white" : "text-[#0A0703]"}`}
-      style={{ background: ink ? "radial-gradient(90% 80% at 100% 100%, rgba(1,53,180,.55), transparent 60%), linear-gradient(135deg,#1a1510 0%,#0A0703 55%,#050301 100%)" : LIME }}>
+      style={{ background: ink ? "#1D1A16" : LIME }}>
       <svg aria-hidden="true" viewBox="0 0 240 160" fill="none" className={`absolute right-0 top-0 w-[55%] ${ink ? "text-white" : "text-[#0A0703]"}`}>
         <defs><linearGradient id="heroWave" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2E6BFF" /><stop offset="1" stopColor="#6A4DF4" /></linearGradient></defs>
         {Array.from({ length: 12 }, (_, i) => (
@@ -112,7 +111,7 @@ function HeroCardFace({ tone }: { tone: "ink" | "lime" }) {
       </svg>
       <div className="relative flex h-full flex-col justify-between">
         <div className="flex items-center gap-[3%]">
-          <img src="/brand/touchcard-mark.svg" alt="" className="h-[clamp(26px,3.2vw,44px)] w-auto object-contain" />
+          <img src={ink ? "/brand/touchcard-mark-dark.svg" : "/brand/touchcard-mark.svg"} alt="" className="h-[clamp(26px,3.2vw,44px)] w-auto object-contain" />
           <span className="text-[clamp(.7rem,1.3vw,1rem)] font-semibold tracking-tight">TouchCard <span className="opacity-60">Business</span></span>
         </div>
         <div className="flex items-end justify-between">
