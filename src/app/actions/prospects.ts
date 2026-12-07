@@ -72,11 +72,18 @@ export async function submitProspectRequest(input: ProspectInput, requestId: str
   });
 
   if (error || !data?.ok) {
-    if (data?.code === "EMAIL_ALREADY_REGISTERED") {
+    // Sur une réponse non-2xx, supabase-js laisse `data` à null : le message réel
+    // de la fonction (limite atteinte, compte existant…) est dans error.context.
+    let details: { ok?: boolean; code?: string; error?: string } | null = data ?? null;
+    const context = (error as { context?: unknown } | null)?.context;
+    if (!details && context instanceof Response) {
+      details = await context.clone().json().catch(() => null);
+    }
+    if (details?.code === "EMAIL_ALREADY_REGISTERED") {
       return { ok: false as const, error: "Cette adresse possède déjà un compte TouchCard. Connectez-vous avec ce compte avant de déposer une nouvelle demande." };
     }
-    console.error("Prospect account creation failed", { requestId, error: error?.message, details: data?.error });
-    return { ok: false as const, error: data?.error || "La création du compte et l'enregistrement de la demande ont échoué. Veuillez réessayer." };
+    console.error("Prospect account creation failed", { requestId, error: error?.message, status: context instanceof Response ? context.status : undefined, details: details?.error });
+    return { ok: false as const, error: details?.error || "La création du compte et l'enregistrement de la demande ont échoué. Veuillez réessayer." };
   }
 
   return { ok: true as const, requestId, email, temporaryPassword: String(data.temporary_password ?? "") };
