@@ -26,7 +26,7 @@ async function SetupPasswordContent() {
     .maybeSingle();
 
   if (!request) redirect("/dashboard");
-  // L'activation n'est possible qu'après la validation de la demande par TouchCard.
+  // Le mot de passe personnel est demandé dès la première connexion (sauf demande refusée).
   const destination = clientDestination(request);
   if (destination !== "/setup-password") redirect(destination);
 
