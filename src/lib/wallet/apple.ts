@@ -3,10 +3,10 @@ import { appleWalletConfig, publicSiteUrl, type WalletCard } from "@/lib/wallet/
 import { WALLET_IMAGES } from "@/lib/wallet/images";
 
 /** Construit le fichier .pkpass (app « Cartes » d'Apple) d'une carte publiée. */
-export function buildApplePass(card: WalletCard) {
+export function buildApplePass(card: WalletCard, site = publicSiteUrl()) {
   const config = appleWalletConfig();
   if (!config) return null;
-  const url = publicSiteUrl() + "/p/" + card.slug;
+  const url = site + "/p/" + card.slug;
   const buffers = Object.fromEntries(Object.entries(WALLET_IMAGES).map(([name, base64]) => [name, Buffer.from(base64, "base64")]));
   const pass = new PKPass(buffers, {
     wwdr: config.wwdr, signerCert: config.signerCert, signerKey: config.signerKey, signerKeyPassphrase: config.signerKeyPassphrase,

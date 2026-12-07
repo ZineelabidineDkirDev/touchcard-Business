@@ -16,6 +16,7 @@ import { CardColorPicker } from "@/components/cards/card-color-picker";
 import { CardStudio, type StudioTab } from "@/components/cards/studio/card-studio";
 import type { PreviewBase, PreviewValues } from "@/components/cards/studio/live-card-preview";
 import { PanelHeading, StudioCard, studioInput, studioVisibilityFormId } from "@/components/cards/studio/studio-ui";
+import { currentSiteUrl } from "@/lib/site-url";
 
 type Card = {
   id: string; slug: string; full_name: string; job_title: string | null; company_name: string | null;
@@ -174,7 +175,7 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
       .eq("organization_id", organizationId).maybeSingle()
     : { data: null as { file_url: string; file_name: string } | null };
   const profileDraft = config.ai_suggestions?.profile_draft;
-  const publicSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://touchcard-three.vercel.app").replace(/\/$/, "");
+  const publicSiteUrl = await currentSiteUrl();
 
 
   const allCards = cards ?? [];

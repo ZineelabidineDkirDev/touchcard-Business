@@ -5,10 +5,10 @@ const b64url = (input: string | Buffer) => Buffer.from(input).toString("base64")
 const text = (value: string) => ({ defaultValue: { language: "fr", value } });
 
 /** Lien « Ajouter à Google Wallet » (JWT signé avec le compte de service) pour une carte publiée. */
-export function googleWalletSaveUrl(card: WalletCard) {
+export function googleWalletSaveUrl(card: WalletCard, siteUrl = publicSiteUrl()) {
   const config = googleWalletConfig();
   if (!config) return null;
-  const site = publicSiteUrl();
+  const site = siteUrl;
   const url = site + "/p/" + card.slug;
   const classId = config.issuerId + ".touchcard_business_card";
   const objectId = config.issuerId + "." + ("card_" + card.id).replace(/[^\w.-]/g, "_");

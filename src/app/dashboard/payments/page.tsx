@@ -6,6 +6,7 @@ import { adminStatusKey, CARD_LABELS, formatDh } from "@/lib/admin/request-statu
 import { delayLabel, fillTemplate, getAdminSettings } from "@/lib/admin/settings";
 import { durationLabel, relativeDate } from "@/lib/admin/card-look";
 import { AdminPayments, type PaymentRow } from "@/components/dashboard/admin-payments";
+import { currentSiteUrl } from "@/lib/site-url";
 
 type Prospect = {
   id: string; user_id: string | null; full_name: string; phone: string; email: string; card_type: string; status: string; created_at: string;
@@ -28,7 +29,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const owners = new Set((organizations ?? []).map((o) => o.owner_id));
   const now = new Date();
   const remindMs = settings.remindAfterHours * 3600_000;
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://touchcard-three.vercel.app";
+  const origin = await currentSiteUrl();
 
   const prospects = ((data ?? []) as Prospect[]).filter((p) => !["no", "fix"].includes(adminStatusKey(p)));
   const rows: PaymentRow[] = prospects.map((p) => {

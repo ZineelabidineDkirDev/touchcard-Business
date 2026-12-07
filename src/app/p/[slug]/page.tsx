@@ -11,6 +11,7 @@ import { PublicCardShare } from "@/components/cards/public-card-share";
 import { PublicWalletButtons } from "@/components/cards/public-wallet-buttons";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
 import { PublicIcon, PublicSection, SocialGlyph, onAccentColor, openingStatus, type PublicIconName } from "@/components/cards/public-card-ui";
+import { currentSiteUrl } from "@/lib/site-url";
 
 type PublicFields = { nfc_display_code?: string; tagline?: string; location?: string; hours?: string; whatsapp?: string; company_phone?: string; company_email?: string; company_address?: string; industry?: string; custom_fields?: { key: string; label: string; value: string; visible: boolean }[] };
 type PublicLink = { id: string; label: string; url: string; kind: string };
@@ -142,7 +143,7 @@ async function PublicCardContent({
   const bookingUi = bookingUiFromSections(sections);
   const settings = (card.public_settings ?? {}) as Record<string, boolean>;
   const source = query.source === "nfc" ? "nfc_scan" : query.source === "qr" ? "qr_scan" : "view";
-  const publicSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://touchcard-three.vercel.app").replace(/\/$/, "");
+  const publicSiteUrl = await currentSiteUrl();
   const whatsapp = String(fields.whatsapp ?? "").replace(/[^+\d]/g, "").replace(/^\+/, "");
   const vcardUrl = "/api/cards/" + encodeURIComponent(slug) + "/vcard";
   // The map must point to the exact address entered for this card. Never fall back to a city or company name.

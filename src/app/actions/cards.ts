@@ -4,6 +4,7 @@ import { sanitizeSectionBlocks } from "@/lib/cards/section-blocks";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { currentSiteUrl } from "@/lib/site-url";
 
 async function getWorkspace() {
   const supabase = await createClient();
@@ -350,8 +351,7 @@ export async function toggleClientCardPublication(formData: FormData) {
     redirect("/dashboard/cards?publish_error=contact");
   }
 
-  const rawSiteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://touchcard-three.vercel.app";
-  const siteUrl = rawSiteUrl.endsWith("/") ? rawSiteUrl.slice(0, -1) : rawSiteUrl;
+  const siteUrl = await currentSiteUrl();
   if (publish) {
     const { data: existingTag } = await supabase.from("nfc_tags").select("id")
       .eq("card_id", cardId).limit(1).maybeSingle();
