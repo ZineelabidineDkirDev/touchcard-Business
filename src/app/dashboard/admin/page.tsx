@@ -6,6 +6,7 @@ import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
 import { adminStatusKey, CARD_LABELS, formatDh, type AdminStatusKey } from "@/lib/admin/request-status";
 import { delayLabel, getAdminSettings } from "@/lib/admin/settings";
 import { initialsOf, lookOf } from "@/lib/admin/card-look";
+import { findMoroccoCity, MOROCCO_PATH, MOROCCO_VIEWBOX } from "@/lib/admin/morocco-map";
 import { AdminTitle, Panel, adminBtnGhost, adminBtnInk, adminField } from "@/components/dashboard/admin-ui";
 
 type Prospect = {
@@ -80,7 +81,12 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const maxChart = Math.max(1, ...chart);
 
   const countBy = (values: string[]) => { const m = new Map<string, number>(); values.forEach((v) => m.set(v, (m.get(v) ?? 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
-  const cities = countBy(inPeriod.map((p) => (p.city || "Non renseignée").trim())).slice(0, 6);
+  const allCityCounts = countBy(inPeriod.map((p) => (p.city || "Non renseignée").trim()));
+  const cities = allCityCounts.slice(0, 6);
+  // Points de la carte : villes reconnues, regroupées (« Casa » et « Casablanca » = un seul point).
+  const mapPoints = [...allCityCounts.reduce((m, [c, n]) => { const city = findMoroccoCity(c); if (city) { const cur = m.get(city.name); m.set(city.name, { ...city, n: (cur?.n ?? 0) + n, raw: cur?.raw ?? c }); } return m; }, new Map<string, { name: string; x: number; y: number; n: number; raw: string }>()).values()].sort((a, b) => b.n - a.n);
+  const offMap = allCityCounts.filter(([c]) => !findMoroccoCity(c)).reduce((t, [, n]) => t + n, 0);
+  const maxPoint = Math.max(1, ...mapPoints.map((pt) => pt.n));
   const sectors = countBy(inPeriod.flatMap(sectorsOf)).slice(0, 5);
   const sales = Object.keys(CARD_LABELS).map((type) => {
     const list = paidInPeriod.filter((p) => p.card_type === type);
@@ -181,7 +187,24 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
           </div>
         </section>
 
-        <Panel title="Répartition au Maroc" text="Demandes par ville." className="flex-[2_1_340px]">
+        <Panel title="Répartition au Maroc" text="Demandes par ville · touchez un point pour filtrer." className="flex-[2_1_340px]">
+          <div className="relative mb-4 rounded-[22px] bg-[#F4F3EE] p-3">
+            <svg viewBox={MOROCCO_VIEWBOX} role="img" aria-label={"Carte du Maroc : " + (mapPoints.length ? mapPoints.map((pt) => pt.name + " " + pt.n).join(", ") : "aucune demande localisée")} className="mx-auto block h-[300px] w-auto max-w-full">
+              <path d={MOROCCO_PATH} fill="#FFFFFF" stroke="#0A0703" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              {[...mapPoints].reverse().map((pt) => {
+                const r = 16 + 40 * Math.sqrt(pt.n / maxPoint);
+                const top = pt === mapPoints[0];
+                return (
+                  <a key={pt.name} href={qs({ city: pt.raw })} aria-label={`${pt.name} : ${pt.n} demande${pt.n > 1 ? "s" : ""}`}>
+                    <title>{`${pt.name} · ${pt.n} demande${pt.n > 1 ? "s" : ""}`}</title>
+                    <circle cx={pt.x} cy={pt.y} r={r} fill={top ? "#D7FF08" : "#0A0703"} fillOpacity={top ? 1 : 0.85} stroke={top ? "#0A0703" : "#FFFFFF"} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                  </a>
+                );
+              })}
+              {mapPoints[0] && (() => { const pt = mapPoints[0]; const r = 56; const left = pt.x > 620; return <text x={left ? pt.x - r - 12 : pt.x + r + 12} y={pt.y + 12} textAnchor={left ? "end" : "start"} fontSize={38} fontWeight={700} fill="#0A0703" stroke="#FFFFFF" strokeWidth={9} paintOrder="stroke">{pt.name} · {pt.n}</text>; })()}
+            </svg>
+            {offMap > 0 && <p className="mt-2 text-center text-xs text-[#6F6B63]">{offMap} demande{offMap > 1 ? "s" : ""} sans ville reconnue sur la carte</p>}
+          </div>
           {cities.length ? <div className="grid gap-4">{cities.map(([c, n]) => <BarRow key={c} label={c} n={n} max={cities[0][1]} />)}</div> : empty("Aucune ville sur cette période.")}
         </Panel>
       </div>
