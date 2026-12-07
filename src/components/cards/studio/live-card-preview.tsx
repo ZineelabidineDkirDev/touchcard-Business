@@ -27,11 +27,19 @@ export type PreviewValues = {
   custom_fields: EditableCardField[]; sections: SectionBlock[]; show: Record<string, boolean>;
 };
 
+/** Texte noir ou blanc selon la clarté de la couleur d'accent (ex. lime → texte noir). */
+const onColor = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62 ? "#0A0703" : "#FFFFFF";
+};
+
 const date = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : value;
 
 export function LiveCardPreview({ values, base }: { values: PreviewValues; base: PreviewBase }) {
-  const accent = /^#[0-9a-fA-F]{6}$/.test(values.accent_color) ? values.accent_color : "#2563EB";
-  const text = /^#[0-9a-fA-F]{6}$/.test(values.text_color) ? values.text_color : "#111827";
+  const accent = /^#[0-9a-fA-F]{6}$/.test(values.accent_color) ? values.accent_color : "#0A0703";
+  const onAccent = onColor(accent);
+  const text = /^#[0-9a-fA-F]{6}$/.test(values.text_color) ? values.text_color : "#0A0703";
   const show = (key: string) => values.show[key] !== false;
   const phone = values.company_phone || values.phone;
   const email = values.company_email || values.email;
@@ -49,42 +57,50 @@ export function LiveCardPreview({ values, base }: { values: PreviewValues; base:
   for (const section of sections) if (section.type === "action" && section.label) { const index = requestButtons.findIndex((button) => button.kind === section.action); if (index >= 0) requestButtons[index] = { ...requestButtons[index], label: section.label }; }
   const showRequests = show("show_request_forms") && ((show("show_bookings") && requestButtons.some((b) => b.kind === "booking")) || (show("show_orders") && requestButtons.some((b) => b.kind === "order")) || (show("show_quotes") && requestButtons.some((b) => b.kind === "quote")));
 
+  const sectionBox = "mx-4 mt-3 rounded-[20px] bg-white p-3.5";
+  const sectionTitle = "text-[10px] font-bold uppercase tracking-[.14em] opacity-60";
+  const [primary, ...others] = buttons;
+
   return (
-    <div className="mx-auto w-full max-w-[340px] rounded-[2.4rem] border-[7px] border-slate-900 bg-slate-900 shadow-2xl shadow-blue-900/30">
-      <div className="mx-auto -mb-3 h-5 w-24 rounded-b-2xl bg-slate-900" aria-hidden="true" />
-      <div className="max-h-[620px] overflow-y-auto rounded-[1.9rem] bg-slate-100 pb-6" style={{ color: text }}>
-        <div className="relative h-28" style={{ background: values.cover_url ? undefined : `linear-gradient(135deg, ${accent}, ${accent}99)` }}>
+    <div className="mx-auto w-full max-w-[340px] rounded-[2.6rem] border-[8px] border-[#0A0703] bg-[#0A0703] shadow-[0_40px_80px_-40px_rgba(10,7,3,.6)]">
+      <div className="mx-auto -mb-3 h-5 w-24 rounded-b-2xl bg-[#0A0703]" aria-hidden="true" />
+      <div className="max-h-[620px] overflow-y-auto rounded-[2rem] bg-[#F4F3EE] pb-6 [scrollbar-width:none]" style={{ color: text }}>
+        <div className="relative h-32 overflow-hidden" style={{ background: values.cover_url ? undefined : `radial-gradient(120% 120% at 100% 0%, ${accent}, ${accent}CC 45%, #0A0703 120%)` }}>
           {values.cover_url && <img src={values.cover_url} alt="" className="h-full w-full object-cover" />}
+          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur"><svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M8.5 8.5a5 5 0 0 1 0 7M12 6a8.5 8.5 0 0 1 0 12" /></svg>NFC</span>
         </div>
-        <div className="-mt-10 px-4">
-          <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-3xl border-4 border-white bg-white text-2xl font-black shadow-lg" style={{ color: accent }}>
+        <div className="relative z-10 -mt-11 flex flex-col items-center px-4 text-center">
+          <div className="flex h-[88px] w-[88px] items-center justify-center overflow-hidden rounded-full border-4 border-[#F4F3EE] bg-white text-3xl font-semibold shadow-[0_12px_24px_-12px_rgba(10,7,3,.5)]" style={{ color: accent === "#FFFFFF" ? "#0A0703" : accent }}>
             {values.avatar_url ? <img src={values.avatar_url} alt="" className="h-full w-full object-cover" /> : (values.full_name || "?").slice(0, 1).toUpperCase()}
           </div>
-          <h2 className="mt-3 text-xl font-black leading-tight">{values.full_name || "Votre nom"}</h2>
-          <p className="text-sm font-semibold opacity-80">{[values.job_title, values.company_name].filter(Boolean).join(" · ") || "Votre activité"}</p>
-          {values.tagline && <p className="mt-1 text-xs leading-5 opacity-70">{values.tagline}</p>}
+          <h2 className="mt-3 text-[22px] font-semibold leading-tight tracking-[-0.02em]">{values.full_name || "Votre nom"}</h2>
+          <p className="mt-0.5 text-[13px] font-medium opacity-70">{[values.job_title, values.company_name].filter(Boolean).join(" · ") || "Votre activité"}</p>
+          {values.tagline && <p className="mt-2 text-xs leading-5 opacity-70">{values.tagline}</p>}
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 px-4">
-          {buttons.map((button) => <span key={button.label} className="flex items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-bold text-white shadow-sm" style={{ backgroundColor: accent }}><StudioIcon name={button.icon} className="h-4 w-4" />{button.label}</span>)}
-          <span className="col-span-2 flex items-center justify-center gap-2 rounded-2xl border bg-white px-3 py-2.5 text-xs font-bold" style={{ color: accent, borderColor: accent }}><StudioIcon name="plus" className="h-4 w-4" />Enregistrer le contact</span>
+        <div className="mt-4 grid gap-2 px-4">
+          {primary && <span className="flex h-11 items-center justify-center gap-2 rounded-full text-[13px] font-semibold" style={{ backgroundColor: accent, color: onAccent }}><StudioIcon name={primary.icon} className="h-4 w-4" />{primary.label}</span>}
+          {others.length > 0 && <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${others.length}, minmax(0, 1fr))` }}>{others.map((button) => <span key={button.label} className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-white text-[11px] font-semibold ring-1 ring-black/[.06]"><StudioIcon name={button.icon} className="h-3.5 w-3.5" />{button.label}</span>)}</div>}
+          <span className="flex h-10 items-center justify-center gap-2 rounded-full bg-[#0A0703] text-[12px] font-semibold text-white"><StudioIcon name="plus" className="h-4 w-4 text-[#D7FF08]" />Enregistrer le contact</span>
         </div>
 
-        {showRequests && <div className="mt-3 space-y-2 px-4">{requestButtons.filter((button) => (button.kind === "booking" && show("show_bookings")) || (button.kind === "order" && show("show_orders")) || (button.kind === "quote" && show("show_quotes"))).map((button) => <span key={button.kind} className="flex items-center justify-center gap-2 rounded-2xl bg-white px-3 py-3 text-xs font-extrabold shadow-sm ring-1 ring-slate-200" style={{ color: accent }}><StudioIcon name="spark" className="h-4 w-4" />{button.label}</span>)}</div>}
+        {showRequests && <div className="mt-3 grid gap-2 px-4">{requestButtons.filter((button) => (button.kind === "booking" && show("show_bookings")) || (button.kind === "order" && show("show_orders")) || (button.kind === "quote" && show("show_quotes"))).map((button) => <span key={button.kind} className="flex h-11 items-center justify-between rounded-full bg-white pl-4 pr-1.5 text-[12px] font-semibold ring-1 ring-black/[.06]"><span className="flex items-center gap-2"><StudioIcon name="spark" className="h-4 w-4" />{button.label}</span><span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ backgroundColor: accent, color: onAccent }}>→</span></span>)}</div>}
 
-        {show("show_social_links") && base.links.length > 0 && <div className="mt-3 flex flex-wrap gap-2 px-4">{base.links.map((link) => <span key={link.id} className="rounded-full bg-white px-3 py-1.5 text-[11px] font-bold shadow-sm ring-1 ring-slate-200">{link.label}</span>)}</div>}
+        {show("show_social_links") && base.links.length > 0 && <div className="mt-3 flex flex-wrap justify-center gap-1.5 px-4">{base.links.map((link) => <span key={link.id} className="rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold ring-1 ring-black/[.06]">{link.label}</span>)}</div>}
 
-        {show("show_about") && values.bio && <section className="mx-4 mt-3 rounded-2xl bg-white p-3"><h3 className="text-xs font-black">À propos</h3><p className="mt-1 text-xs leading-5 opacity-80">{values.bio}</p></section>}
+        {show("show_about") && values.bio && <section className={sectionBox}><h3 className={sectionTitle}>À propos</h3><p className="mt-1.5 text-xs leading-5 opacity-80">{values.bio}</p></section>}
 
-        {show("show_company_info") && (address || values.hours) && <section className="mx-4 mt-3 space-y-1 rounded-2xl bg-white p-3 text-xs">{address && <p><strong>Adresse :</strong> {address}</p>}{values.hours && <p><strong>Horaires :</strong> {values.hours}</p>}</section>}
+        {show("show_company_info") && (address || values.hours) && <section className={sectionBox + " grid gap-2 text-xs"}>{address && <p className="flex gap-2"><span className={sectionTitle + " w-16 shrink-0 pt-0.5"}>Adresse</span><span className="font-medium">{address}</span></p>}{values.hours && <p className="flex gap-2"><span className={sectionTitle + " w-16 shrink-0 pt-0.5"}>Horaires</span><span className="font-medium">{values.hours}</span></p>}</section>}
 
-        {base.catalogEnabled && show("show_catalog") && base.catalog.length > 0 && <section className="mx-4 mt-3 rounded-2xl bg-white p-3"><h3 className="text-xs font-black">{base.catalogLabel}</h3><div className="mt-2 space-y-2">{base.catalog.slice(0, 3).map((item) => <div key={item.id} className="flex items-center gap-2"><div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100">{item.image_url && <img src={item.image_url} alt="" className="h-full w-full object-cover" />}</div><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">{item.name}</p></div><span className="text-xs font-black" style={{ color: accent }}>{Number(item.price).toLocaleString("fr-MA")} {item.currency}</span></div>)}</div></section>}
+        {base.catalogEnabled && show("show_catalog") && base.catalog.length > 0 && <section className={sectionBox}><h3 className={sectionTitle}>{base.catalogLabel}</h3><div className="mt-2.5 grid grid-cols-2 gap-2">{base.catalog.slice(0, 4).map((item) => <div key={item.id} className="overflow-hidden rounded-[14px] bg-[#F4F3EE]"><div className="aspect-[4/3] bg-[#E9E7E0]">{item.image_url && <img src={item.image_url} alt="" className="h-full w-full object-cover" />}</div><div className="p-2"><p className="truncate text-[11px] font-semibold">{item.name}</p><p className="mt-0.5 text-[11px] font-bold">{Number(item.price).toLocaleString("fr-MA")} {item.currency}</p></div></div>)}</div></section>}
 
-        {sections.filter((section) => section.type === "list" && (section.items ?? []).some((item) => item.title)).map((section) => <section key={section.id} className="mx-4 mt-3 rounded-2xl bg-white p-3"><h3 className="text-xs font-black">{section.title}</h3><div className="mt-2 space-y-2">{(section.items ?? []).filter((item) => item.title).slice(0, 3).map((item) => <div key={item.id} className="rounded-xl bg-slate-50 p-2"><p className="text-xs font-bold">{item.title}</p>{item.description && <p className="mt-0.5 line-clamp-2 text-[11px] opacity-70">{item.description}</p>}<p className="mt-1 flex justify-between text-[11px] font-bold" style={{ color: accent }}><span>{item.date ? date(item.date) : ""}</span><span>{item.price ?? ""}</span></p></div>)}</div></section>)}
+        {sections.filter((section) => section.type === "list" && (section.items ?? []).some((item) => item.title)).map((section) => <section key={section.id} className={sectionBox}><h3 className={sectionTitle}>{section.title}</h3><div className="mt-2 divide-y divide-black/[.06]">{(section.items ?? []).filter((item) => item.title).slice(0, 3).map((item) => <div key={item.id} className="py-2"><div className="flex items-start justify-between gap-2"><p className="text-xs font-semibold">{item.title}</p>{item.price && <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: accent, color: onAccent }}>{item.price}</span>}</div>{item.description && <p className="mt-0.5 line-clamp-2 text-[11px] opacity-70">{item.description}</p>}{item.date && <p className="mt-1 text-[10px] font-semibold opacity-60">{date(item.date)}</p>}</div>)}</div></section>)}
 
-        {sections.filter((section) => section.type === "fields" && (section.fields ?? []).some((field) => field.value)).map((section) => <section key={section.id} className="mx-4 mt-3 rounded-2xl bg-white p-3"><h3 className="text-xs font-black">{section.title}</h3><dl className="mt-2 space-y-1 text-xs">{(section.fields ?? []).filter((field) => field.value).map((field) => <div key={field.key} className="flex justify-between gap-2"><dt className="opacity-70">{field.label}</dt><dd className="font-bold">{field.type === "date" ? date(field.value) : field.value}</dd></div>)}</dl></section>)}
+        {sections.filter((section) => section.type === "fields" && (section.fields ?? []).some((field) => field.value)).map((section) => <section key={section.id} className={sectionBox}><h3 className={sectionTitle}>{section.title}</h3><dl className="mt-2 grid gap-1.5 text-xs">{(section.fields ?? []).filter((field) => field.value).map((field) => <div key={field.key} className="flex justify-between gap-2"><dt className="opacity-60">{field.label}</dt><dd className="font-semibold">{field.type === "date" ? date(field.value) : field.value}</dd></div>)}</dl></section>)}
 
-        {show("show_info_fields") && (infoFields.length > 0 || specificFields.length > 0) && <section className="mx-4 mt-3 rounded-2xl bg-white p-3"><h3 className="text-xs font-black">Informations</h3><dl className="mt-2 space-y-1 text-xs">{[...specificFields, ...infoFields].slice(0, 8).map((field) => <div key={field.key} className="flex justify-between gap-2"><dt className="opacity-70">{field.label}</dt><dd className="max-w-[55%] truncate text-right font-bold">{field.value}</dd></div>)}</dl></section>}
+        {show("show_info_fields") && (infoFields.length > 0 || specificFields.length > 0) && <section className={sectionBox}><h3 className={sectionTitle}>Informations</h3><dl className="mt-2 grid gap-1.5 text-xs">{[...specificFields, ...infoFields].slice(0, 8).map((field) => <div key={field.key} className="flex justify-between gap-2"><dt className="opacity-60">{field.label}</dt><dd className="max-w-[55%] truncate text-right font-semibold">{field.value}</dd></div>)}</dl></section>}
+
+        <p className="mt-5 text-center text-[10px] font-semibold opacity-40">Propulsé par TouchCard</p>
       </div>
     </div>
   );

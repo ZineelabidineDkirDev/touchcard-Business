@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ClientPageHeader, clientBtnGhost } from "@/components/dashboard/client-ui";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClientCard, saveClientCardProfile, saveClientCardVisibility, addClientCardLink, deleteClientCardLink, toggleClientCardPublication, createCatalogItem, updateCatalogItem, deleteCatalogItem, importCatalogItems, uploadCatalogPdf } from "@/app/actions/cards";
@@ -333,22 +334,19 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
     ];
     const studioRevision = studioHash(JSON.stringify({ initial, base }));
     return <CardStudio key={card.id + "-" + studioRevision} cardId={card.id} slug={card.slug} title={card.full_name} subtitle={config.template === "contact" ? "E-Contact personnel" : card.company_name || "Carte professionnelle"} isPublished={card.is_published} publicUrl={publicUrl} formAction={saveClientCardProfile} tabs={tabs} base={base} initial={initial} stats={{ views: count(["view", "qr_scan", "nfc_scan"]), nfc: count(["nfc_scan"]) }}
-      headerActions={<form action={toggleClientCardPublication}><input type="hidden" name="card_id" value={card.id}/><input type="hidden" name="publish" value={String(!card.is_published)}/><button className="btn-primary">{card.is_published ? "Dépublier" : "Publier"}</button></form>} />;
+      headerActions={<form action={toggleClientCardPublication}><input type="hidden" name="card_id" value={card.id}/><input type="hidden" name="publish" value={String(!card.is_published)}/><button className={card.is_published ? "inline-flex h-11 items-center rounded-full border-[1.5px] border-white/25 px-5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:border-white/60" : "inline-flex h-11 items-center rounded-full bg-[#D7FF08] px-5 text-sm font-semibold text-[#0A0703] transition hover:-translate-y-0.5"}>{card.is_published ? "Dépublier" : "Publier ma carte"}</button></form>} />;
   })() : null;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="mt-2 text-3xl font-black text-slate-950">Ma carte NFC</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">Modifiez votre carte et voyez le résultat en direct. Vos visiteurs ne voient les changements qu’après l’enregistrement.</p></div>
-        <div className="flex flex-wrap items-center gap-3"><Link href="/dashboard" className="text-sm font-semibold text-indigo-700">← Tableau de bord</Link>
-                  <PopupDialog title="Créer une carte NFC" description="Configurez les informations principales de votre nouvelle carte." triggerLabel="+ Créer une carte"><form action={createClientCard} className="grid gap-3 sm:grid-cols-2">
+      <ClientPageHeader title="Ma carte NFC" sub="Modifiez votre carte et voyez le résultat en direct. Vos visiteurs ne voient les changements qu’après l’enregistrement."
+        actions={<><Link href="/dashboard" className={clientBtnGhost}>← Tableau de bord</Link>
+          <PopupDialog title="Créer une carte NFC" description="Configurez les informations principales de votre nouvelle carte." triggerLabel="+ Créer une carte"><form action={createClientCard} className="grid gap-3 sm:grid-cols-2">
           <input name="full_name" required placeholder="Nom affiché sur la carte" className="rounded-xl border border-slate-200 px-3 py-3 text-sm" />
           <input name="job_title" placeholder="Fonction / activité" className="rounded-xl border border-slate-200 px-3 py-3 text-sm" />
           <input name="company_name" placeholder="Entreprise" className="rounded-xl border border-slate-200 px-3 py-3 text-sm" />
           <button className="btn-primary sm:col-span-2">Créer ma carte NFC</button>
-        </form></PopupDialog>
-        </div>
-      </header>
+        </form></PopupDialog></>} />
 
             {status.card_created === "1" && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">Votre nouvelle carte NFC a été créée en brouillon. Vous pouvez maintenant la personnaliser.</div>}
       {status.card_saved === "1" && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">Modifications enregistrées. Votre carte publique a été actualisée.</div>}
@@ -376,9 +374,9 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
         permission: "Aucune carte de cet espace n'a été modifiée. Vérifiez les droits d'accès à cette carte.",
       } as Record<string, string>)[status.card_error] ?? "L'enregistrement a échoué. Réessayez."}</div>}
 
-      {allCards.length > 1 && <nav aria-label="Mes cartes" className="flex flex-wrap gap-2">{allCards.map((item) => <Link key={item.id} href={"/dashboard/cards?card=" + item.id} className={"rounded-full border px-4 py-2 text-sm font-bold " + (item.id === selectedCard?.id ? "border-transparent bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-600 text-white shadow-md shadow-blue-500/30" : "border-slate-200 bg-white text-slate-700 hover:border-cyan-300")}>{item.full_name}{item.is_published ? "" : " · brouillon"}</Link>)}</nav>}
+      {allCards.length > 1 && <nav aria-label="Mes cartes" className="flex flex-wrap gap-2">{allCards.map((item) => <Link key={item.id} href={"/dashboard/cards?card=" + item.id} className={"rounded-full border px-4 py-2 text-sm font-bold " + (item.id === selectedCard?.id ? "border-[#0A0703] bg-[#0A0703] text-white" : "border-[#E2E0D8] bg-white text-[#0A0703] hover:border-[#0A0703]")}>{item.full_name}{item.is_published ? "" : " · brouillon"}</Link>)}</nav>}
 
-      {studio ?? <section className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center"><h2 className="text-xl font-black text-slate-950">Aucune carte pour le moment</h2><p className="mt-2 text-sm text-slate-500">Créez votre première carte NFC avec le bouton « + Créer une carte ».</p></section>}
+      {studio ?? <section className="rounded-[28px] border border-dashed border-[#E2E0D8] bg-white p-8 text-center"><h2 className="text-xl font-semibold text-[#0A0703]">Aucune carte pour le moment</h2><p className="mt-2 text-sm text-slate-500">Créez votre première carte NFC avec le bouton « + Créer une carte ».</p></section>}
     </div>
   );
 }

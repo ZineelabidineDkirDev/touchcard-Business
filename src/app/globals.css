@@ -168,3 +168,14 @@ html[data-theme="dark"] nav a:not(.bg-indigo-600):hover { background: rgba(255, 
 /* Champs : bordure chaude et focus lime */
 .tc-client main :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="color"]) { border-color: #e2e0d8; }
 .tc-client main :is(input, select, textarea):focus-visible { outline: none; border-color: #0a0703; box-shadow: 0 0 0 4px rgb(215 255 8 / 55%); }
+
+/* Studio carte NFC (espace client) : anciens accents bleu / violet / cyan ramenés à la charte noir · lime */
+.tc-client main :is(.text-indigo-600, .text-indigo-700, .text-violet-700, .text-violet-800, .text-cyan-800, .text-cyan-900, .text-indigo-950, .text-violet-950) { color: #0a0703; }
+.tc-client main :is(.bg-cyan-50, .bg-indigo-50, .bg-indigo-100, .bg-violet-50, .bg-violet-100) { background-color: #f6ffd0; }
+.tc-client main :is(.bg-indigo-600, .bg-indigo-700, .bg-violet-700, .bg-violet-800) { background-color: #0a0703; color: #fff; }
+.tc-client main :is(.border-cyan-300, .border-cyan-400, .border-indigo-300, .border-indigo-400, .border-violet-300, .border-violet-400, .border-violet-500) { border-color: #0a0703; }
+.tc-client main :is(.border-indigo-100, .border-indigo-200, .border-violet-100, .border-violet-200) { border-color: #e2e0d8; }
+.tc-client main [class*="border-cyan-300/"] { border-color: rgb(215 255 8 / 70%); }
+.tc-client main :is(.ring-indigo-500) { --tw-ring-color: #0a0703; }
+.tc-client main :is(.ring-indigo-100, .ring-violet-200) { --tw-ring-color: #ecebe6; }
+.tc-client main .tc-studio-panel :is(input[type="checkbox"], input[type="radio"]) { accent-color: #0a0703; }
