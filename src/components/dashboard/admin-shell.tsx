@@ -27,19 +27,19 @@ export function AdminShell({ counts, name, children }: { counts: AdminShellCount
 
   return (
     <div className="tc-admin min-h-screen bg-[#F4F3EE] lg:bg-[linear-gradient(to_right,#0A0703_264px,#F4F3EE_264px)] font-sans text-[#0A0703] lg:flex lg:items-start">
-      <aside className="flex flex-col gap-4 bg-[#0A0703] px-4 py-4 text-white lg:sticky lg:top-0 lg:min-h-screen lg:w-[264px] lg:shrink-0 lg:gap-[22px] lg:py-[22px]">
+      <aside className="flex flex-col gap-4 border-b border-[#ECEBE6] bg-white px-4 py-4 text-[#0A0703] lg:border-b-0 lg:bg-[#0A0703] lg:text-white lg:sticky lg:top-0 lg:min-h-screen lg:w-[264px] lg:shrink-0 lg:gap-[22px] lg:py-[22px]">
         <div className="flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 px-2" aria-label="TouchCard - accueil">
-            <img src={LOGO} alt="" className="h-[34px] w-[34px]" />
-            <span><span className="block text-[17px] font-bold tracking-[-0.02em]">TouchCard</span><span className="block text-xs font-semibold tracking-[.08em] text-[#D7FF08]">ADMIN</span></span>
+            <img src="/brand/touchcard-mark.svg" alt="" className="h-[34px] w-[34px] lg:hidden" /><img src={LOGO} alt="" className="hidden h-[34px] w-[34px] lg:block" />
+            <span><span className="block text-[17px] font-bold tracking-[-0.02em]">TouchCard</span><span className="block text-xs font-semibold tracking-[.08em] text-[#6F6B63] lg:text-[#D7FF08]">ADMIN</span></span>
           </Link>
           <MenuToggle open={menuOpen} onToggle={() => setMenuOpen(!menuOpen)} controls="admin-menu" />
         </div>
         <nav id="admin-menu" aria-label="Menu administrateur" className={`${menuOpen ? "grid" : "hidden"} gap-0.5 lg:grid`}>
           {nav.map((n) => (
             <Link key={n.label} href={n.href} aria-current={n.on ? "page" : undefined} onClick={() => setMenuOpen(false)}
-              className={`flex flex-none items-center gap-3 whitespace-nowrap rounded-[14px] px-3 py-[11px] text-[15px] font-medium transition-colors ${n.on ? "bg-[#D7FF08] text-[#0A0703]" : "text-white/80 hover:bg-white/10"}`}>
-              <span className={`h-2 w-2 rounded-full ${n.on ? "bg-[#0A0703]" : "bg-white/30"}`} />{n.label}
+              className={`flex flex-none items-center gap-3 whitespace-nowrap rounded-[14px] px-3 py-[11px] text-[15px] font-medium transition-colors ${n.on ? "bg-[#D7FF08] text-[#0A0703]" : "text-[#3D3A34] hover:bg-[#F4F3EE] lg:text-white/80 lg:hover:bg-white/10"}`}>
+              <span className={`h-2 w-2 rounded-full ${n.on ? "bg-[#0A0703]" : "bg-[#D9D6CE] lg:bg-white/30"}`} />{n.label}
               {!!n.badge && <span className={`ms-auto rounded-full px-2 py-0.5 text-xs font-bold ${n.on ? "bg-[#0A0703] text-[#D7FF08]" : "bg-[#D7FF08] text-[#0A0703]"}`}>{n.badge}</span>}
             </Link>
           ))}
