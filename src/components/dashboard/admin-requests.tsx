@@ -275,6 +275,10 @@ function Detail({ d, flash, setFlash, askFix, setAskFix }: { d: AdminRequestRow;
       <div className="grid gap-2">
         {d.key === "new" && <>
           {paymentForm("pending", "Envoyer le lien de paiement WhatsApp", "Message WhatsApp préparé · statut : en attente de paiement", true, waLink(d.phone, m.pay))}
+          <form action={updateProspectPayment} onSubmit={(e) => { if (!window.confirm(`Confirmer que ${d.name} a déjà payé ${d.price} ?`)) { e.preventDefault(); return; } setFlash("Paiement validé · demande prête à valider"); }}>
+            <input type="hidden" name="id" value={d.id} /><input type="hidden" name="payment" value="paid" />
+            <Submit>Paiement déjà reçu · valider le paiement</Submit>
+          </form>
           {fixBlock}
           {statusForm("rejected", "Refuser", "Demande refusée", { danger: true, confirm: `Refuser la demande de ${d.name} ?` })}
         </>}

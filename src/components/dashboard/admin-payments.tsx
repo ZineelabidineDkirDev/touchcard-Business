@@ -185,7 +185,7 @@ function Detail({ d, flash, setFlash }: { d: PaymentRow; flash: string; setFlash
       </div>
 
       <div className="grid gap-2">
-        {d.state === "new" && send}
+        {d.state === "new" && <>{send}{markPaid(false)}</>}
         {d.state === "pending" && <>{markPaid(true)}{remind(false)}</>}
         {d.state === "late" && <>{remind(true)}{markPaid(false)}</>}
         {d.state === "paid" && !d.live && <>
