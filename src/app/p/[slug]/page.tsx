@@ -59,10 +59,22 @@ async function PublicCardContent({
     module_settings?: Record<string, Record<string, string | boolean>>;
     original_client_choices?: { project_needs?: { selected?: string[]; management_needs?: string[]; reservation_mode?: string | null; reservation_channels?: string[] } | null; activity_sector?: string; city?: string };
   };
-  const modules = Array.isArray(workspaceConfig.modules) ? workspaceConfig.modules : [];
+  const modules: string[] = Array.isArray(workspaceConfig.modules) ? [...workspaceConfig.modules] : [];
+  // Visiteur non connecté sans accès à la configuration de l'espace : on déduit les modules métier
+  // des données publiées. La RLS ne rend ces lignes visibles que si le module est actif sur une carte publiée.
+  if (!Array.isArray(workspaceConfig.modules)) {
+    const head = { count: "exact" as const, head: true };
+    const [health, availability, rental] = await Promise.all([
+      supabase.from("healthcare_practitioners").select("id", head).eq("organization_id", card.organization_id),
+      supabase.from("healthcare_availability_rules").select("id", head).eq("organization_id", card.organization_id),
+      supabase.from("rental_vehicles").select("id", head).eq("organization_id", card.organization_id),
+    ]);
+    if ((health.count ?? 0) > 0 || (availability.count ?? 0) > 0) modules.push("doctor_appointments");
+    if ((rental.count ?? 0) > 0) modules.push("car_rental");
+  }
   const moduleSettings = workspaceConfig.module_settings ?? {};
   const moduleEnabled = (id: string) => modules.includes(id);
-  const activitySector = String(workspaceConfig.original_client_choices?.activity_sector ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const activitySector = String(workspaceConfig.original_client_choices?.activity_sector ?? (card.public_fields as { industry?: string } | null)?.industry ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const selectedNeed = (workspaceConfig.original_client_choices?.project_needs?.selected ?? []).join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const isCreativeProfile = /designer|design graphique|graphiste|photographe|photography/.test(activitySector);
   const isEcommerce = template === "e-business" && (
