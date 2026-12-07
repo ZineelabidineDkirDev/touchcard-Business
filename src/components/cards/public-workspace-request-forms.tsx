@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { onAccentColor } from "@/components/cards/public-card-ui";
 
 type RequestType = "order" | "booking" | "quote";
 type CatalogItem = { id: string; name: string; description?: string | null; image_url?: string | null; price: number; currency: string };
@@ -32,7 +33,7 @@ function RequestIcon({ type }: { type: RequestType }) {
   return <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[type]}</svg>;
 }
 
-export function PublicWorkspaceRequestForms({ cardSlug, accent = "#4f46e5", products, allowOrders, allowBookings, allowQuotes, shopMode = false, bookingLabel = "Réserver", bookingHint = "Choisir une date", bookingDateMode = "datetime", bookingStartLabel = "Date d'arrivée", bookingEndLabel = "Date de départ", stayRequiresItem = true, serviceMode = false, whatsappPhone = "" }: Props) {
+export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", products, allowOrders, allowBookings, allowQuotes, shopMode = false, bookingLabel = "Réserver", bookingHint = "Choisir une date", bookingDateMode = "datetime", bookingStartLabel = "Date d'arrivée", bookingEndLabel = "Date de départ", stayRequiresItem = true, serviceMode = false, whatsappPhone = "" }: Props) {
   const types = useMemo(() => [
     ...(allowOrders ? [{ id: "order" as const, label: "Commander", hint: "Passer une commande" }] : []),
     ...(allowBookings ? [{ id: "booking" as const, label: bookingLabel, hint: bookingHint }] : []),
@@ -52,8 +53,16 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#4f46e5", prod
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const hasWhatsApp = whatsappPhone.replace(/[^\d]/g, "").length >= 8;
+  const onAccent = /^#[0-9a-fA-F]{6}$/.test(accent) ? onAccentColor(accent) : "#FFFFFF";
   if (!types.length && !shopMode) return null;
   const selectedItems = serviceMode && type === "booking" ? (selectedService ? [{ product_id: selectedService, quantity: 1 }] : []) : Object.entries(quantities).filter(([, quantity]) => quantity > 0).map(([product_id, quantity]) => ({ product_id, quantity }));
+
+  const cartCount = Object.values(quantities).reduce((sum, quantity) => sum + quantity, 0);
+  const cartTotal = products.reduce((sum, item) => sum + item.price * (quantities[item.id] ?? 0), 0);
+  const cartCurrency = products.find((item) => (quantities[item.id] ?? 0) > 0)?.currency ?? products[0]?.currency ?? "MAD";
+  const setQuantity = (id: string, quantity: number) => setQuantities((current) => ({ ...current, [id]: Math.max(0, Math.min(20, quantity)) }));
+  const openRequest = (next: RequestType) => { setType(next); setFeedback(null); setWhatsappUrl(""); setOpen(true); };
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,18 +88,29 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#4f46e5", prod
       }
       if (error || !data?.ok) throw new Error(data?.error || error?.message || "La demande n'a pas pu être envoyée.");
       const chosenService = products.find((item) => item.id === selectedService);
-      const whatsappMessage = [
+      const orderLines = type === "order" ? selectedItems.map(({ product_id, quantity }) => { const item = products.find((product) => product.id === product_id); return item ? "• " + quantity + " × " + item.name + " — " + formatPrice(item.price * quantity, item.currency) : ""; }).filter(Boolean) : [];
+      const whatsappMessage = (type === "order" ? [
+        "Bonjour, je viens de passer une commande depuis votre carte TouchCard.",
+        ...orderLines,
+        cartCount > 0 ? "Total : " + formatPrice(cartTotal, cartCurrency) : "",
+        "Nom : " + name,
+        "Téléphone : " + phone,
+        message ? "Adresse / précisions : " + message : "",
+      ] : [
         "Bonjour, je souhaite confirmer une demande de rendez-vous.",
-        chosenService ? "Prestation : " + chosenService.name + " (" + Number(chosenService.price).toLocaleString("fr-MA") + " " + chosenService.currency + ")" : "",
+        chosenService ? "Prestation : " + chosenService.name + " (" + formatPrice(chosenService.price, chosenService.currency) + ")" : "",
         requestedAt ? "Date et heure souhaitées : " + requestedAt.replace("T", " à ") : "",
         "Nom : " + name,
         "Téléphone : " + phone,
         email ? "E-mail : " + email : "",
         message ? "Précisions : " + message : "",
-      ].filter(Boolean).join("\n");
-      const cleanWhatsApp = serviceMode ? whatsappPhone.replace(/[^+\d]/g, "").replace(/^\+/, "") : "";
-      setWhatsappUrl(cleanWhatsApp ? "https://wa.me/" + cleanWhatsApp + "?text=" + encodeURIComponent(whatsappMessage) : "");
-      setFeedback({ ok: true, text: cleanWhatsApp ? "Votre demande a été enregistrée. Terminez la confirmation avec WhatsApp." : "Votre demande a été enregistrée. Contactez directement l’établissement pour confirmer le rendez-vous." });
+      ]).filter(Boolean).join("\n");
+      const cleanWhatsApp = serviceMode || type === "order" ? whatsappPhone.replace(/[^+\d]/g, "").replace(/^\+/, "") : "";
+      const nextWhatsappUrl = cleanWhatsApp ? "https://wa.me/" + cleanWhatsApp + "?text=" + encodeURIComponent(whatsappMessage) : "";
+      setWhatsappUrl(nextWhatsappUrl);
+      // La commande est enregistrée ; on ouvre WhatsApp avec le récapitulatif (le bouton reste affiché en secours).
+      if (type === "order" && nextWhatsappUrl) window.location.href = nextWhatsappUrl;
+      setFeedback({ ok: true, text: type === "order" ? (cleanWhatsApp ? "Commande enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Commande envoyée ✓ L’établissement vous contactera pour la confirmer.") : cleanWhatsApp ? "Votre demande a été enregistrée. Terminez la confirmation avec WhatsApp." : "Votre demande a été enregistrée. Contactez directement l’établissement pour confirmer le rendez-vous." });
       setName(""); setPhone(""); setEmail(""); setMessage(""); setRequestedAt(""); setCheckoutDate(""); setQuantities({}); setSelectedService("");
     } catch (error) {
       setFeedback({ ok: false, text: error instanceof Error ? error.message : "Une erreur est survenue." });
@@ -100,43 +120,79 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#4f46e5", prod
   }
 
   const activeLabel = types.find((item) => item.id === type)?.label ?? "Votre demande";
+  // En mode boutique, la commande passe par le panier : on ne la répète pas dans « Autres demandes ».
+  const requestTypes = shopMode && allowOrders ? types.filter((item) => item.id !== "order") : types;
+  const orderProducts = products.filter((item) => (quantities[item.id] ?? 0) > 0);
+  const input = "w-full rounded-[14px] border-[1.5px] border-[#ECEBE6] bg-[#F4F3EE] px-3.5 py-3 text-sm font-medium text-[#0A0703] outline-none transition placeholder:font-normal placeholder:text-[#9A968C] focus:shadow-[0_0_0_4px_rgba(215,255,8,.55)]";
+  const stepper = (product: CatalogItem, size: "sm" | "md" = "sm") => {
+    const quantity = quantities[product.id] ?? 0;
+    const box = size === "sm" ? "h-8 w-8" : "h-9 w-9";
+    return <div className="flex items-center gap-1 rounded-full bg-[#F4F3EE] p-0.5">
+      <button type="button" onClick={() => setQuantity(product.id, quantity - 1)} aria-label={"Retirer un " + product.name} className={box + " flex items-center justify-center rounded-full bg-white text-base font-semibold text-[#0A0703]"}>−</button>
+      <span className="min-w-6 text-center text-[13px] font-semibold tabular-nums" aria-live="polite">{quantity}</span>
+      <button type="button" onClick={() => setQuantity(product.id, quantity + 1)} aria-label={"Ajouter un " + product.name} className={box + " flex items-center justify-center rounded-full bg-[#0A0703] text-base font-semibold text-white"}>+</button>
+    </div>;
+  };
   return <>
-    {shopMode && <section id="shop" className="rounded-2xl bg-white p-4">
-      <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Boutique en ligne</p><h2 className="mt-1 text-lg font-black text-slate-950">Shop</h2><p className="mt-1 text-xs text-slate-500">Choisissez vos articles et commandez directement, sans créer de compte.</p></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600">{products.length} article(s)</span></div>
-      {products.length ? <div className="mt-4 grid grid-cols-2 gap-3">{products.map((product) => <article key={product.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        {product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy" className="h-32 w-full object-cover"/> : <div className="flex h-32 items-center justify-center bg-slate-100 text-3xl text-slate-400">▧</div>}
-        <div className="p-3"><h3 className="text-sm font-bold text-slate-900">{product.name}</h3>{product.description && <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">{product.description}</p>}<p className="mt-2 text-sm font-black text-slate-900">{Number(product.price).toLocaleString("fr-MA")} {product.currency}</p>
-          {allowOrders && <button type="button" onClick={() => { setType("order"); setQuantities((current) => ({ ...current, [product.id]: Math.max(1, current[product.id] ?? 0) })); setFeedback(null); setOpen(true); }} className="mt-3 w-full rounded-lg px-3 py-2.5 text-xs font-extrabold text-white" style={{ backgroundColor: accent }}>Commander</button>}
+    {shopMode && <section id="shop" className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px]">
+      <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[#0A0703]">Boutique</h2><span className="text-[11px] font-bold uppercase tracking-[.14em] text-[#6F6B63]">{products.length > 1 ? products.length + " articles" : products.length + " article"}</span></div>
+      {products.length ? <div className="mt-3 grid grid-cols-2 gap-2.5">{products.map((product) => { const quantity = quantities[product.id] ?? 0; return <article key={product.id} className="overflow-hidden rounded-[20px] border border-[#ECEBE6] bg-[#F4F3EE] transition hover:-translate-y-[3px]">
+        <div className="relative aspect-[1/1.05] bg-[#E9E7DF]">
+          {product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-3xl text-[#B9B5AA]">◇</div>}
         </div>
-      </article>)}</div> : <p className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">La boutique sera bientôt disponible.</p>}
+        <div className="p-2.5"><h3 className="truncate text-[13px] font-semibold text-[#0A0703]">{product.name}</h3>
+          <div className="mt-1.5 flex items-center justify-between gap-2"><p className="text-[14px] font-bold text-[#0A0703]">{formatPrice(product.price, product.currency)}</p>
+            {allowOrders && <button type="button" onClick={() => setQuantity(product.id, quantity + 1)} aria-label={"Ajouter " + product.name + " au panier" + (quantity ? " (" + quantity + " dans le panier)" : "")} className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-1.5 text-[13px] font-bold transition active:scale-90" style={quantity ? { backgroundColor: accent, color: onAccent } : { backgroundColor: "#0A0703", color: "#FFFFFF" }}>{quantity ? "×" + quantity : "+"}</button>}
+          </div>
+        </div>
+      </article>; })}</div> : <p className="mt-3 rounded-[16px] bg-[#F4F3EE] px-4 py-6 text-center text-xs text-[#6F6B63]">La boutique sera bientôt disponible.</p>}
     </section>}
-    {types.length > 0 && <section className="rounded-2xl bg-white p-4">
-      <div><p className="text-xs font-bold uppercase tracking-wider text-slate-500">{shopMode ? "Autres demandes" : "Besoin d'un service ?"}</p><h2 className="mt-1 text-base font-bold text-slate-900">{shopMode ? "Autres façons de nous contacter" : "Comment pouvons-nous vous aider ?"}</h2></div>
-      <div className="mt-4 flex flex-col gap-2.5">
-        {types.map((item) => <button key={item.id} type="button" onClick={() => { setType(item.id); setFeedback(null); setOpen(true); }} className="flex min-h-[68px] w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-left shadow-sm transition hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2" style={{ ["--tw-ring-color" as string]: "var(--card-accent, #4f46e5)" }}>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white" style={{ backgroundColor: accent }}><RequestIcon type={item.id}/></span>
-          <span className="min-w-0"><span className="block text-sm font-bold text-slate-900">{item.label}</span><span className="mt-0.5 block text-[11px] text-slate-500">{item.hint}</span></span>
-          <span className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-50 text-lg text-slate-500" aria-hidden="true">›</span>
+    {requestTypes.length > 0 && <section id="demandes" className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px]">
+      <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[#0A0703]">{shopMode ? "Autres demandes" : "Comment pouvons-nous vous aider ?"}</h2>
+      <div className="mt-3 flex flex-col gap-2">
+        {requestTypes.map((item, index) => <button key={item.id} type="button" onClick={() => openRequest(item.id)} className={"flex min-h-[64px] w-full items-center gap-3 rounded-[18px] px-3.5 py-3 text-left transition active:scale-[.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7FF08] " + (index === 0 && !shopMode ? "bg-[#0A0703] text-white" : "bg-[#F4F3EE] text-[#0A0703]")}>
+          <span className={"flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] " + (index === 0 && !shopMode ? "bg-[#D7FF08] text-[#0A0703]" : "bg-white text-[#0A0703]")}><RequestIcon type={item.id}/></span>
+          <span className="min-w-0"><span className="block text-[14px] font-semibold">{item.label}</span><span className={"mt-0.5 block text-xs " + (index === 0 && !shopMode ? "text-white/60" : "text-[#6F6B63]")}>{item.hint}</span></span>
+          <span className="ml-auto text-lg opacity-60" aria-hidden="true">→</span>
         </button>)}
       </div>
-      <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-500">Choisissez une action pour ouvrir un formulaire sécurisé et transmettre votre demande directement à l’entreprise.</p>
     </section>}
-    {open && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-5" onClick={() => !loading && setOpen(false)}>
-      <section role="dialog" aria-modal="true" aria-labelledby="public-request-title" className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Demande en ligne</p><h2 id="public-request-title" className="mt-1 text-xl font-black text-slate-950">{activeLabel}</h2><p className="mt-1 text-sm text-slate-500">Remplissez ces informations pour contacter l'entreprise.</p></div><button type="button" onClick={() => setOpen(false)} disabled={loading} aria-label="Fermer" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-700 hover:bg-slate-200">×</button></div>
-        <form onSubmit={submit} className="mt-5 space-y-3">
-          {type !== "quote" && products.length > 0 && <div className="space-y-2 rounded-2xl bg-slate-50 p-3"><p className="text-xs font-bold text-slate-700">{serviceMode && type === "booking" ? "Choisissez votre prestation" : type === "booking" ? (bookingDateMode === "stay" ? "Choisissez votre chambre" : "Choisissez une prestation (facultatif)") : "Votre commande"}</p>
-            {products.map((product) => serviceMode && type === "booking" ? <label key={product.id} className={"flex cursor-pointer items-center gap-3 rounded-xl border bg-white p-3 transition " + (selectedService === product.id ? "border-indigo-400 ring-2 ring-indigo-100" : "border-slate-200")}><input type="radio" name="selected_service" checked={selectedService === product.id} onChange={() => setSelectedService(product.id)} className="h-4 w-4 shrink-0"/>{product.image_url ? <img src={product.image_url} alt="" className="h-14 w-14 rounded-lg object-cover"/> : <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-slate-100 text-xl">✦</span>}<span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">{product.name}</span>{product.description && <span className="mt-0.5 block line-clamp-2 text-xs text-slate-500">{product.description}</span>}<span className="mt-1 block text-sm font-black text-slate-900">{Number(product.price).toLocaleString("fr-MA")} {product.currency}</span></span></label> : <div key={product.id} className="flex items-center justify-between gap-3 rounded-xl bg-white p-3"><div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{product.name}</p><p className="mt-1 text-xs text-slate-500">{Number(product.price).toLocaleString("fr-MA")} {product.currency}</p></div><input aria-label={"Quantité " + product.name} type="number" min="0" max="20" value={quantities[product.id] ?? 0} onChange={(event) => setQuantities((current) => ({ ...current, [product.id]: Math.max(0, Math.min(20, Number(event.target.value) || 0)) }))} className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm"/></div>)}
+    {shopMode && allowOrders && cartCount > 0 && !open && <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[90] flex justify-center px-3.5 pb-[max(12px,env(safe-area-inset-bottom))]">
+      <button type="button" onClick={() => openRequest("order")} className="tc-sheet pointer-events-auto flex h-14 w-full max-w-[412px] items-center justify-between rounded-full bg-[#0A0703] pl-5 pr-2 text-[14px] font-semibold text-white shadow-[0_18px_36px_-18px_rgba(10,7,3,.8)] transition active:scale-[.97]">
+        <span className="flex items-center gap-2.5"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 8h14l-1 13H6L5 8zM9 8V6a3 3 0 0 1 6 0v2" /></svg>{cartCount > 1 ? cartCount + " articles" : "1 article"}</span>
+        <span className="inline-flex h-[42px] items-center rounded-full px-4" style={{ backgroundColor: accent, color: onAccent }}>{formatPrice(cartTotal, cartCurrency)} · Commander</span>
+      </button>
+    </div>}
+    {open && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0A0703]/55 backdrop-blur-[2px] sm:items-center sm:p-5" onClick={() => !loading && setOpen(false)}>
+      <section role="dialog" aria-modal="true" aria-labelledby="public-request-title" className="tc-sheet max-h-[92dvh] w-full max-w-[440px] overflow-y-auto rounded-t-[28px] bg-white px-[18px] pb-6 pt-2.5 text-[#0A0703] sm:rounded-[28px]" onClick={(event) => event.stopPropagation()}>
+        <div className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E2E0D8] sm:hidden" />
+        <div className="flex items-start justify-between gap-4"><div><h2 id="public-request-title" className="text-[19px] font-semibold tracking-[-0.02em]">{type === "order" ? "Ma commande" : activeLabel}</h2>{type !== "order" && <p className="mt-0.5 text-[13px] text-[#6F6B63]">Remplissez ces informations pour contacter l’établissement.</p>}</div><button type="button" onClick={() => setOpen(false)} disabled={loading} aria-label="Fermer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F4F3EE] text-lg">×</button></div>
+        <form onSubmit={submit} className="mt-4 space-y-2.5">
+          {type === "order" && products.length > 0 && <div>
+            <div className="grid gap-2.5">{(orderProducts.length ? orderProducts : products).map((product) => { const quantity = quantities[product.id] ?? 0; return <div key={product.id} className="flex items-center gap-3">
+              {product.image_url ? <img src={product.image_url} alt="" className="h-[52px] w-[52px] shrink-0 rounded-[14px] object-cover" /> : <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] bg-[#E9E7DF] text-[#B9B5AA]">◇</span>}
+              <div className="min-w-0 flex-1"><p className="truncate text-[14px] font-semibold">{product.name}</p><div className="mt-1 flex items-center gap-1.5 text-xs text-[#6F6B63]"><button type="button" onClick={() => setQuantity(product.id, quantity - 1)} aria-label={"Retirer un " + product.name} className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F4F3EE] text-[#0A0703]">−</button><span className="min-w-12 text-center">Qté {quantity}</span><button type="button" onClick={() => setQuantity(product.id, quantity + 1)} aria-label={"Ajouter un " + product.name} className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F4F3EE] text-[#0A0703]">+</button></div></div>
+              <span className="shrink-0 text-[14px] font-bold">{formatPrice(product.price * Math.max(quantity, 1), product.currency)}</span>
+            </div>; })}</div>
+            <div className="mt-4 flex justify-between border-t border-[#ECEBE6] pt-3.5 text-[18px] font-bold"><span>Total</span><span>{formatPrice(cartTotal, cartCurrency)}</span></div>
           </div>}
-          {type === "booking" && (bookingDateMode === "stay" ? <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-slate-600">{bookingStartLabel}<input required type="date" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date().toISOString().slice(0, 10)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm"/></label><label className="block text-xs font-semibold text-slate-600">{bookingEndLabel}<input required type="date" value={checkoutDate} onChange={(event) => setCheckoutDate(event.target.value)} min={requestedAt || new Date().toISOString().slice(0, 10)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm"/></label></div> : <label className="block text-xs font-semibold text-slate-600">Date et heure souhaitées<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm"/></label>)}
-          <div className="grid gap-3 sm:grid-cols-2"><input required minLength={2} maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Votre nom complet" className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm"/><input required minLength={6} maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Téléphone" className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm"/></div>
-          <input type="email" maxLength={254} required={type === "booking" && bookingDateMode === "stay"} value={email} onChange={(event) => setEmail(event.target.value)} placeholder={type === "booking" && bookingDateMode === "stay" ? "E-mail obligatoire" : "E-mail (facultatif)"} className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm"/>
-          <textarea maxLength={2000} rows={3} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={type === "quote" ? "Décrivez votre besoin pour recevoir un devis…" : "Message ou précision (facultatif)"} className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm"/>
-          <button type="submit" disabled={loading || (type === "order" && selectedItems.length === 0) || (type === "booking" && bookingDateMode === "stay" && (!requestedAt || !checkoutDate || checkoutDate <= requestedAt || (stayRequiresItem && selectedItems.length === 0))) || (serviceMode && type === "booking" && (!selectedService || !requestedAt))} className="w-full rounded-xl px-4 py-3.5 text-sm font-bold text-white transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50" style={{ backgroundColor: accent }}>{loading ? "Envoi en cours…" : type === "order" ? "Envoyer ma commande" : type === "booking" ? (serviceMode ? "Envoyer ma demande de rendez-vous" : "Envoyer ma demande de réservation") : "Envoyer ma demande de devis"}</button>
+          {type === "booking" && products.length > 0 && <div className="space-y-1.5 rounded-[18px] bg-[#F4F3EE] p-2"><p className="px-1.5 pt-1 text-xs font-semibold text-[#3D3A34]">{serviceMode ? "Choisissez votre prestation" : bookingDateMode === "stay" ? "Choisissez votre chambre" : "Choisissez une prestation (facultatif)"}</p>
+            {products.map((product) => serviceMode ? <label key={product.id} className={"flex cursor-pointer items-center gap-3 rounded-[14px] border-2 bg-white p-2 transition " + (selectedService === product.id ? "border-[#0A0703]" : "border-transparent")}><input type="radio" name="selected_service" checked={selectedService === product.id} onChange={() => setSelectedService(product.id)} className="sr-only"/>{product.image_url ? <img src={product.image_url} alt="" className="h-12 w-12 shrink-0 rounded-[10px] object-cover"/> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#F4F3EE] text-[#B9B5AA]">✦</span>}<span className="min-w-0 flex-1"><span className="block text-[13.5px] font-semibold">{product.name}</span>{product.description && <span className="block line-clamp-1 text-xs text-[#6F6B63]">{product.description}</span>}</span><span className="shrink-0 text-[13px] font-semibold">{formatPrice(product.price, product.currency)}</span><span className={"flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 " + (selectedService === product.id ? "border-[#0A0703] bg-[#D7FF08]" : "border-[#E2E0D8]")}>{selectedService === product.id && <span className="h-2 w-2 rounded-full bg-[#0A0703]" />}</span></label> : <div key={product.id} className="flex items-center gap-3 rounded-[14px] bg-white p-2"><div className="min-w-0 flex-1 pl-1"><p className="truncate text-[13.5px] font-semibold">{product.name}</p><p className="text-xs text-[#6F6B63]">{formatPrice(product.price, product.currency)}</p></div>{stepper(product)}</div>)}
+          </div>}
+          {type === "booking" && (bookingDateMode === "stay" ? <div className="grid grid-cols-2 gap-2.5"><label className="block text-xs font-medium text-[#6F6B63]">{bookingStartLabel}<input required type="date" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label><label className="block text-xs font-medium text-[#6F6B63]">{bookingEndLabel}<input required type="date" value={checkoutDate} onChange={(event) => setCheckoutDate(event.target.value)} min={requestedAt || new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label></div> : <label className="block text-xs font-medium text-[#6F6B63]">Date et heure souhaitées<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16)} className={input + " mt-1"}/></label>)}
+          <input required minLength={2} maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Votre nom complet" autoComplete="name" className={input}/>
+          <input required minLength={6} maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Téléphone" type="tel" autoComplete="tel" className={input}/>
+          {type !== "order" && <input type="email" maxLength={254} required={type === "booking" && bookingDateMode === "stay"} value={email} onChange={(event) => setEmail(event.target.value)} placeholder={type === "booking" && bookingDateMode === "stay" ? "E-mail (obligatoire)" : "E-mail (facultatif)"} autoComplete="email" className={input}/>}
+          <textarea maxLength={2000} rows={type === "quote" ? 4 : 2} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={type === "quote" ? "Décrivez votre besoin pour recevoir un devis…" : type === "order" ? "Adresse de livraison, précisions…" : "Message ou précision (facultatif)"} className={input + " resize-none"}/>
+          <button type="submit" disabled={loading || (type === "order" && selectedItems.length === 0) || (type === "booking" && bookingDateMode === "stay" && (!requestedAt || !checkoutDate || checkoutDate <= requestedAt || (stayRequiresItem && selectedItems.length === 0))) || (serviceMode && type === "booking" && (!selectedService || !requestedAt))} className="flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40" style={{ backgroundColor: accent, color: onAccent }}>{type === "order" && hasWhatsApp && !loading && <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.4L3 21z" /></svg>}{loading ? "Envoi en cours…" : type === "order" ? (cartCount === 0 ? "Ajoutez au moins un article" : hasWhatsApp ? "Commander sur WhatsApp" : "Envoyer la commande") : type === "booking" ? (serviceMode ? "Envoyer ma demande de rendez-vous" : "Envoyer ma demande de réservation") : "Envoyer ma demande de devis"}</button>
         </form>
-        {feedback && <div role="status" className={"mt-3 rounded-xl p-3 text-sm " + (feedback.ok ? "bg-slate-100 text-slate-800" : "bg-rose-50 text-rose-700")}>{feedback.text}{whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center justify-center rounded-xl bg-[#25D366] px-4 py-3 text-sm font-bold text-white">Confirmer sur WhatsApp ↗</a>}</div>}
-        <p className="mt-3 text-[11px] leading-5 text-slate-400">Votre demande est transmise à l'entreprise. Une commande ou réservation n'est confirmée qu'après validation par celle-ci.</p>
+        {feedback && <div role="status" className={"mt-3 rounded-[16px] p-3.5 text-[13.5px] " + (feedback.ok ? "bg-[#F4F3EE] text-[#0A0703]" : "bg-[#FDECEA] text-[#B42318]")}>{feedback.text}{whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-12 items-center justify-center gap-2 rounded-full bg-[#25D366] text-sm font-semibold text-white">{type === "order" ? "Envoyer le récapitulatif sur WhatsApp" : "Confirmer sur WhatsApp"} ↗</a>}</div>}
+        <p className="mt-3 text-center text-[11px] leading-5 text-[#9A968C]">Une commande ou réservation n’est confirmée qu’après validation par l’établissement.</p>
       </section>
     </div>}
   </>;
+}
+
+function formatPrice(value: number, currency: string) {
+  return Number(value).toLocaleString("fr-MA", { maximumFractionDigits: 2 }) + " " + currency;
 }

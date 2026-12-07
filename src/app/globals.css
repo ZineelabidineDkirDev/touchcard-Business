@@ -159,6 +159,7 @@ html[data-theme="dark"] nav a:not(.bg-indigo-600):hover { background: rgba(255, 
   --radius-xl: 14px; --radius-2xl: 24px; --radius-3xl: 28px;
 }
 .tc-client main button, .tc-client main input, .tc-client main select, .tc-client main textarea { font: revert-layer; }
+.touchcard-public button, .touchcard-public input, .touchcard-public select, .touchcard-public textarea { font: revert-layer; }
 .tc-client main .shadow-sm, .tc-client main .shadow { box-shadow: none; }
 .tc-client main h1 { font-size: clamp(30px, 3.2vw, 42px); font-weight: 600; line-height: 1.12; letter-spacing: -0.035em; }
 .tc-client main h2 { letter-spacing: -0.02em; }
@@ -179,3 +180,8 @@ html[data-theme="dark"] nav a:not(.bg-indigo-600):hover { background: rgba(255, 
 .tc-client main :is(.ring-indigo-500) { --tw-ring-color: #0a0703; }
 .tc-client main :is(.ring-indigo-100, .ring-violet-200) { --tw-ring-color: #ecebe6; }
 .tc-client main .tc-studio-panel :is(input[type="checkbox"], input[type="radio"]) { accent-color: #0a0703; }
+
+/* Carte publique : volet du bas (partage, panier, formulaires) */
+@keyframes tc-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.tc-sheet { animation: tc-sheet-up .22s cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .tc-sheet { animation: none; } }
