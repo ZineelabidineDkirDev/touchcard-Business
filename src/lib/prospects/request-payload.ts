@@ -83,6 +83,7 @@ export async function readFunctionFailure(data: unknown, error: unknown): Promis
     return { code: details.code, status, message: "Cette adresse possède déjà un compte TouchCard. Connectez-vous avec ce compte avant de déposer une nouvelle demande." };
   }
   if (details?.error) return { code: details.code, status, message: details.error };
+  if (details?.message) return { code: details.code, status, message: GENERIC_ERROR + " (réf. " + [status, details.message].filter(Boolean).join(" · ") + ")" };
   // Erreur de la plateforme (fonction absente, démarrage impossible, réseau) : message générique + référence.
   const ref = details?.code || (status ? "HTTP " + status : (error as { name?: string } | null)?.name);
   return { code: details?.code, status, message: ref ? GENERIC_ERROR + " (réf. " + ref + ")" : GENERIC_ERROR };

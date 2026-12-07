@@ -1,0 +1,5 @@
+# Fonctions appelées par des visiteurs non connectés : la passerelle ne doit pas exiger
+# de JWT (la clé publique sb_publishable_… n'en est pas un). La fonction vérifie
+# elle-même la session éventuelle via l'en-tête Authorization.
+[functions.create-prospect-account]
+verify_jwt = false
