@@ -167,6 +167,8 @@ async function PublicCardContent({
   const onAccent = onAccentColor(accent);
   // Petite marque d’accent (point du logo, icône contact) : lime quand l’accent est noir.
   const accentMark = accent.toUpperCase() === "#0A0703" ? "#D7FF08" : accent;
+  // Icônes réseaux à côté du logo : rond noir + icône lime (ou l’accent clair choisi) ; avec un accent foncé, rond à l’accent + icône blanche.
+  const socialBadge = onAccent === "#0A0703" || accent.toUpperCase() === "#0A0703" ? { backgroundColor: "#0A0703", color: accentMark } : { backgroundColor: accent, color: "#FFFFFF" };
   // Les modules métiers posent du texte blanc sur l’accent : avec un accent clair (lime), on leur passe le noir de la charte.
   const moduleAccent = onAccent === "#FFFFFF" ? accent : "#0A0703";
   const status = fields.hours ? openingStatus(fields.hours) : null;
@@ -234,6 +236,9 @@ async function PublicCardContent({
               {card.avatar_url
                 ? <img src={card.avatar_url} alt={card.full_name} className="h-[84px] w-[84px] rounded-[26px] border-4 border-white bg-white object-cover" />
                 : <span className="inline-flex h-[84px] w-[84px] items-center justify-center rounded-[26px] border-4 border-white text-[30px] font-bold tracking-[-0.04em] text-white" style={{ background: "linear-gradient(150deg, #1F1A14, #0A0703)" }}>{(card.company_name || card.full_name).slice(0, 1).toUpperCase()}<span style={{ color: accentMark }}>.</span></span>}
+              {settings.show_social_links !== false && socialLinks.length > 0 && <div className="mb-1 flex flex-wrap justify-end gap-1.5" aria-label="Réseaux sociaux">
+                {socialLinks.slice(0, 4).map((link: PublicLink) => <TrackedPublicLink key={link.id} cardId={card.id} linkId={link.id} href={link.url} className="inline-flex h-9 w-9 items-center justify-center rounded-full transition active:scale-90" style={socialBadge}><span className="sr-only">{socialMeta[link.kind]?.name ?? link.kind}</span><SocialGlyph kind={link.kind} fallback={socialMeta[link.kind]?.glyph ?? "↗"} /></TrackedPublicLink>)}
+              </div>}
             </div>
             <div className="mt-3 flex items-center gap-2">
               <h1 className="break-words text-[28px] font-semibold leading-[1.1] tracking-[-0.035em]">{card.full_name}</h1>

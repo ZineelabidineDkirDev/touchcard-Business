@@ -3,6 +3,7 @@
 import type { EditableCardField } from "@/components/cards/custom-card-fields-editor";
 import type { SectionBlock } from "@/lib/cards/section-blocks";
 import { StudioIcon } from "@/components/cards/studio/studio-icons";
+import { SocialGlyph } from "@/components/cards/public-card-ui";
 
 export type PreviewLink = { id: string; label: string; url: string; kind: string };
 export type PreviewCatalogItem = { id: string; name: string; description: string | null; price: number; currency: string; image_url: string | null };
@@ -60,6 +61,9 @@ export function LiveCardPreview({ values, base }: { values: PreviewValues; base:
   const sectionBox = "mx-4 mt-3 rounded-[20px] bg-white p-3.5";
   const sectionTitle = "text-[10px] font-bold uppercase tracking-[.14em] opacity-60";
   const [primary, ...others] = buttons;
+  const socialPreview = base.links.filter((link) => ["instagram", "facebook", "linkedin", "tiktok", "youtube", "x", "pinterest", "whatsapp", "telegram"].includes(link.kind)).slice(0, 4);
+  const lightAccent = onAccent === "#0A0703";
+  const socialBadge = lightAccent || accent.toUpperCase() === "#0A0703" ? { backgroundColor: "#0A0703", color: lightAccent ? accent : "#D7FF08" } : { backgroundColor: accent, color: "#FFFFFF" };
 
   return (
     <div className="mx-auto w-full max-w-[340px] rounded-[2.6rem] border-[8px] border-[#0A0703] bg-[#0A0703] shadow-[0_40px_80px_-40px_rgba(10,7,3,.6)]">
@@ -86,7 +90,7 @@ export function LiveCardPreview({ values, base }: { values: PreviewValues; base:
 
         {showRequests && <div className="mt-3 grid gap-2 px-4">{requestButtons.filter((button) => (button.kind === "booking" && show("show_bookings")) || (button.kind === "order" && show("show_orders")) || (button.kind === "quote" && show("show_quotes"))).map((button) => <span key={button.kind} className="flex h-11 items-center justify-between rounded-full bg-white pl-4 pr-1.5 text-[12px] font-semibold ring-1 ring-black/[.06]"><span className="flex items-center gap-2"><StudioIcon name="spark" className="h-4 w-4" />{button.label}</span><span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ backgroundColor: accent, color: onAccent }}>→</span></span>)}</div>}
 
-        {show("show_social_links") && base.links.length > 0 && <div className="mt-3 flex flex-wrap justify-center gap-1.5 px-4">{base.links.map((link) => <span key={link.id} className="rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold ring-1 ring-black/[.06]">{link.label}</span>)}</div>}
+        {show("show_social_links") && socialPreview.length > 0 && <div className="mt-3 flex flex-wrap justify-center gap-1.5 px-4" aria-label="Réseaux sociaux">{socialPreview.map((link) => <span key={link.id} title={link.label} className="inline-flex h-8 w-8 items-center justify-center rounded-full" style={socialBadge}><SocialGlyph kind={link.kind} fallback={link.label.slice(0, 1).toUpperCase()} /></span>)}</div>}
 
         {show("show_about") && values.bio && <section className={sectionBox}><h3 className={sectionTitle}>À propos</h3><p className="mt-1.5 text-xs leading-5 opacity-80">{values.bio}</p></section>}
 
