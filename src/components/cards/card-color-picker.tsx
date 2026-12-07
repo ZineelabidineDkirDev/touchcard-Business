@@ -10,7 +10,7 @@ type Props = {
 };
 
 export function CardColorPicker({ name, label, defaultValue, presets }: Props) {
-  const [color, setColor] = useState(/^#[0-9a-fA-F]{6}$/.test(defaultValue) ? defaultValue.toUpperCase() : "#2563EB");
+  const [color, setColor] = useState(/^#[0-9a-fA-F]{6}$/.test(defaultValue) ? defaultValue.toUpperCase() : "#D7FF08");
   const [draft, setDraft] = useState(color);
   const valid = /^#[0-9a-fA-F]{6}$/.test(draft);
 

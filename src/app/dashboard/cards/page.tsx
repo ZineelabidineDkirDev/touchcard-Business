@@ -195,7 +195,7 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
       contact_person_name: storedFields.contact_person_name || (config.template !== "contact" ? intakeProfile?.full_name : "") || "",
     };
     const settings = (card.public_settings ?? {}) as Record<string, boolean>;
-    const currentAccent = typeof card.theme?.accent === "string" ? card.theme.accent : "#2563EB";
+    const currentAccent = typeof card.theme?.accent === "string" ? card.theme.accent : "#D7FF08";
     const currentTextColor = typeof card.theme?.text_color === "string" ? card.theme.text_color : "#111827";
     const storedCustomFields: EditableCardField[] = Array.isArray(fields.custom_fields) ? fields.custom_fields : [];
     const cvField = storedCustomFields.find((field) => /cv professionnel|^cv$/i.test(field.label.trim()) && (field.value.trim().startsWith("https://") || field.value.trim().startsWith("http://")));
@@ -265,7 +265,7 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
       { id: "design", label: "Design", icon: "design", kind: "form", panel: <>
         <PanelHeading icon="design" title="Couleurs de la carte" hint="La couleur principale s’applique aux boutons et aux éléments de marque ; la couleur du texte à tous les contenus." />
         <StudioCard title="Votre palette" hint="Choisissez une nuance ou saisissez directement son code HEX. Le résultat s’affiche tout de suite dans l’aperçu.">
-          <div className="grid gap-5 md:grid-cols-2"><CardColorPicker name="accent_color" label="Couleur principale de la carte" defaultValue={currentAccent} presets={["#2563EB","#1D4ED8","#0891B2","#16A34A","#059669","#7C3AED","#DB2777","#DC2626","#EA580C","#171717","#0F766E","#D97706"]}/><CardColorPicker name="text_color" label="Couleur des textes" defaultValue={currentTextColor} presets={["#111827","#1F2937","#334155","#1E3A8A","#312E81","#14532D","#7F1D1D","#7C2D12"]}/></div>
+          <div className="grid gap-5 md:grid-cols-2"><CardColorPicker name="accent_color" label="Couleur principale de la carte" defaultValue={currentAccent} presets={["#D7FF08","#0A0703","#2563EB","#1D4ED8","#0891B2","#16A34A","#059669","#7C3AED","#DB2777","#DC2626","#EA580C","#171717","#0F766E","#D97706"]}/><CardColorPicker name="text_color" label="Couleur des textes" defaultValue={currentTextColor} presets={["#111827","#1F2937","#334155","#1E3A8A","#312E81","#14532D","#7F1D1D","#7C2D12"]}/></div>
         </StudioCard>
       </> },
       ...(config.template !== "contact" || initialCustomFields.length > 0 ? [{ id: "sections", label: "Sections", icon: "sections" as const, kind: "form" as const, panel: <>
