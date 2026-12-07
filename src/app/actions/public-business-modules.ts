@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { loadPublicCardConfig } from "@/lib/cards/public-config";
 
 function field(data: FormData, key: string, max = 500) {
   return String(data.get(key) ?? "").trim().slice(0, max);
@@ -32,9 +33,7 @@ async function getPublishedCard(slug: string, requiredModule: string) {
   const { data: card } = await supabase.from("cards")
     .select("id,organization_id,slug,is_published").eq("slug", slug).eq("is_published", true).maybeSingle();
   if (!card) return null;
-  const { data: organization } = await supabase.from("organizations")
-    .select("workspace_config").eq("id", card.organization_id).maybeSingle();
-  const config = (organization?.workspace_config ?? {}) as { version?: number; modules?: string[] };
+  const config = (await loadPublicCardConfig(supabase, card)) as { version?: number; modules?: string[] };
   if (config.version && !config.modules?.includes(requiredModule)) return null;
   return { supabase, card };
 }

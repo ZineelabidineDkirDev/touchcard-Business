@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { loadPublicCardConfig } from "@/lib/cards/public-config";
 import { PublicCardTracker, TrackedPublicLink } from "@/components/cards/public-card-tracker";
 import { PublicWorkspaceRequestForms } from "@/components/cards/public-workspace-request-forms";
 import { bookingUiFromSections, sanitizeSectionBlocks } from "@/lib/cards/section-blocks";
@@ -51,9 +52,7 @@ async function PublicCardContent({
   const template = String(theme.template ?? "contact");
   const accent = typeof theme.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(theme.accent) ? theme.accent : "#D7FF08";
   const textColor = typeof theme.text_color === "string" && /^#[0-9a-fA-F]{6}$/.test(theme.text_color) ? theme.text_color : "#0A0703";
-  const { data: organization } = await supabase.from("organizations").select("workspace_config")
-    .eq("id", card.organization_id).maybeSingle();
-  const workspaceConfig = (organization?.workspace_config ?? {}) as {
+  const workspaceConfig = (await loadPublicCardConfig(supabase, card)) as {
     version?: number;
     modules?: string[];
     ai_suggestions?: { profile_draft?: { categories?: string[]; suggested_buttons?: { kind: string; label: string; enabled: boolean }[] } | null } | null;
