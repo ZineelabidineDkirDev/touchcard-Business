@@ -7,7 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useI18n } from "@/i18n/provider";
 import { createClient } from "@/lib/supabase/client";
-import { submitProspectRequest, type ProspectInput } from "@/app/actions/prospects";
+import { buildProspectRequest, readFunctionFailure, type ProspectInput } from "@/lib/prospects/request-payload";
 import { getServiceChoices, getServiceChoice } from "@/lib/cards/service-choice-registry";
 import { EASE } from "@/components/ui/motion";
 import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
@@ -212,9 +212,11 @@ export function ProspectIntake() {
 
     setBusy(true);
     const requestId = crypto.randomUUID();
+    const supabase = createClient();
     let requestData = form;
+    const precheck = buildProspectRequest(form, requestId);
+    if (!precheck.ok) { setError(precheck.error); setBusy(false); return; }
     if (form.customRequested && logoFile) {
-      const supabase = createClient();
       const extension = logoFile.name.split(".").pop()?.toLowerCase() || "png";
       const { data: uploaded, error: uploadError } = await supabase.storage
         .from("prospect-logos")
@@ -223,12 +225,27 @@ export function ProspectIntake() {
       const { data: publicUrl } = supabase.storage.from("prospect-logos").getPublicUrl(uploaded.path);
       requestData = { ...form, logoUrl: publicUrl.publicUrl };
     }
-    const result = await submitProspectRequest(requestData, requestId);
-    if (!result.ok) { setError(result.error); setBusy(false); return; }
-    if (!result.temporaryPassword) { setError(c.errors.noPassword); setBusy(false); return; }
+    // Appel depuis le navigateur : la limite anti-abus de la fonction porte ainsi sur
+    // l'adresse IP du visiteur, et non sur celle (partagée) du serveur Vercel.
+    const prepared = buildProspectRequest(requestData, requestId);
+    if (!prepared.ok) { setError(prepared.error); setBusy(false); return; }
+    let response: { data: unknown; error: unknown };
+    try {
+      response = await supabase.functions.invoke("create-prospect-account", { body: prepared.body });
+    } catch (invokeError) {
+      response = { data: null, error: invokeError };
+    }
+    const result = response.data as { ok?: boolean; temporary_password?: string } | null;
+    if (response.error || !result?.ok) {
+      const failure = await readFunctionFailure(response.data, response.error);
+      console.error("Prospect account creation failed", { requestId, ...failure });
+      setError(failure.message); setBusy(false); return;
+    }
+    const tempPassword = String(result.temporary_password ?? "");
+    if (!tempPassword) { setError(c.errors.noPassword); setBusy(false); return; }
 
     setSubmittedRequestId(requestId);
-    setTemporaryPassword(result.temporaryPassword);
+    setTemporaryPassword(tempPassword);
     try { window.localStorage.removeItem(DRAFT_KEY); window.localStorage.removeItem(LEGACY_DRAFT_KEY); } catch { /* stockage indisponible */ }
     setDone(true);
     setBusy(false);
