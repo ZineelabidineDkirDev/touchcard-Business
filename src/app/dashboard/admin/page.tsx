@@ -93,6 +93,21 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
     return { type, label: CARD_LABELS[type], n: list.length, cash: list.length * (settings.prices[type] ?? 0) };
   });
   const maxSales = Math.max(1, ...sales.map((s) => s.n));
+  const pendingList = scoped.filter((p) => adminStatusKey(p) === "pay");
+  const pendingCount = pendingList.length;
+  const pendingCash = pendingList.reduce((t, p) => t + price(p), 0);
+  // Entonnoir : sur les demandes de la période, combien ont payé, combien ont un espace activé.
+  const funnel = [
+    { label: "Demandes reçues", n: inPeriod.length, cls: "bg-[#0A0703]" },
+    { label: "Paiement reçu", n: inPeriod.filter(isPaid).length, cls: "bg-[#5E5A52]" },
+    { label: "Espace activé", n: validated, cls: "bg-[#D7FF08] shadow-[inset_0_0_0_1px_rgba(10,7,3,.15)]" },
+  ];
+  // Jours de la semaine (heure du Maroc), du lundi au dimanche.
+  const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+  const dayIndex = (iso: string) => DAYS.indexOf(new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", timeZone: "Africa/Casablanca" }).replace(".", "").replace(/^./, (c) => c.toUpperCase()).slice(0, 3));
+  const weekdays = DAYS.map((_, i) => inPeriod.filter((p) => dayIndex(p.created_at) === i).length);
+  const maxDay = Math.max(1, ...weekdays);
+  const topDay = weekdays.indexOf(Math.max(...weekdays));
 
   const qs = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -160,7 +175,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
       </Panel>
 
       <div className="flex flex-wrap items-stretch gap-5">
-        <section className="min-w-0 flex-[3_1_520px] rounded-[28px] border border-[#ECEBE6] bg-white p-5 sm:p-[22px]">
+        <section className="flex min-w-0 flex-[3_1_520px] flex-col rounded-[28px] border border-[#ECEBE6] bg-white p-5 sm:p-[22px]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><h2 className="text-lg font-semibold tracking-[-0.02em]">Évolution</h2><p className="mt-1 text-sm text-[#6F6B63]">Demandes reçues et chiffre encaissé · {PERIODS[period].long}</p></div>
             <div className="flex gap-3.5 text-xs text-[#5E5A52]">
@@ -168,7 +183,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
               <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-[#D7FF08] shadow-[inset_0_0_0_1px_rgba(10,7,3,.2)]" />Période en cours</span>
             </div>
           </div>
-          <div className="mt-[22px] flex h-[230px] items-end gap-2 border-b border-[#ECEBE6] px-1 sm:gap-3">
+          <div className="mt-[22px] flex min-h-[230px] flex-1 items-end gap-2 border-b border-[#ECEBE6] px-1 sm:gap-3">
             {chart.map((v, i) => {
               const last = i === chart.length - 1;
               return (
@@ -184,6 +199,21 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
             <div className="rounded-2xl bg-[#F4F3EE] p-3.5"><div className="text-xs text-[#6F6B63]">Demandes</div><div className="mt-0.5 text-[22px] font-semibold">{inPeriod.length}</div></div>
             <div className="rounded-2xl bg-[#F4F3EE] p-3.5"><div className="text-xs text-[#6F6B63]">Encaissé</div><div className="mt-0.5 text-[22px] font-semibold">{formatDh(cash)}</div></div>
             <div className="rounded-2xl bg-[#0A0703] p-3.5 text-white"><div className="text-xs text-white/60">Délai de création annoncé</div><div className="mt-0.5 text-[22px] font-semibold text-[#D7FF08]">{delayLabel(settings.creationDelayHours)}</div></div>
+          </div>
+          <div className="mt-[18px] rounded-[22px] border border-[#ECEBE6] p-4">
+            <div className="flex items-baseline justify-between gap-2"><h3 className="text-[15px] font-semibold">Entonnoir de conversion</h3><span className="text-xs text-[#6F6B63]">de la demande à l’espace activé</span></div>
+            <div className="mt-3.5 grid gap-3">
+              {funnel.map((f, i) => {
+                const pct = funnel[0].n ? Math.round((f.n / funnel[0].n) * 100) : 0;
+                return (
+                  <div key={f.label} className="grid grid-cols-[120px_minmax(0,1fr)_74px] items-center gap-3 text-sm">
+                    <span className="truncate font-medium text-[#3D3A34]">{f.label}</span>
+                    <div className="h-7 overflow-hidden rounded-full bg-[#F4F3EE]"><div className={`h-full rounded-full ${f.cls}`} style={{ width: `${funnel[0].n ? Math.max(f.n ? 4 : 0, pct) : 0}%` }} /></div>
+                    <span className="text-right"><strong>{f.n}</strong>{i > 0 && <span className="ml-1 text-xs text-[#6F6B63]">{pct} %</span>}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
 
@@ -210,7 +240,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
       </div>
 
       <div className="flex flex-wrap items-stretch gap-5">
-        <Panel title="Ventes par carte" text="Offres choisies et chiffre encaissé." className="flex-[1_1_340px]">
+        <Panel title="Ventes par carte" text="Offres choisies et chiffre encaissé." className="flex flex-[1_1_340px] flex-col">
           <div className="grid gap-3">
             {sales.map((s) => {
               const look = lookOf(s.type);
@@ -223,10 +253,28 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
               );
             })}
           </div>
+          <div className="min-h-6 flex-1" />
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-2xl bg-[#F4F3EE] p-3.5"><div className="text-xs text-[#6F6B63]">Panier moyen</div><div className="mt-0.5 text-[20px] font-semibold">{formatDh(paidInPeriod.length ? Math.round(cash / paidInPeriod.length) : 0)}</div></div>
+            <div className="rounded-2xl bg-[#FFF1E0] p-3.5 text-[#8A4B00]"><div className="text-xs">À encaisser</div><div className="mt-0.5 text-[20px] font-semibold">{formatDh(pendingCash)}</div><div className="text-[11px]">{pendingCount} demande{pendingCount > 1 ? "s" : ""}</div></div>
+          </div>
         </Panel>
 
-        <Panel title="Secteurs d’activité" text="Métiers les plus demandés." className="flex-[1_1_340px]">
+        <Panel title="Secteurs d’activité" text="Métiers les plus demandés." className="flex flex-[1_1_340px] flex-col">
           {sectors.length ? <div className="grid gap-4">{sectors.map(([s, n]) => <BarRow key={s} label={s} n={n} max={sectors[0][1]} lime />)}</div> : empty("Aucun secteur renseigné sur cette période.")}
+          <div className="min-h-6 flex-1" />
+          <div className="border-t border-[#ECEBE6] pt-5">
+            <div className="flex items-baseline justify-between gap-2"><h3 className="text-[15px] font-semibold">Jours les plus actifs</h3>{inPeriod.length > 0 && <span className="text-xs text-[#6F6B63]">Pic : {DAYS[topDay].toLowerCase()}.</span>}</div>
+            <div className="mt-3 flex h-[110px] items-end gap-2">
+              {weekdays.map((n, i) => (
+                <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                  <span className="text-[11px] font-semibold text-[#5E5A52]">{n}</span>
+                  <div className={`w-full rounded-t-[8px] ${i === topDay && n ? "bg-[#D7FF08] shadow-[inset_0_0_0_1px_rgba(10,7,3,.15)]" : "bg-[#0A0703]"}`} style={{ height: `${Math.max(n ? 10 : 3, (n / maxDay) * 100)}%` }} />
+                  <span className="text-[11px] text-[#A19D94]">{DAYS[i]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         </Panel>
 
         <section className="min-w-0 flex-[1_1_340px] rounded-[28px] border border-[#ECEBE6] bg-white p-5 sm:p-[22px]">
