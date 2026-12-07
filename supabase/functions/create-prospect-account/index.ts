@@ -5,13 +5,24 @@ const PLATFORM_SUPER_ADMIN_EMAIL = "zainmawada@gmail.com";
 const PRODUCTION_ORIGIN = "https://touchcard-three.vercel.app";
 const LEGACY_PRODUCTION_ORIGIN = "https://touchcard-zayn-dk.vercel.app";
 
+/**
+ * Origines autorisées : production, SITE_URL / ALLOWED_ORIGINS (listes séparées par des virgules),
+ * les déploiements Vercel du projet (touchcard-*.vercel.app) et le développement local.
+ */
+function isAllowedOrigin(origin: string) {
+  if (!origin) return true;
+  const configured = [Deno.env.get("SITE_URL"), Deno.env.get("ALLOWED_ORIGINS")]
+    .flatMap((value) => (value ?? "").split(","))
+    .map((value) => value.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+  const allowed = new Set([PRODUCTION_ORIGIN, LEGACY_PRODUCTION_ORIGIN, ...configured, "http://localhost:3000", "http://127.0.0.1:3000"]);
+  return allowed.has(origin) || /^https:\/\/touchcard-[a-z0-9-]+\.vercel\.app$/.test(origin);
+}
+
 function corsHeaders(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
-  const configured = Deno.env.get("SITE_URL")?.replace(/\/$/, "");
-  const allowed = new Set([PRODUCTION_ORIGIN, LEGACY_PRODUCTION_ORIGIN, configured, "http://localhost:3000", "http://127.0.0.1:3000"].filter(Boolean));
-  const safeOrigin = allowed.has(origin) ? origin : PRODUCTION_ORIGIN;
   return {
-    "Access-Control-Allow-Origin": safeOrigin,
+    "Access-Control-Allow-Origin": origin && isAllowedOrigin(origin) ? origin : PRODUCTION_ORIGIN,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
@@ -37,10 +48,7 @@ async function sha256(value: string) {
 }
 
 Deno.serve(async (req: Request) => {
-  const origin = req.headers.get("Origin") ?? "";
-  const configured = Deno.env.get("SITE_URL")?.replace(/\/$/, "");
-  const allowedOrigins = new Set([PRODUCTION_ORIGIN, configured, "http://localhost:3000", "http://127.0.0.1:3000"].filter(Boolean));
-  if (origin && !allowedOrigins.has(origin)) return json(req, { error: "Origine non autorisée." }, 403);
+  if (!isAllowedOrigin(req.headers.get("Origin") ?? "")) return json(req, { error: "Origine non autorisée." }, 403);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
   if (req.method !== "POST") return json(req, { error: "Method not allowed" }, 405);
 

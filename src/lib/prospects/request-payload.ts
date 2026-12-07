@@ -84,6 +84,10 @@ export async function readFunctionFailure(data: unknown, error: unknown): Promis
   }
   if (details?.error) return { code: details.code, status, message: details.error };
   if (details?.message) return { code: details.code, status, message: GENERIC_ERROR + " (réf. " + [status, details.message].filter(Boolean).join(" · ") + ")" };
+  // Requête bloquée avant d'atteindre la fonction (site non autorisé par la fonction, réseau, pare-feu).
+  if ((error as { name?: string } | null)?.name === "FunctionsFetchError") {
+    return { code: "FETCH_FAILED", message: "Impossible de joindre le service d'inscription depuis cette adresse du site. Vérifiez votre connexion ou réessayez depuis le site officiel. (réf. FunctionsFetchError)" };
+  }
   // Erreur de la plateforme (fonction absente, démarrage impossible, réseau) : message générique + référence.
   const ref = details?.code || (status ? "HTTP " + status : (error as { name?: string } | null)?.name);
   return { code: details?.code, status, message: ref ? GENERIC_ERROR + " (réf. " + ref + ")" : GENERIC_ERROR };
