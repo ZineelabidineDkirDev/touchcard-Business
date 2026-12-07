@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { signOut } from "@/app/actions/auth";
+import { MenuToggle } from "@/components/dashboard/menu-toggle";
 import { LanguageSwitcher } from "@/i18n/provider";
 import { clientNav, OFFER_LABELS } from "@/lib/client/trade";
 import { relativeDate } from "@/lib/admin/card-look";
@@ -24,6 +25,7 @@ type Props = {
 
 export function ClientDashboardShell({ children, clientDisplayName, fullName, email, notificationsEnabled, enabledModules, hasWorkspaceConfig, hiddenModules, badges, offer }: Props) {
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
   const nav = clientNav(enabledModules, hasWorkspaceConfig, hiddenModules);
   const name = fullName || clientDisplayName || "Mon espace";
   const initials = name.replace(/^Dr\.?\s+/i, "").split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "TC";
@@ -32,17 +34,20 @@ export function ClientDashboardShell({ children, clientDisplayName, fullName, em
 
   return (
     <div className="tc-client min-h-screen bg-[#F4F3EE] font-sans text-[#0A0703] lg:flex lg:items-start lg:bg-[linear-gradient(to_right,#FFFFFF_271px,#ECEBE6_271px,#ECEBE6_272px,#F4F3EE_272px)]">
-      <aside className="tc-client-ui flex flex-col gap-5 border-b border-[#ECEBE6] bg-white px-4 py-5 lg:sticky lg:top-0 lg:min-h-screen lg:w-[272px] lg:shrink-0 lg:gap-[22px] lg:border-b-0 lg:border-r lg:py-[22px]">
-        <Link href="/dashboard" className="flex items-center gap-2.5 px-2" aria-label="TouchCard Business - vue d’ensemble">
-          <img src="/brand/touchcard-mark.svg" alt="" className="h-[34px] w-[34px]" />
-          <span className="text-lg font-bold tracking-[-0.02em]">TouchCard <span className="font-medium text-[#6F6B63]">Business</span></span>
-        </Link>
-        <nav aria-label="Menu de l’espace client" className="-mx-4 flex gap-0.5 overflow-x-auto px-4 lg:mx-0 lg:grid lg:overflow-visible lg:px-0">
+      <aside className="tc-client-ui flex flex-col gap-4 border-b border-[#ECEBE6] bg-white px-4 py-4 lg:sticky lg:top-0 lg:min-h-screen lg:w-[272px] lg:shrink-0 lg:gap-[22px] lg:border-b-0 lg:border-r lg:py-[22px]">
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5 px-2" aria-label="TouchCard Business - vue d’ensemble">
+            <img src="/brand/touchcard-mark.svg" alt="" className="h-[34px] w-[34px]" />
+            <span className="truncate text-lg font-bold tracking-[-0.02em]">TouchCard <span className="font-medium text-[#6F6B63]">Business</span></span>
+          </Link>
+          <MenuToggle open={menuOpen} onToggle={() => setMenuOpen(!menuOpen)} controls="client-menu" />
+        </div>
+        <nav id="client-menu" aria-label="Menu de l’espace client" className={`${menuOpen ? "grid" : "hidden"} gap-0.5 lg:grid`}>
           {nav.map((n) => {
             const on = n.href === activeHref && (n.label === nav.find((x) => x.href === activeHref)?.label);
             const badge = n.badgeKey ? badges[n.badgeKey] ?? 0 : 0;
             return (
-              <Link key={n.label} href={n.href} aria-current={on ? "page" : undefined}
+              <Link key={n.label} href={n.href} aria-current={on ? "page" : undefined} onClick={() => setMenuOpen(false)}
                 className={`flex flex-none items-center gap-3 whitespace-nowrap rounded-[14px] lg:min-w-0 px-3 py-[11px] text-[15px] font-medium transition-colors ${on ? "bg-[#0A0703] text-white" : n.module ? "bg-[#FBFFE6] text-[#3D3A34] hover:bg-[#F3FBC8]" : "text-[#3D3A34] hover:bg-[#F4F3EE]"}`}>
                 <span className={`h-2 w-2 shrink-0 rounded-full ${on || n.module ? "bg-[#D7FF08]" : "bg-[#D9D6CE]"}`} /><span className="lg:min-w-0 lg:truncate">{n.label}</span>
                 {badge > 0 && <span className="ms-auto rounded-full bg-[#D7FF08] px-2 py-0.5 text-xs font-bold text-[#0A0703]">{badge}</span>}

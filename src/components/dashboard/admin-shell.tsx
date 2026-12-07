@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { MenuToggle } from "@/components/dashboard/menu-toggle";
 import { signOut } from "@/app/actions/auth";
 
 export type AdminShellCounts = { newRequests: number; pendingPayments: number; pendingDesigns: number; monthRevenue: string; monthPayments: number };
@@ -12,6 +13,7 @@ const LOGO = "/brand/touchcard-mark-dark.svg";
 export function AdminShell({ counts, name, children }: { counts: AdminShellCounts; name: string; children: ReactNode }) {
   const pathname = usePathname();
   const params = useSearchParams();
+  const [menuOpen, setMenuOpen] = useState(false);
   const initials = name.split(/[\s@.]+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "TC";
 
   const nav = [
@@ -25,14 +27,17 @@ export function AdminShell({ counts, name, children }: { counts: AdminShellCount
 
   return (
     <div className="tc-admin min-h-screen bg-[#F4F3EE] lg:bg-[linear-gradient(to_right,#0A0703_264px,#F4F3EE_264px)] font-sans text-[#0A0703] lg:flex lg:items-start">
-      <aside className="flex flex-col gap-5 bg-[#0A0703] px-4 py-5 text-white lg:sticky lg:top-0 lg:min-h-screen lg:w-[264px] lg:shrink-0 lg:gap-[22px] lg:py-[22px]">
-        <Link href="/" className="flex items-center gap-2.5 px-2" aria-label="TouchCard - accueil">
-          <img src={LOGO} alt="" className="h-[34px] w-[34px]" />
-          <span><span className="block text-[17px] font-bold tracking-[-0.02em]">TouchCard</span><span className="block text-xs font-semibold tracking-[.08em] text-[#D7FF08]">ADMIN</span></span>
-        </Link>
-        <nav aria-label="Menu administrateur" className="-mx-4 flex gap-0.5 overflow-x-auto px-4 lg:mx-0 lg:grid lg:overflow-visible lg:px-0">
+      <aside className="flex flex-col gap-4 bg-[#0A0703] px-4 py-4 text-white lg:sticky lg:top-0 lg:min-h-screen lg:w-[264px] lg:shrink-0 lg:gap-[22px] lg:py-[22px]">
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" className="flex items-center gap-2.5 px-2" aria-label="TouchCard - accueil">
+            <img src={LOGO} alt="" className="h-[34px] w-[34px]" />
+            <span><span className="block text-[17px] font-bold tracking-[-0.02em]">TouchCard</span><span className="block text-xs font-semibold tracking-[.08em] text-[#D7FF08]">ADMIN</span></span>
+          </Link>
+          <MenuToggle open={menuOpen} onToggle={() => setMenuOpen(!menuOpen)} controls="admin-menu" />
+        </div>
+        <nav id="admin-menu" aria-label="Menu administrateur" className={`${menuOpen ? "grid" : "hidden"} gap-0.5 lg:grid`}>
           {nav.map((n) => (
-            <Link key={n.label} href={n.href} aria-current={n.on ? "page" : undefined}
+            <Link key={n.label} href={n.href} aria-current={n.on ? "page" : undefined} onClick={() => setMenuOpen(false)}
               className={`flex flex-none items-center gap-3 whitespace-nowrap rounded-[14px] px-3 py-[11px] text-[15px] font-medium transition-colors ${n.on ? "bg-[#D7FF08] text-[#0A0703]" : "text-white/80 hover:bg-white/10"}`}>
               <span className={`h-2 w-2 rounded-full ${n.on ? "bg-[#0A0703]" : "bg-white/30"}`} />{n.label}
               {!!n.badge && <span className={`ms-auto rounded-full px-2 py-0.5 text-xs font-bold ${n.on ? "bg-[#0A0703] text-[#D7FF08]" : "bg-[#D7FF08] text-[#0A0703]"}`}>{n.badge}</span>}
