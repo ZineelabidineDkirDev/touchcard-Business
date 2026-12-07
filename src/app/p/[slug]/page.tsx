@@ -8,6 +8,8 @@ import { bookingUiFromSections, sanitizeSectionBlocks } from "@/lib/cards/sectio
 import { PublicBusinessModules } from "@/components/cards/public-business-modules";
 import { PublicIndustryModules } from "@/components/cards/public-industry-modules";
 import { PublicCardShare } from "@/components/cards/public-card-share";
+import { PublicWalletButtons } from "@/components/cards/public-wallet-buttons";
+import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
 import { PublicIcon, PublicSection, SocialGlyph, onAccentColor, openingStatus, type PublicIconName } from "@/components/cards/public-card-ui";
 
 type PublicFields = { nfc_display_code?: string; tagline?: string; location?: string; hours?: string; whatsapp?: string; company_phone?: string; company_email?: string; company_address?: string; industry?: string; custom_fields?: { key: string; label: string; value: string; visible: boolean }[] };
@@ -261,6 +263,7 @@ async function PublicCardContent({
               <TrackedPublicLink cardId={card.id} href={vcardUrl} eventType="contact_save" className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full bg-[#0A0703] px-2 text-center text-[13px] font-semibold leading-tight text-white transition active:scale-[.97]"><span style={{ color: accentMark }}><PublicIcon name="user" className="h-4 w-4" /></span>Enregistrer le contact</TrackedPublicLink>
               <PublicCardShare variant="action" url={cardUrl} code={cardCode} name={displayName} qrSrc={qrSrc} />
             </div>
+            <PublicWalletButtons slug={card.slug} cardId={card.id} apple={Boolean(appleWalletConfig())} google={Boolean(googleWalletConfig())} autoOpen={query.source === "nfc"} />
           </div>
 
           <div className="space-y-3 px-3.5">
