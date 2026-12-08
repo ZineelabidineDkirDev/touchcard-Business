@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { clientDestination } from "@/lib/auth/client-flow";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
+import { sendPasswordResetEmail, vercelMailConfigured } from "@/lib/email/password-reset";
 
 export type AuthState = { error?: string; success?: string };
 
@@ -95,6 +96,19 @@ export async function requestPasswordReset(_state: AuthState, formData: FormData
 
   const origin = await getAppOrigin();
   if (!origin) return { error: "Impossible de déterminer l'adresse du site. Réessayez depuis la page de connexion." };
+
+  // Envoi par Gmail depuis Vercel quand les variables SMTP sont réglées ; sinon par Supabase.
+  if (vercelMailConfigured()) {
+    try {
+      const result = await sendPasswordResetEmail(email, origin);
+      if (result === "throttled") return { error: "Un lien vient déjà d'être envoyé à cette adresse. Patientez une minute avant de réessayer." };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error("[reset-password:smtp]", detail);
+      return { error: `L'envoi de l'e-mail a échoué (${detail.slice(0, 140)}). Vérifiez SMTP_USER et SMTP_PASS dans Vercel.` };
+    }
+    return { success: "Si un compte correspond à cette adresse, un lien de réinitialisation vient d'être envoyé. Vérifiez votre boîte e-mail et vos courriers indésirables." };
+  }
 
   try {
     const supabase = await createClient();
