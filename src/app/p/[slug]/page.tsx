@@ -201,6 +201,10 @@ async function PublicCardContent({
     ? { href: "#shop", label: "Voir la boutique & commander", icon: "bag" as const, external: false }
     : showRequests && allowBookings
       ? { href: "#demandes", label: bookingLabel, icon: "calendar" as const, external: false }
+      : settings.show_request_forms !== false && !isCreativeProfile && moduleEnabled("gym_registration")
+        ? { href: "#abonnements", label: "Je m’inscris", icon: "calendar" as const, external: false }
+      : settings.show_request_forms !== false && !isCreativeProfile && moduleEnabled("school_registration")
+        ? { href: "#programmes", label: "Préinscription", icon: "calendar" as const, external: false }
       : whatsapp
         ? { href: "https://wa.me/" + whatsapp, label: "Écrire sur WhatsApp", icon: "whatsapp" as const, external: true }
         : showPhone
