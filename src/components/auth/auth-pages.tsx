@@ -6,7 +6,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { signIn, signOut, updatePassword, type AuthState } from "@/app/actions/auth";
 import { useI18n } from "@/i18n/provider";
 import { EASE } from "@/components/ui/motion";
-import { SUPPORT_EMAIL, WHATSAPP_NUMBER } from "@/lib/contact";
+import { SUPPORT_EMAIL as DEFAULT_SUPPORT_EMAIL, WHATSAPP_NUMBER } from "@/lib/contact";
 
 type L = "fr" | "en" | "ar";
 const LOGO = "/brand/touchcard-mark.svg";
@@ -564,8 +564,9 @@ export function ResetPasswordView() {
 /* ------------------------------------------------------------------ */
 /* Mot de passe oublié                                                 */
 /* ------------------------------------------------------------------ */
-export function ForgotPasswordView() {
+export function ForgotPasswordView({ supportEmail }: { supportEmail?: string }) {
   const { c } = useCopy();
+  const SUPPORT_EMAIL = (supportEmail || DEFAULT_SUPPORT_EMAIL).trim();
   const [email, setEmail] = useState("");
   const href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(c.forgot.waMsg + (email.trim() || "…"))}`;
   const body = c.forgot.waMsg + (email.trim() || "…");
