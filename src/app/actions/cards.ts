@@ -110,7 +110,7 @@ export async function createClientCard(formData: FormData) {
     slug: cleanSlug(fullName) + "-" + suffix,
     full_name: fullName,
     company_name: String(formData.get("company_name") ?? "").trim().slice(0, 120) || null,
-    theme: { template, accent, layout: "classic", schema_version: 1 },
+    theme: { template, accent, layout: "classic", schema_version: 1, ...(modules.length ? { modules } : {}) },
     job_title: String(formData.get("job_title") ?? "").trim().slice(0, 120) || null,
     is_published: false,
   });

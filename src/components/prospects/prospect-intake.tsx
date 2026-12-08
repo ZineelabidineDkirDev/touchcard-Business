@@ -9,7 +9,6 @@ import { useI18n } from "@/i18n/provider";
 import { createClient } from "@/lib/supabase/client";
 import { buildProspectRequest, readFunctionFailure, type ProspectInput } from "@/lib/prospects/request-payload";
 import { getServiceChoices, getServiceChoice, recommendedServiceIds } from "@/lib/cards/service-choice-registry";
-import { rubriquesForService } from "@/lib/cards/service-recipes";
 import { EASE } from "@/components/ui/motion";
 import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
 
@@ -482,12 +481,6 @@ export function ProspectIntake() {
                               <span className="flex-1">
                                 <span className="block text-base font-semibold">{o.label}</span>
                                 <span className="mt-0.5 block text-sm leading-[1.5] text-[#5E5A52]">{o.description}</span>
-                                {on && (
-                                  <span className="mt-3 block">
-                                    <span className="block text-[13px] font-semibold">{c.rubriquesTitle}</span>
-                                    <span className="mt-1.5 flex flex-wrap gap-1.5">{rubriquesForService(o.id).map((r) => <span key={r.key} dir="ltr" className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold shadow-[inset_0_0_0_1px_#ECEBE6]">✓ {r.label}</span>)}</span>
-                                  </span>
-                                )}
                               </span>
                               {on ? <span className="rounded-full bg-[#D7FF08] px-2.5 py-0.5 text-xs font-bold">{c.chosen}</span> : recommended && <span className="rounded-full bg-[#0A0703] px-2.5 py-0.5 text-xs font-bold text-[#D7FF08]">{c.recommended}</span>}
                             </button>

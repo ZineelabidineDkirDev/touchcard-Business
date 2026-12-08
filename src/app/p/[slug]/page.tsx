@@ -59,10 +59,13 @@ async function PublicCardContent({
     module_settings?: Record<string, Record<string, string | boolean>>;
     original_client_choices?: { project_needs?: { selected?: string[]; management_needs?: string[]; reservation_mode?: string | null; reservation_channels?: string[] } | null; activity_sector?: string; city?: string };
   };
-  const modules: string[] = Array.isArray(workspaceConfig.modules) ? [...workspaceConfig.modules] : [];
+  // Modules : configuration de l'espace, sinon copie enregistrée sur la carte (lisible par tous les visiteurs).
+  const themeModules = Array.isArray(theme.modules) ? (theme.modules as unknown[]).map(String) : null;
+  const modules: string[] = Array.isArray(workspaceConfig.modules) ? [...workspaceConfig.modules] : themeModules ? [...themeModules] : [];
+  if (!Array.isArray(workspaceConfig.modules) && themeModules) workspaceConfig.version = workspaceConfig.version ?? 1;
   // Visiteur non connecté sans accès à la configuration de l'espace : on déduit les modules métier
   // des données publiées. La RLS ne rend ces lignes visibles que si le module est actif sur une carte publiée.
-  if (!Array.isArray(workspaceConfig.modules)) {
+  if (!Array.isArray(workspaceConfig.modules) && !themeModules) {
     const head = { count: "exact" as const, head: true };
     const [health, availability, rental] = await Promise.all([
       supabase.from("healthcare_practitioners").select("id", head).eq("organization_id", card.organization_id),
