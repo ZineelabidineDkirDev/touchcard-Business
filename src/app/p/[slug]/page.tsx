@@ -385,6 +385,7 @@ async function PublicCardContent({
             programs={(schoolPrograms ?? []) as any[]}
             adultTraining={isAdultTraining}
             quoteMode={isArtisan && allowQuotes}
+            tradeHint={[card.job_title, activitySector, card.company_name].filter(Boolean).join(" ")}
             accent={moduleAccent}
             whatsappPhone={fields.whatsapp || card.phone || ""}
             bookHref={showRequests && allowBookings ? "#demandes" : undefined}

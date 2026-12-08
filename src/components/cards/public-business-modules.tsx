@@ -21,8 +21,8 @@ function Placeholder({ name }: { name: string }) {
   return <div className="flex aspect-[1/0.9] w-full items-center justify-center bg-[#ECEBE6]"><span className="text-[34px] font-semibold text-[#0A0703]/20">{name.trim().charAt(0).toUpperCase()}</span></div>;
 }
 
-export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, adultTraining = false, quoteMode = false, showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
-  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; adultTraining?: boolean; quoteMode?: boolean; showCatalog?: boolean; showRequests?: boolean;
+export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, adultTraining = false, quoteMode = false, tradeHint = "", showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
+  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; adultTraining?: boolean; quoteMode?: boolean; tradeHint?: string; showCatalog?: boolean; showRequests?: boolean;
 }) {
   const enabled = (id: string) => modules.includes(id);
   const services = catalog.filter((item) => item.item_type !== "room");
@@ -59,7 +59,7 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
         : quoteMode ? <div className="mt-3.5 grid gap-2">{services.map((item) => {
           const free = Number(item.price) <= 0;
           return <article key={item.id} className="flex items-center gap-3 rounded-[18px] bg-[#F4F3EE] p-3">
-            {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" /> : <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#0A0703]" style={{ color: mark }}><svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.4-.4-2.4z" /></svg></span>}
+            {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" /> : <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#0A0703]" style={{ color: mark }}><svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={tradeIcon(item.name + " " + (item.description ?? ""), tradeHint)} /></svg></span>}
             <div className="min-w-0 flex-1">
               <h3 className="text-[14px] font-semibold leading-snug">{item.name}</h3>
               {item.description && <p className="mt-0.5 line-clamp-2 text-xs leading-[1.45] text-[#6F6B63]">{item.description}</p>}
@@ -96,6 +96,30 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
     {showRequests && enabled("gym_registration") && <GymSignup slug={slug} plans={plans} mark={mark} />}
     {showRequests && enabled("school_registration") && <SchoolSignup slug={slug} programs={programs} mark={mark} adult={adultTraining} />}
   </div>;
+}
+
+/**
+ * Icône d'une intervention d'artisan : d'abord d'après le nom de l'intervention,
+ * sinon d'après le métier écrit sur la carte (fonction, secteur), sinon une clé.
+ */
+const TRADE_ICONS: { test: RegExp; path: string }[] = [
+  { test: /salle de bain|sanitaire|douche italienne|baignoire/, path: "M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM6 12V6a2 2 0 0 1 4 0M7 20l-1 2M17 20l1 2" },
+  { test: /chauffe.?eau|chauffag|chaudi|radiateur|gaz/, path: "M12 22a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-3-2 2-3 4-3 7a6 6 0 0 0 6 6z" },
+  { test: /fuite|plomb|debouch|wc|evier|robinet|canalis|tuyau|lavabo/, path: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" },
+  { test: /electri|prise|tableau|eclairage|cabl|interrupteur|disjonct/, path: "M13 2 4 14h7l-1 8 9-12h-7z" },
+  { test: /serrur|cle |cles|blind|cadenas|verrou/, path: "M8 21a5 5 0 1 1 0-10 5 5 0 0 1 0 10zM11.5 12.5 21 3M17 7l3 3M15 9l2 2" },
+  { test: /clim|froid|ventil|frigor/, path: "M12 2v20M4 6l16 12M20 6 4 18" },
+  { test: /menuis|bois|porte|placard|meuble|parquet|charpent|ebenist/, path: "M14 4l6 6-3 3-6-6zM11 7l-8 8 2 2 2 2 8-8M3 21l4-4" },
+  { test: /peint|enduit|papier peint|ravalement/, path: "M4 4h13v5H4zM17 6.5h3V12h-8v3M10 15h4v6h-4z" },
+  { test: /macon|carrel|beton|mur|faience|zellige|platre|cloison/, path: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v5M15 10v5M9 15v4" },
+  { test: /vitr|alumin|fenetre|baie|miroir|pvc/, path: "M4 3h16v18H4zM12 3v18M4 12h16" },
+  { test: /jardin|elag|gazon|arros|paysag/, path: "M5 21c0-9 6-15 16-16-1 10-7 16-16 16zM5 21l8-8" },
+];
+const WRENCH = "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.4-.4-2.4z";
+const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function tradeIcon(text: string, trade: string) {
+  const own = fold(text);
+  return (TRADE_ICONS.find((icon) => icon.test.test(own)) ?? TRADE_ICONS.find((icon) => icon.test.test(fold(trade))))?.path ?? WRENCH;
 }
 
 const inputCls = "h-12 w-full rounded-[14px] bg-[#F4F3EE] px-3.5 text-[14px] text-[#0A0703] outline-none placeholder:text-[#A19D94] focus:ring-2 focus:ring-[#0A0703]";
