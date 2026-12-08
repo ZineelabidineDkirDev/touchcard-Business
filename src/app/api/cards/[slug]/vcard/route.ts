@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { loadPublicCardContact } from "@/lib/cards/public-contact";
 
 function escapeVCard(value: string) {
   return value.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
@@ -7,10 +8,11 @@ function escapeVCard(value: string) {
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const supabase = await createClient();
-  const { data: card } = await supabase.from("cards")
-    .select("full_name,job_title,company_name,email,phone,website")
+  const { data: row } = await supabase.from("cards")
+    .select("full_name,job_title,company_name,website")
     .eq("slug", slug).eq("is_published", true).maybeSingle();
-  if (!card) return new Response("Not found", { status: 404 });
+  if (!row) return new Response("Not found", { status: 404 });
+  const card = { ...row, ...(await loadPublicCardContact(supabase, slug)) };
   const lines = [
     "BEGIN:VCARD", "VERSION:3.0",
     "FN:" + escapeVCard(card.full_name),

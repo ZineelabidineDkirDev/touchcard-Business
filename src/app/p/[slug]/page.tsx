@@ -18,6 +18,7 @@ import { PublicWalletButtons } from "@/components/cards/public-wallet-buttons";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
 import { PublicIcon, PublicSection, SocialGlyph, onAccentColor, openingStatus, type PublicIconName } from "@/components/cards/public-card-ui";
 import { currentSiteUrl } from "@/lib/site-url";
+import { loadPublicCardContact } from "@/lib/cards/public-contact";
 
 type PublicFields = { nfc_display_code?: string; tagline?: string; location?: string; hours?: string; whatsapp?: string; company_phone?: string; company_email?: string; company_address?: string; industry?: string; custom_fields?: { key: string; label: string; value: string; visible: boolean }[] };
 type PublicLink = { id: string; label: string; url: string; kind: string };
@@ -74,10 +75,11 @@ async function PublicCardContent({
   await connection();
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
-  const { data: card } = await supabase.from("cards")
-    .select("id,organization_id,slug,full_name,job_title,company_name,bio,email,phone,website,avatar_url,cover_url,theme,public_fields,public_settings")
+  const { data: cardRow } = await supabase.from("cards")
+    .select("id,organization_id,slug,full_name,job_title,company_name,bio,website,avatar_url,cover_url,theme,public_fields,public_settings")
     .eq("slug", slug).eq("is_published", true).maybeSingle();
-  if (!card) notFound();
+  if (!cardRow) notFound();
+  const card = { ...cardRow, ...(await loadPublicCardContact(supabase, slug)) };
 
   const { data: links } = await supabase.from("card_links")
     .select("id,label,url,kind").eq("card_id", card.id).order("position");
