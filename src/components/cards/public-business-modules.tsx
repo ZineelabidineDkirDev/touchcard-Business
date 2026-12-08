@@ -6,8 +6,20 @@ type CatalogItem = { id: string; item_type: string; name: string; description: s
 type GymPlan = { id: string; name: string; description: string | null; price: number; currency: string; duration_days: number; benefits: string[] };
 type SchoolProgram = { id: string; title: string; description: string | null; duration_label: string | null; price: number | null; currency: string; start_date: string | null; end_date: string | null };
 
-export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
-  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; showCatalog?: boolean; showRequests?: boolean;
+function isDark(hex: string) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return true;
+  const n = parseInt(m[1], 16);
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 90;
+}
+
+/** Vignette sans photo : initiale du plat sur fond neutre. */
+function Placeholder({ name }: { name: string }) {
+  return <div className="flex aspect-[1/0.9] w-full items-center justify-center bg-[#ECEBE6]"><span className="text-[34px] font-semibold text-[#0A0703]/20">{name.trim().charAt(0).toUpperCase()}</span></div>;
+}
+
+export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
+  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; showCatalog?: boolean; showRequests?: boolean;
 }) {
   const enabled = (id: string) => modules.includes(id);
   const services = catalog.filter((item) => item.item_type !== "room");
@@ -18,25 +30,52 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
   const hasMenu = services.some((item) => item.item_type === "menu");
   const showCatalog = showCatalogEnabled !== false;
   const showRequests = showRequestsEnabled !== false;
+  // Couleur des boutons noirs : l'accent de la carte, ou le lime si l'accent est trop sombre.
+  const mark = isDark(accent) ? "#D7FF08" : accent;
+  const price = (item: CatalogItem) => `${Number(item.price).toLocaleString("fr-MA")} ${item.currency === "MAD" ? "DH" : item.currency}`;
 
   return <div className="space-y-3">
-    {(showCatalog && enabled("service_catalog") && services.length > 0) && <section className="rounded-2xl bg-white p-4">
-      <h2 className="text-base font-black text-slate-950">{hasMenu ? "Notre menu" : "Nos prestations"}</h2>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">{services.map((item) => {
-        const message = hasMenu
-          ? `Bonjour, je souhaite commander : ${item.name} — ${Number(item.price).toLocaleString("fr-MA")} ${item.currency}. Pouvez-vous me confirmer la disponibilité ?`
-          : `Bonjour, je souhaite demander la prestation : ${item.name} — ${Number(item.price).toLocaleString("fr-MA")} ${item.currency}. Pouvez-vous me renseigner ?`;
-        return <article key={item.id} className="overflow-hidden rounded-2xl border border-slate-100 bg-white">
-          <div className="flex items-start gap-3 p-3">{item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="h-20 w-20 shrink-0 rounded-xl object-cover"/> : <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-2xl text-slate-300">✦</div>}
-            <div className="min-w-0 flex-1"><h3 className="text-sm font-bold text-slate-900">{item.name}</h3>{item.description && <p className="mt-1 text-xs leading-5 text-slate-500">{item.description}</p>}{item.duration_minutes && <p className="mt-1 text-[11px] text-slate-400">{item.duration_minutes} min</p>}<strong className="mt-2 block text-sm" style={{ color: accent }}>{Number(item.price).toLocaleString("fr-MA")} {item.currency}</strong></div>
-          </div>
-          {showRequests && whatsapp && <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" className="mx-3 mb-3 flex items-center justify-center rounded-xl px-3 py-2.5 text-xs font-bold text-white" style={buttonStyle}>{hasMenu ? "Commander sur WhatsApp" : "Demander ce service"}</a>}
-        </article>;
-      })}</div>
+    {(showCatalog && enabled("service_catalog") && services.length > 0) && <section id={hasMenu ? "menu" : "prestations"} className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
+      <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{hasMenu ? "Notre menu" : "Nos prestations"}</h2><span className="text-xs text-[#6F6B63]">{services.length} {hasMenu ? (services.length > 1 ? "plats" : "plat") : (services.length > 1 ? "prestations" : "prestation")}</span></div>
+      {hasMenu
+        ? <div className="mt-3.5 grid grid-cols-2 gap-2.5">{services.map((item) => {
+          const order = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Bonjour, je souhaite commander : ${item.name} (${price(item)}).`)}` : "";
+          return <article key={item.id} className="flex flex-col overflow-hidden rounded-[18px] bg-[#F4F3EE]">
+            {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[1/0.9] w-full object-cover" /> : <Placeholder name={item.name} />}
+            <div className="flex flex-1 flex-col p-3">
+              <h3 className="text-[13.5px] font-semibold leading-snug">{item.name}</h3>
+              {item.description && <p className="mt-1 line-clamp-2 text-[11.5px] leading-[1.45] text-[#6F6B63]">{item.description}</p>}
+              <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
+                <strong className="text-[14px] font-semibold">{price(item)}</strong>
+                {showRequests && order && <a href={order} target="_blank" rel="noopener noreferrer" aria-label={`Commander ${item.name} sur WhatsApp`} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0A0703] text-lg font-semibold leading-none transition active:scale-90" style={{ color: mark }}>+</a>}
+              </div>
+            </div>
+          </article>;
+        })}</div>
+        : <div className="mt-2 divide-y divide-[#ECEBE6]">{services.map((item) => {
+          const ask = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Bonjour, je souhaite réserver : ${item.name} (${price(item)}).`)}` : "";
+          const href = bookHref || ask;
+          return <article key={item.id} className="flex items-center gap-3 py-3">
+            {item.image_url && <img src={item.image_url} alt={item.name} loading="lazy" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" />}
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[14px] font-semibold leading-snug">{item.name}</h3>
+              {item.description && <p className="mt-0.5 truncate text-xs text-[#6F6B63]">{item.description}</p>}
+              <p className="mt-1 flex items-center gap-2 text-xs"><strong className="text-[13.5px] font-semibold">{price(item)}</strong>{item.duration_minutes ? <span className="rounded-full bg-[#F4F3EE] px-2 py-0.5 font-medium text-[#5E5A52]">{item.duration_minutes} min</span> : null}</p>
+            </div>
+            {showRequests && href && <a href={href} {...(href.startsWith("#") ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#0A0703] px-3.5 text-xs font-semibold transition active:scale-95" style={{ color: mark }}>Réserver</a>}
+          </article>;
+        })}</div>}
     </section>}
-    {(showCatalog && enabled("room_catalog") && rooms.length > 0) && <section className="rounded-2xl bg-white p-4">
-      <h2 className="text-base font-black text-slate-950">Nos chambres</h2>
-      <div className="mt-3 space-y-3">{rooms.map((item) => <article key={item.id} className="flex gap-3 border-b border-slate-100 pb-3 last:border-0">{item.image_url && <img src={item.image_url} alt={item.name} loading="lazy" className="h-20 w-24 rounded-xl object-cover"/>}<div className="min-w-0 flex-1"><div className="flex justify-between gap-3"><h3 className="text-sm font-bold text-slate-900">{item.name}</h3><strong className="text-sm" style={{ color: accent }}>{Number(item.price).toLocaleString("fr-MA")} {item.currency}</strong></div>{item.description && <p className="mt-1 text-xs text-slate-500">{item.description}</p>}{item.capacity && <p className="mt-1 text-[11px] text-slate-400">Capacité : {item.capacity} personnes</p>}</div></article>)}</div>
+    {(showCatalog && enabled("room_catalog") && rooms.length > 0) && <section id="chambres" className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
+      <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">Nos chambres</h2><span className="text-xs text-[#6F6B63]">{rooms.length} {rooms.length > 1 ? "chambres" : "chambre"}</span></div>
+      <div className="mt-3.5 space-y-2.5">{rooms.map((item) => <article key={item.id} className="overflow-hidden rounded-[18px] bg-[#F4F3EE]">
+        {item.image_url && <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[16/9] w-full object-cover" />}
+        <div className="flex items-end justify-between gap-3 p-3.5">
+          <div className="min-w-0"><h3 className="text-[14.5px] font-semibold">{item.name}</h3>{item.description && <p className="mt-0.5 line-clamp-2 text-xs leading-[1.45] text-[#6F6B63]">{item.description}</p>}{item.capacity ? <p className="mt-1.5 text-xs font-medium text-[#5E5A52]">{item.capacity} personne{item.capacity > 1 ? "s" : ""}</p> : null}</div>
+          <div className="shrink-0 text-right"><strong className="block text-[15px] font-semibold">{price(item)}</strong><span className="text-[11px] text-[#6F6B63]">/ nuit</span></div>
+        </div>
+        {showRequests && bookHref && <a href={bookHref} className="mx-3.5 mb-3.5 flex h-10 items-center justify-center rounded-full bg-[#0A0703] text-xs font-semibold" style={{ color: mark }}>Réserver cette chambre</a>}
+      </article>)}</div>
     </section>}
     {showRequests && enabled("gym_registration") && <section className="rounded-2xl bg-white p-4">
       <h2 className="text-base font-black text-slate-950">Nos abonnements & inscription</h2>

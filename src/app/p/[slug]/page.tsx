@@ -362,6 +362,7 @@ async function PublicCardContent({
             programs={(schoolPrograms ?? []) as any[]}
             accent={moduleAccent}
             whatsappPhone={fields.whatsapp || card.phone || ""}
+            bookHref={showRequests && allowBookings ? "#demandes" : undefined}
             showCatalog={Boolean(settings.show_catalog ?? true)}
             showRequests={Boolean(settings.show_request_forms ?? true)}
           />}
