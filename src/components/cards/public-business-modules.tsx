@@ -142,20 +142,28 @@ function SchoolSignup({ slug, programs, mark, adult = false }: { slug: string; p
   const date = (value: string | null) => value ? new Date(value + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
   return <section id="programmes" className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
     <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{adult ? "Nos formations" : "Programmes & préinscription"}</h2>{programs.length > 0 && <span className="text-xs text-[#6F6B63]">{programs.length} {adult ? "formation" : "programme"}{programs.length > 1 ? "s" : ""}</span>}</div>
-    {programs.length > 0 && <div role="radiogroup" aria-label={adult ? "Formation" : "Programme"} className="mt-3.5 grid gap-2.5">{programs.map((program) => {
+    <p className="mt-1 text-[13px] text-[#6F6B63]">{adult ? "Choisissez une formation, puis réservez votre place." : "Choisissez un programme, puis envoyez la préinscription."}</p>
+    {programs.length > 0 && <div role="radiogroup" aria-label={adult ? "Formation" : "Programme"} className="mt-3.5 grid gap-2.5">{programs.map((program, index) => {
       const on = program.id === programId;
-      const start = date(program.start_date);
+      const startDate = program.start_date ? new Date(program.start_date + "T12:00:00") : null;
       const end = date(program.end_date);
-      return <button key={program.id} type="button" role="radio" aria-checked={on} onClick={() => setProgramId(program.id)} className={`rounded-[18px] p-4 text-left transition active:scale-[.99] ${on ? "bg-[#0A0703] text-white" : "bg-[#F4F3EE]"}`}>
-        <span className="flex items-start justify-between gap-3">
-          <span className="min-w-0 text-[15px] font-semibold">{program.title}</span>
-          {program.price != null && <span className="shrink-0 text-right"><span className="block text-[16px] font-semibold" style={on ? { color: mark } : undefined}>{dh(program.price, program.currency)}</span></span>}
+      return <button key={program.id} type="button" role="radio" aria-checked={on} onClick={() => setProgramId(program.id)}
+        className={`relative flex gap-3.5 rounded-[20px] border bg-white p-3.5 text-left transition active:scale-[.99] ${on ? "border-[#0A0703] shadow-[0_0_0_1px_#0A0703]" : "border-[#ECEBE6]"}`}>
+        <span className="flex w-[58px] shrink-0 flex-col items-center justify-center self-start rounded-[14px] bg-[#0A0703] py-2.5 text-center">
+          {startDate
+            ? <><span className="text-[10px] font-semibold uppercase tracking-[.1em] text-white/60">{startDate.toLocaleDateString("fr-FR", { month: "short" }).replace(".", "")}</span><span className="text-[22px] font-semibold leading-7" style={{ color: mark }}>{startDate.getDate()}</span></>
+            : <><span className="text-[10px] font-semibold uppercase tracking-[.1em] text-white/60">N°</span><span className="text-[22px] font-semibold leading-7" style={{ color: mark }}>{String(index + 1).padStart(2, "0")}</span></>}
         </span>
-        {program.description && <span className={`mt-1 block text-[12.5px] leading-5 ${on ? "text-white/70" : "text-[#6F6B63]"}`}>{program.description}</span>}
-        {(program.duration_label || start) && <span className="mt-3 flex flex-wrap gap-1.5">
-          {program.duration_label && <span className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${on ? "bg-white/10 text-white" : "bg-white text-[#3D3A34]"}`}>{program.duration_label}</span>}
-          {start && <span className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${on ? "bg-white/10 text-white" : "bg-white text-[#3D3A34]"}`}><span style={{ color: on ? mark : "#0A0703" }}>●</span> {end ? `${start} → ${end}` : `Début ${start}`}</span>}
-        </span>}
+        <span className="min-w-0 flex-1 pr-7">
+          <span className="block text-[15px] font-semibold leading-5">{program.title}</span>
+          {program.description && <span className="mt-1 block text-[12.5px] leading-5 text-[#6F6B63]">{program.description}</span>}
+          <span className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {program.duration_label && <span className="rounded-full bg-[#F4F3EE] px-2.5 py-1 text-[11.5px] font-medium text-[#3D3A34]">{program.duration_label}</span>}
+            {end && <span className="rounded-full bg-[#F4F3EE] px-2.5 py-1 text-[11.5px] font-medium text-[#3D3A34]">Jusqu’au {end}</span>}
+          </span>
+          {program.price != null && <span className="mt-2.5 block text-[17px] font-semibold">{dh(program.price, program.currency)}</span>}
+        </span>
+        <span aria-hidden="true" className={`absolute right-3.5 top-3.5 flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 text-[12px] font-bold ${on ? "border-[#0A0703] bg-[#0A0703]" : "border-[#D6D3CB]"}`} style={on ? { color: mark } : undefined}>{on ? "✓" : ""}</span>
       </button>;
     })}</div>}
     {sent
