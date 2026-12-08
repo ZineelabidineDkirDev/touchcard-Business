@@ -157,14 +157,14 @@ export function LandingPage({ userName }: { userName?: string | null }) {
         <div className={`${wrap} ${pad} flex items-center justify-between gap-4 py-3.5`}>
           <a href="#top" className="flex items-center gap-2.5" aria-label="TouchCard Business">
             <img src={LOGO} alt="" className="h-[38px] w-[38px]" />
-            <span className="text-lg font-bold tracking-[-0.02em] sm:text-xl">TouchCard <span className="font-medium text-[#6F6B63]">Business</span></span>
+            <span className="text-lg font-bold tracking-[-0.02em] max-[359px]:hidden sm:text-xl">TouchCard <span className="hidden font-medium text-[#6F6B63] min-[400px]:inline">Business</span></span>
           </a>
           <nav aria-label={c.mainNav} className="hidden items-center gap-0.5 text-[15px] font-medium lg:flex">
             {nav.map(([href, label]) => <a key={href} href={href} className="rounded-full px-3.5 py-2 transition-colors hover:bg-[#F4F3EE]">{label}</a>)}
           </nav>
           <div className="flex items-center gap-2.5">
             <button type="button" onClick={() => setLocale(nextLocale)} aria-label={c.language} className="hidden h-[42px] rounded-full border border-[#ECEBE6] bg-white px-3.5 text-[13px] font-semibold uppercase transition-colors hover:bg-[#F4F3EE] lg:inline-flex lg:items-center">{locale}</button>
-            {!userName && <Btn href="/login" variant="outline" size="sm" className="!hidden lg:!inline-flex">{c.login}</Btn>}
+            {!userName && <Btn href="/login" variant="outline" size="sm" className="!px-4">{c.login}</Btn>}
             <Btn href={ctaHref} variant="lime" size="sm" className="!hidden sm:!inline-flex">{ctaLabel}<Icon name="arrow-up" className="h-4 w-4 rtl:-scale-x-100" /></Btn>
             <button type="button" onClick={() => setMenuOpen(true)} aria-label={c.openMenu} aria-expanded={menuOpen} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#ECEBE6] bg-white lg:hidden"><Icon name="menu" /></button>
           </div>
@@ -581,7 +581,7 @@ export function LandingPage({ userName }: { userName?: string | null }) {
           </span>
         </div>
       </footer>
-      <FloatingWhatsAppButton />
+      {!menuOpen && <FloatingWhatsAppButton />}
     </main>
   );
 }
