@@ -62,6 +62,30 @@ const money=(value:number,currency:string)=>`${Number(value).toLocaleString("fr-
 function darkHex(hex:string){const h=hex.replace("#","");if(h.length!==6)return false;const n=parseInt(h,16);return (0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255))<110;}
 function todayPlus(days:number){const d=new Date();d.setDate(d.getDate()+days);return d.toISOString().slice(0,10);}
 
+/** Illustration de voiture (vue de profil) quand l'agence n'a pas encore mis de photo. La silhouette suit la catégorie. */
+const CAR_SHAPES:Record<string,{body:string;glass:string;wheels:[number,number]}>={
+ hatch:{body:"M28 104V84q2-11 16-13l50-7 34-25q8-6 19-6h64q14 0 22 10l25 28 22 5q12 3 12 15v23z",glass:"M104 66l28-21q5-4 12-4h22v25zM176 41h22q8 0 13 6l18 19h-53z",wheels:[86,234]},
+ sedan:{body:"M18 104V87q2-11 16-13l58-8 34-24q8-6 19-6h58q12 0 20 7l28 24 46 6q12 2 12 14v17z",glass:"M102 68l28-20q5-4 12-4h22v24zM172 44h18q8 0 14 5l22 19h-54z",wheels:[80,246]},
+ suv:{body:"M22 106V78q2-12 16-14l40-6 30-30q6-6 16-6h126q10 0 15 8l18 30q14 3 14 16v30z",glass:"M92 60l26-26q4-4 10-4h36v30zM174 30h52q6 0 9 5l15 25h-76z",wheels:[84,240]},
+ van:{body:"M20 106V70q0-10 8-16l34-28q6-5 14-5h196q12 0 12 12v73z",glass:"M44 56l28-24q4-3 9-3h33v27zM124 29h56v27h-56zM190 29h56v27h-56z",wheels:[80,236]},
+};
+const CAR_SHAPE_BY_CATEGORY:Record<string,string>={economy:"hatch",compact:"hatch",suv:"suv",premium:"sedan",luxury:"sedan",van:"van"};
+const CAR_COLORS=["#D7FF08","#E4E1D9","#0135B4","#C8C2B4"];
+function CarIllustration({category,seed,on}:{category:string;seed:string;on:boolean}){
+ const shape=CAR_SHAPES[CAR_SHAPE_BY_CATEGORY[category]??"hatch"];
+ const color=CAR_COLORS[[...seed].reduce((n,c)=>n+c.charCodeAt(0),0)%CAR_COLORS.length];
+ const ink=on?"#FFFFFF":"#0A0703";
+ return <span aria-hidden="true" className="block px-6 pt-5">
+  <svg viewBox="0 0 320 132" className="mx-auto block h-32 w-full max-w-[300px]">
+   <ellipse cx="160" cy="124" rx="140" ry="6" fill={ink} opacity=".08"/>
+   <path d={shape.body} fill={color} stroke={ink} strokeWidth="3" strokeLinejoin="round"/>
+   <path d={shape.glass} fill={on?"#2A2620":"#0A0703"} opacity={on?1:.85}/>
+   <rect x="276" y="84" width="14" height="6" rx="3" fill={ink} opacity=".5"/>
+   {shape.wheels.map((x)=><g key={x}><circle cx={x} cy="106" r="22" fill={ink}/><circle cx={x} cy="106" r="9" fill={on?"#0A0703":"#F4F3EE"}/></g>)}
+  </svg>
+ </span>;
+}
+
 /** Location de voitures : on choisit un véhicule, les dates, et on voit le total estimé avant d'envoyer. */
 function RentalSection({slug,vehicles,locations,mark,showRequests}:{slug:string;vehicles:RentalVehicle[];locations:IndustryLocation[];mark:string;showRequests:boolean}){
  const [vehicleId,setVehicleId]=useState(vehicles[0]?.id??"");
@@ -81,7 +105,7 @@ function RentalSection({slug,vehicles,locations,mark,showRequests}:{slug:string;
   <div role="radiogroup" aria-label="Véhicule" className="mt-3.5 grid gap-2.5">{vehicles.map((v)=>{
    const on=v.id===vehicleId;
    return <button key={v.id} type="button" role="radio" aria-checked={on} onClick={()=>setVehicleId(v.id)} className={`overflow-hidden rounded-[18px] text-left transition active:scale-[.99] ${on?"bg-[#0A0703] text-white":"bg-[#F4F3EE]"}`}>
-    {v.image_url&&<img src={v.image_url} alt={v.brand+" "+v.model} loading="lazy" className="h-40 w-full object-cover"/>}
+    {v.image_url?<img src={v.image_url} alt={v.brand+" "+v.model} loading="lazy" className="h-44 w-full object-cover"/>:<CarIllustration category={v.category} seed={v.id+v.model} on={on}/>}
     <span className="block p-4">
      <span className="flex items-start justify-between gap-3">
       <span className="min-w-0"><span className={`block text-[11px] font-medium uppercase tracking-[.08em] ${on?"text-white/60":"text-[#6F6B63]"}`}>{CATEGORY[v.category]??v.category}</span><span className="mt-0.5 block text-[15px] font-semibold">{v.brand} {v.model}</span></span>
