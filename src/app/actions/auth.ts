@@ -105,7 +105,8 @@ export async function requestPasswordReset(_state: AuthState, formData: FormData
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       console.error("[reset-password:smtp]", detail);
-      return { error: `L'envoi de l'e-mail a échoué (${detail.slice(0, 140)}). Vérifiez SMTP_USER et SMTP_PASS dans Vercel.` };
+      const hint = detail.startsWith("Supabase") ? "Vérifiez SUPABASE_SERVICE_ROLE_KEY dans Vercel." : "Vérifiez SMTP_USER et SMTP_PASS dans Vercel.";
+      return { error: `L'envoi de l'e-mail a échoué (${detail.slice(0, 160)}). ${hint}` };
     }
     return { success: "Si un compte correspond à cette adresse, un lien de réinitialisation vient d'être envoyé. Vérifiez votre boîte e-mail et vos courriers indésirables." };
   }
