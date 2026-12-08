@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { loadPublicCardConfig } from "@/lib/cards/public-config";
+import { getServiceChoice } from "@/lib/cards/service-choice-registry";
 import { PublicCardTracker, TrackedPublicLink } from "@/components/cards/public-card-tracker";
 import { PublicWorkspaceRequestForms } from "@/components/cards/public-workspace-request-forms";
 import { bookingUiFromSections, sanitizeSectionBlocks } from "@/lib/cards/section-blocks";
@@ -96,7 +97,7 @@ async function PublicCardContent({
   const profileDraft = workspaceConfig.ai_suggestions?.profile_draft;
   const originalNeeds = workspaceConfig.original_client_choices?.project_needs;
   const selectedServices = Array.isArray(originalNeeds?.selected)
-    ? originalNeeds.selected.map((value) => String(value).trim()).filter(Boolean).slice(0, 12)
+    ? originalNeeds.selected.map((value) => { const id = String(value).trim(); return getServiceChoice(id)?.label ?? id; }).filter(Boolean).slice(0, 12)
     : [];
   const profileCategories = Array.isArray(profileDraft?.categories)
     ? profileDraft.categories.map((value) => String(value).trim()).filter(Boolean).slice(0, 8)
