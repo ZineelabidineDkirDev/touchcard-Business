@@ -38,6 +38,14 @@ async function getPublishedCard(slug: string, requiredModule: string) {
   return { supabase, card };
 }
 
+export type PublicSubmitResult = { ok: boolean; message?: string };
+const INVALID: PublicSubmitResult = { ok: false, message: "Vérifiez les informations saisies puis réessayez." };
+function submitFailure(error: { code?: string; message?: string }): PublicSubmitResult {
+  // Message de l'anti-spam (base de données) : on l'affiche tel quel au visiteur.
+  if (error.code === "P0001" && error.message) return { ok: false, message: error.message };
+  return { ok: false, message: "L’envoi n’a pas abouti. Réessayez dans un instant ou contactez directement l’établissement." };
+}
+
 export async function submitPublicAppointment(data: FormData) {
   const slug = field(data, "card_slug", 100);
   const ctx = await getPublishedCard(slug, "doctor_appointments");
@@ -76,17 +84,17 @@ export async function submitPublicAppointment(data: FormData) {
   revalidatePath("/dashboard/modules");
 }
 
-export async function submitPublicGymRegistration(data: FormData) {
+export async function submitPublicGymRegistration(data: FormData): Promise<PublicSubmitResult> {
   const ctx = await getPublishedCard(field(data, "card_slug", 100), "gym_registration");
-  if (!ctx) return;
+  if (!ctx) return { ok: false, message: "Ce formulaire n’est plus disponible." };
   const fullName = field(data, "full_name", 140);
   const phone = field(data, "phone", 40);
-  if (!fullName || !phone) return;
+  if (!fullName || !phone) return INVALID;
   const planId = field(data, "membership_plan_id", 80);
   if (planId) {
     const { data: plan } = await ctx.supabase.from("gym_membership_plans").select("id")
       .eq("id", planId).eq("organization_id", ctx.card.organization_id).eq("is_active", true).maybeSingle();
-    if (!plan) return;
+    if (!plan) return INVALID;
   }
   const { error } = await ctx.supabase.from("gym_registrations").insert({
     organization_id: ctx.card.organization_id, card_id: ctx.card.id,
@@ -96,21 +104,22 @@ export async function submitPublicGymRegistration(data: FormData) {
     fitness_goals: field(data, "fitness_goals", 1000) || null,
     status: "pending",
   });
-  if (error) console.error("Public gym registration failed", error);
+  if (error) { console.error("Public gym registration failed", error); return submitFailure(error); }
   revalidatePath("/dashboard/modules");
+  return { ok: true };
 }
 
-export async function submitPublicSchoolEnrollment(data: FormData) {
+export async function submitPublicSchoolEnrollment(data: FormData): Promise<PublicSubmitResult> {
   const ctx = await getPublishedCard(field(data, "card_slug", 100), "school_registration");
-  if (!ctx) return;
+  if (!ctx) return { ok: false, message: "Ce formulaire n’est plus disponible." };
   const studentName = field(data, "student_name", 140);
   const guardianPhone = field(data, "guardian_phone", 40);
-  if (!studentName || !guardianPhone) return;
+  if (!studentName || !guardianPhone) return INVALID;
   const programId = field(data, "program_id", 80);
   if (programId) {
     const { data: program } = await ctx.supabase.from("school_programs").select("id")
       .eq("id", programId).eq("organization_id", ctx.card.organization_id).eq("is_active", true).maybeSingle();
-    if (!program) return;
+    if (!program) return INVALID;
   }
   const { error } = await ctx.supabase.from("school_enrollments").insert({
     organization_id: ctx.card.organization_id, card_id: ctx.card.id,
@@ -125,6 +134,7 @@ export async function submitPublicSchoolEnrollment(data: FormData) {
     message: field(data, "message", 1000) || null,
     status: "pending",
   });
-  if (error) console.error("Public school enrollment failed", error);
+  if (error) { console.error("Public school enrollment failed", error); return submitFailure(error); }
   revalidatePath("/dashboard/modules");
+  return { ok: true };
 }

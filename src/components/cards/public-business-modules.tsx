@@ -253,6 +253,7 @@ function GymSignup({ slug, plans, mark }: { slug: string; plans: GymPlan[]; mark
   const [planId, setPlanId] = useState(plans[0]?.id ?? "");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
   const chosen = plans.find((plan) => plan.id === planId);
   return <section id="abonnements" className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
     <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">Nos abonnements</h2>{plans.length > 0 && <span className="text-xs text-[#6F6B63]">{plans.length} formule{plans.length > 1 ? "s" : ""}</span>}</div>
@@ -269,7 +270,7 @@ function GymSignup({ slug, plans, mark }: { slug: string; plans: GymPlan[]; mark
     })}</div>}
     {sent
       ? <Sent title="Demande d’inscription envoyée" text="La salle vous contacte rapidement pour confirmer votre abonnement et votre première séance." />
-      : <form action={async (data) => { setBusy(true); try { await submitPublicGymRegistration(data); setSent(true); } finally { setBusy(false); } }} className="mt-3.5 grid gap-2">
+      : <form action={async (data) => { setBusy(true); setFailure(""); try { const result = await submitPublicGymRegistration(data); if (result.ok) setSent(true); else setFailure(result.message ?? "L’envoi n’a pas abouti."); } catch { setFailure("Connexion impossible. Vérifiez votre réseau et réessayez."); } finally { setBusy(false); } }} className="mt-3.5 grid gap-2">
         <input type="hidden" name="card_slug" value={slug} /><input type="hidden" name="membership_plan_id" value={planId} />
         <p className="text-[13px] font-semibold">{chosen ? `Je m’inscris : ${chosen.name}` : "Je m’inscris"}</p>
         <input required name="full_name" placeholder="Nom complet" maxLength={140} autoComplete="name" className={inputCls} />
@@ -277,6 +278,7 @@ function GymSignup({ slug, plans, mark }: { slug: string; plans: GymPlan[]; mark
         <input name="email" type="email" placeholder="E-mail (facultatif)" autoComplete="email" className={inputCls} />
         <label className="grid gap-1 text-xs font-medium text-[#6F6B63]">Date de début souhaitée<input name="preferred_start_date" type="date" className={inputCls} /></label>
         <textarea name="fitness_goals" rows={2} placeholder="Votre objectif : perte de poids, prise de muscle… (facultatif)" maxLength={1000} className={`${inputCls} h-auto py-3`} />
+        {failure && <p role="alert" className="rounded-2xl bg-[#FFF1EE] px-4 py-3 text-[13px] font-medium text-[#9A2A12]">{failure}</p>}
         <button disabled={busy} className="mt-1 h-12 rounded-full bg-[#0A0703] text-[14px] font-semibold transition active:scale-[.98] disabled:opacity-60" style={{ color: mark }}>{busy ? "Envoi…" : "Demander mon inscription"}</button>
       </form>}
   </section>;
@@ -287,6 +289,7 @@ function SchoolSignup({ slug, programs, mark, adult = false }: { slug: string; p
   const [programId, setProgramId] = useState(programs[0]?.id ?? "");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
   const chosen = programs.find((program) => program.id === programId);
   const date = (value: string | null) => value ? new Date(value + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
   return <section id="programmes" className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
@@ -317,7 +320,7 @@ function SchoolSignup({ slug, programs, mark, adult = false }: { slug: string; p
     })}</div>}
     {sent
       ? <Sent title={adult ? "Inscription envoyée" : "Préinscription envoyée"} text={adult ? "Le centre vous rappelle pour confirmer votre place et les modalités de paiement." : "L’établissement vous contacte pour finaliser l’inscription."} />
-      : <form action={async (data) => { setBusy(true); try { await submitPublicSchoolEnrollment(data); setSent(true); } finally { setBusy(false); } }} className="mt-3.5 grid gap-2">
+      : <form action={async (data) => { setBusy(true); setFailure(""); try { const result = await submitPublicSchoolEnrollment(data); if (result.ok) setSent(true); else setFailure(result.message ?? "L’envoi n’a pas abouti."); } catch { setFailure("Connexion impossible. Vérifiez votre réseau et réessayez."); } finally { setBusy(false); } }} className="mt-3.5 grid gap-2">
         <input type="hidden" name="card_slug" value={slug} /><input type="hidden" name="program_id" value={programId} />
         {adult && <p className="text-[13px] font-semibold">{chosen ? `Je m’inscris : ${chosen.title}` : "Je m’inscris"}</p>}
         <input required name="student_name" placeholder={adult ? "Nom complet" : "Nom complet de l’élève"} maxLength={140} autoComplete={adult ? "name" : undefined} className={inputCls} />
@@ -326,6 +329,7 @@ function SchoolSignup({ slug, programs, mark, adult = false }: { slug: string; p
         <input required name="guardian_phone" type="tel" placeholder="Téléphone" maxLength={40} autoComplete="tel" className={inputCls} />
         <input name="student_email" type="email" placeholder="E-mail (facultatif)" autoComplete="email" className={inputCls} />
         <textarea name="message" rows={2} placeholder={adult ? "Votre situation : étudiant, salarié, en reconversion… (facultatif)" : "Niveau actuel, questions… (facultatif)"} maxLength={1000} className={`${inputCls} h-auto py-3`} />
+        {failure && <p role="alert" className="rounded-2xl bg-[#FFF1EE] px-4 py-3 text-[13px] font-medium text-[#9A2A12]">{failure}</p>}
         <button disabled={busy} className="mt-1 h-12 rounded-full bg-[#0A0703] text-[14px] font-semibold transition active:scale-[.98] disabled:opacity-60" style={{ color: mark }}>{busy ? "Envoi…" : adult ? "Réserver ma place" : "Envoyer la préinscription"}</button>
       </form>}
   </section>;
