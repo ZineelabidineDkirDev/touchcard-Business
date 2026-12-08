@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { clientDestination } from "@/lib/auth/client-flow";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
-import { sendPasswordResetEmail, vercelMailConfigured } from "@/lib/email/password-reset";
+import { missingMailEnv, sendPasswordResetEmail } from "@/lib/email/password-reset";
 
 export type AuthState = { error?: string; success?: string };
 
@@ -97,38 +97,23 @@ export async function requestPasswordReset(_state: AuthState, formData: FormData
   const origin = await getAppOrigin();
   if (!origin) return { error: "Impossible de déterminer l'adresse du site. Réessayez depuis la page de connexion." };
 
-  // Envoi par Gmail depuis Vercel quand les variables SMTP sont réglées ; sinon par Supabase.
-  if (vercelMailConfigured()) {
-    try {
-      const result = await sendPasswordResetEmail(email, origin);
-      if (result === "throttled") return { error: "Un lien vient déjà d'être envoyé à cette adresse. Patientez une minute avant de réessayer." };
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      console.error("[reset-password:smtp]", detail);
-      const hint = detail.startsWith("Supabase") ? "Vérifiez SUPABASE_SERVICE_ROLE_KEY dans Vercel." : "Vérifiez SMTP_USER et SMTP_PASS dans Vercel.";
-      return { error: `L'envoi de l'e-mail a échoué (${detail.slice(0, 160)}). ${hint}` };
-    }
-    return { success: "Si un compte correspond à cette adresse, un lien de réinitialisation vient d'être envoyé. Vérifiez votre boîte e-mail et vos courriers indésirables." };
+  // Envoi par Gmail depuis le site (Vercel). Le SMTP de Supabase n'est plus utilisé.
+  const missing = missingMailEnv();
+  if (missing.length) {
+    console.error("[reset-password] variables manquantes", missing);
+    return { error: `L'envoi d'e-mails n'est pas encore configuré (variables Vercel manquantes : ${missing.join(", ")}). Contactez TouchCard sur WhatsApp.` };
   }
-
   try {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${origin}/auth/callback?next=/reset-password/update`,
-    });
-    if (error) {
-      console.error("[reset-password]", error.status, error.code, error.message);
-      if (error.status === 429 || error.code === "over_email_send_rate_limit") {
-        return { error: "Trop de demandes d'e-mail pour le moment. Patientez quelques minutes puis réessayez." };
-      }
-      return { error: `L'envoi du lien a échoué (${error.code || error.status || "erreur"} : ${error.message}). Vérifiez les réglages SMTP dans Supabase.` };
-    }
+    const result = await sendPasswordResetEmail(email, origin);
+    if (result === "throttled") return { error: "Un lien vient déjà d'être envoyé à cette adresse. Patientez une minute avant de réessayer." };
+    if (result === "no_account") return { error: "Aucun espace client TouchCard n'est associé à cette adresse. Vérifiez l'adresse utilisée pour vous connecter, ou contactez TouchCard sur WhatsApp." };
   } catch (error) {
-    return { error: getSafeAuthError(error) };
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error("[reset-password]", detail);
+    const hint = detail.startsWith("Supabase") ? "Vérifiez SUPABASE_SERVICE_ROLE_KEY dans Vercel." : "Vérifiez SMTP_USER et SMTP_PASS dans Vercel.";
+    return { error: `L'envoi de l'e-mail a échoué (${detail.slice(0, 160)}). ${hint}` };
   }
-
-  // Même réponse que le compte existe ou non : ne pas révéler les adresses enregistrées.
-  return { success: "Si un compte correspond à cette adresse, un lien de réinitialisation vient d'être envoyé. Vérifiez votre boîte e-mail et vos courriers indésirables." };
+  return { success: "Un lien de réinitialisation vient d'être envoyé. Vérifiez votre boîte e-mail et vos courriers indésirables." };
 }
 
 export async function updatePassword(_state: AuthState, formData: FormData): Promise<AuthState> {

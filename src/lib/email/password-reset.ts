@@ -10,26 +10,62 @@ import { createClient as createSupabaseAdmin } from "@supabase/supabase-js";
  *   SMTP_PASS                  mot de passe d'application Gmail (16 lettres) — secret
  * Facultatif : SMTP_HOST (smtp.gmail.com), SMTP_PORT (465), SMTP_FROM_NAME (TouchCard).
  */
+export const MAIL_ENV = ["SUPABASE_SERVICE_ROLE_KEY", "SMTP_USER", "SMTP_PASS"] as const;
+export function missingMailEnv() {
+  return MAIL_ENV.filter((name) => !process.env[name]?.trim());
+}
+/** Repère une clé publique collée à la place de la clé secrète (sans jamais afficher la clé). */
+export function serviceKeyProblem(): string | null {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "";
+  if (!key) return null;
+  if (key.startsWith("sb_publishable_")) return "c'est la clé « publishable » (publique) : il faut la clé « secret » (sb_secret_…)";
+  if (key.startsWith("eyJ")) {
+    try {
+      const role = JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString()).role;
+      if (role && role !== "service_role") return `c'est la clé « ${role} » (publique) : il faut la clé « service_role »`;
+    } catch { return "la clé est incomplète (mal copiée)"; }
+  }
+  return null;
+}
 export function vercelMailConfigured() {
-  return Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SMTP_USER && process.env.SMTP_PASS);
+  return missingMailEnv().length === 0;
+}
+export function mailAdminClient() {
+  return createSupabaseAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!.trim(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+export function mailTransport() {
+  const port = Number(process.env.SMTP_PORT || 465);
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST || "smtp.gmail.com",
+    port,
+    secure: port === 465,
+    auth: { user: process.env.SMTP_USER?.trim(), pass: String(process.env.SMTP_PASS).replace(/\s+/g, "") },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
 }
 
 // Anti-abus simple : une demande par adresse et par minute (par instance serveur).
 const lastSent = new Map<string, number>();
 
-export async function sendPasswordResetEmail(email: string, origin: string): Promise<"sent" | "throttled"> {
+export async function sendPasswordResetEmail(email: string, origin: string): Promise<"sent" | "throttled" | "no_account"> {
   const now = Date.now();
   if (now - (lastSent.get(email) ?? 0) < 60_000) return "throttled";
   lastSent.set(email, now);
 
-  const admin = createSupabaseAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const keyProblem = serviceKeyProblem();
+  if (keyProblem) { lastSent.delete(email); throw new Error(`Supabase : SUPABASE_SERVICE_ROLE_KEY incorrecte, ${keyProblem}`); }
+  const admin = mailAdminClient();
   const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
   if (error) {
-    // Adresse inconnue : on ne dit rien (même réponse que si l'e-mail était parti).
-    if (error.status === 404 || error.code === "user_not_found" || /not found/i.test(error.message)) return "sent";
+    if (error.status === 404 || error.code === "user_not_found" || /not found/i.test(error.message)) { lastSent.delete(email); return "no_account"; }
     lastSent.delete(email);
+    if (error.code === "not_admin" || error.status === 403 || error.status === 401) {
+      throw new Error("Supabase : SUPABASE_SERVICE_ROLE_KEY refusée, ce n'est pas la clé secrète (sb_secret_… ou service_role)");
+    }
     throw new Error(`Supabase ${error.status ?? ""} ${error.code ?? ""} ${error.message}`.replace(/\s+/g, " ").trim());
   }
   if (!data?.properties?.hashed_token) {
@@ -38,20 +74,11 @@ export async function sendPasswordResetEmail(email: string, origin: string): Pro
   }
 
   const link = `${origin}/auth/confirm?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=recovery&next=/reset-password/update`;
-  const port = Number(process.env.SMTP_PORT || 465);
-  const transport = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port,
-    secure: port === 465,
-    auth: { user: process.env.SMTP_USER, pass: String(process.env.SMTP_PASS).replace(/\s+/g, "") },
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 15_000,
-  });
+  const transport = mailTransport();
 
   try {
     await transport.sendMail({
-    from: { name: process.env.SMTP_FROM_NAME || "TouchCard", address: process.env.SMTP_USER! },
+    from: { name: process.env.SMTP_FROM_NAME || "TouchCard", address: process.env.SMTP_USER!.trim() },
     to: email,
     subject: "Réinitialiser votre mot de passe TouchCard",
     text: `Bonjour,\n\nVous avez demandé à changer le mot de passe de votre espace TouchCard Business.\n\nChoisissez un nouveau mot de passe ici (lien valable 1 heure) :\n${link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.\n\nL'équipe TouchCard`,
