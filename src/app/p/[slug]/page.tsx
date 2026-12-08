@@ -86,12 +86,13 @@ async function PublicCardContent({
     || /boutique en ligne|vente en ligne|e.?commerce|commerce en ligne|catalogue de produits|commande de produits/.test(selectedNeed)
   );
   const isTraining = /formation|centre de formation|ecole|enseignement|coaching|cours/.test(activitySector);
-  const isHealth = /sante|medical|medecin|dentiste|clinique|cabinet medical|kinesitherapie|bien.?etre/.test(activitySector);
+  const isHealth = /sante|medical|medecin|dentiste|clinique|cabinet medical|kinesitherapie|bien.?etre/.test(activitySector) && !/beaute|coiffure|barb|esthetique|spa|onglerie/.test(activitySector);
   const isHospitality = /hotel|riad|maison d.?hotes|hebergement|residence touristique|auberge/.test(activitySector);
   const isRealEstate = /immobilier|agence immobiliere|promotion immobiliere|location immobiliere/.test(activitySector);
   const supportsBusinessCatalog = ["service", "e-business"].includes(template);
   const isBeauty = supportsBusinessCatalog && /beaute|cosmetique?s?|cosmetics?|esthetique|spa|hammam|salon de coiffure|coiffure|onglerie|maquillage|institut de beaute|massage|barber|barbier|barbershop/.test(activitySector + " " + selectedNeed);
-  const isBarber = /barber|barbier|barbershop/.test(activitySector + " " + selectedNeed);
+  const cardIdentity = [card.job_title, card.company_name, card.full_name].filter(Boolean).join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const isBarber = /barber|barbier|barbershop/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
   const isRestaurant = supportsBusinessCatalog && /restaurant|restauration|cafe|coffee shop|snack|traiteur|pizzeria|boulangerie|patisserie/.test(activitySector + " " + selectedNeed);
   const hasRoomCatalog = modules.includes("room_catalog");
   const profileDraft = workspaceConfig.ai_suggestions?.profile_draft;
@@ -195,7 +196,7 @@ async function PublicCardContent({
   const showEmail = settings.show_email !== false && Boolean(card.email);
   const showWebsite = settings.show_website !== false && Boolean(card.website);
   const showRequests = !isCreativeProfile && settings.show_request_forms !== false && (allowOrders || allowBookings || allowQuotes || (isEcommerce && showCatalog) || (hasRoomCatalog && allowBookings));
-  const bookingLabel = String(bookingUi?.label || moduleSettings.bookings?.section_title || (isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : isRestaurant ? "Réserver une table" : "Réserver"));
+  const bookingLabel = String(bookingUi?.label || moduleSettings.bookings?.section_title || (isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : isRestaurant ? "Réserver une table" : isBeauty || isBarber ? "Prendre rendez-vous" : "Réserver"));
   const primary = showRequests && isEcommerce
     ? { href: "#shop", label: "Voir la boutique & commander", icon: "bag" as const, external: false }
     : showRequests && allowBookings
