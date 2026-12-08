@@ -8,7 +8,8 @@ import Link from "next/link";
 import { useI18n } from "@/i18n/provider";
 import { createClient } from "@/lib/supabase/client";
 import { buildProspectRequest, readFunctionFailure, type ProspectInput } from "@/lib/prospects/request-payload";
-import { getServiceChoices, getServiceChoice } from "@/lib/cards/service-choice-registry";
+import { getServiceChoices, getServiceChoice, recommendedServiceIds } from "@/lib/cards/service-choice-registry";
+import { rubriquesForService } from "@/lib/cards/service-recipes";
 import { EASE } from "@/components/ui/motion";
 import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
 
@@ -204,6 +205,11 @@ export function ProspectIntake() {
     const validation = validateStep();
     if (validation) { setError(validation); return; }
     if (step < 8) {
+      // Diagnostic : à l'arrivée sur les formules, la formule recommandée pour le secteur est présélectionnée.
+      if (step === 4 && svc && !form.projectNeeds[0]) {
+        const recommended = recommendedServiceIds(form.sector === "Autre" ? form.sectorOther : form.sector)[0];
+        if (recommended) update("projectNeeds", [recommended]);
+      }
       // Sans formule de service, on passe directement de la carte à l'adresse.
       setStep(step === 3 && !svc ? 5 : step + 1);
       scrollToForm();
@@ -468,12 +474,22 @@ export function ProspectIntake() {
                       <div className="grid gap-2.5" role="radiogroup" aria-label={c.formulaGroup}>
                         {getServiceChoices(form.sector === "Autre" ? form.sectorOther : form.sector).map((o) => {
                           const on = form.projectNeeds[0] === o.id;
+                          const recommended = recommendedServiceIds(form.sector === "Autre" ? form.sectorOther : form.sector)[0] === o.id;
                           return (
                             <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => update("projectNeeds", [o.id])}
                               className={`flex items-start gap-3.5 rounded-[18px] px-[18px] py-4 text-start transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-24px_rgba(10,7,3,.4)] ${on ? "border-2 border-[#0A0703] bg-[#FBFFE6]" : "border-[1.5px] border-[#ECEBE6] bg-white"}`}>
                               <span className={`mt-0.5 h-5 w-5 shrink-0 rounded-full ${on ? "border-[6px] border-[#0A0703] bg-[#D7FF08]" : "border-[1.5px] border-[#BDB9B0] bg-white"}`} />
-                              <span className="flex-1"><span className="block text-base font-semibold">{o.label}</span><span className="mt-0.5 block text-sm leading-[1.5] text-[#5E5A52]">{o.description}</span></span>
-                              {on && <span className="rounded-full bg-[#D7FF08] px-2.5 py-0.5 text-xs font-bold">{c.chosen}</span>}
+                              <span className="flex-1">
+                                <span className="block text-base font-semibold">{o.label}</span>
+                                <span className="mt-0.5 block text-sm leading-[1.5] text-[#5E5A52]">{o.description}</span>
+                                {on && (
+                                  <span className="mt-3 block">
+                                    <span className="block text-[13px] font-semibold">{c.rubriquesTitle}</span>
+                                    <span className="mt-1.5 flex flex-wrap gap-1.5">{rubriquesForService(o.id).map((r) => <span key={r.key} dir="ltr" className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold shadow-[inset_0_0_0_1px_#ECEBE6]">✓ {r.label}</span>)}</span>
+                                  </span>
+                                )}
+                              </span>
+                              {on ? <span className="rounded-full bg-[#D7FF08] px-2.5 py-0.5 text-xs font-bold">{c.chosen}</span> : recommended && <span className="rounded-full bg-[#0A0703] px-2.5 py-0.5 text-xs font-bold text-[#D7FF08]">{c.recommended}</span>}
                             </button>
                           );
                         })}

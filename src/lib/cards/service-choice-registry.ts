@@ -24,7 +24,14 @@ export function getServiceChoices(sector = "") {
   const normalizedSector = normalize(sector);
   const sectorChoices = choices.filter((choice) => choice.sectors?.test(normalizedSector));
   const generalChoices = choices.filter((choice) => !choice.sectors);
-  return [...generalChoices, ...sectorChoices];
+  // Les formules propres au secteur du client passent en premier : ce sont les recommandées.
+  return [...sectorChoices, ...generalChoices];
+}
+
+/** Formules recommandées pour un secteur (diagnostic automatique dans « Devenir client »). */
+export function recommendedServiceIds(sector = "") {
+  const normalizedSector = normalize(sector);
+  return choices.filter((choice) => choice.sectors?.test(normalizedSector)).map((choice) => choice.id);
 }
 
 export function getServiceChoice(id: string) {

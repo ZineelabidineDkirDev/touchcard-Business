@@ -24,6 +24,7 @@ export type OverviewData = {
   contacts: { id: string; name: string; company: string; source: string; date: string; fresh: boolean }[];
   notifications: { tag: string; title: string; desc: string; when: string; href: string }[];
   checklist: { label: string; done: boolean; href: string }[];
+  rubriques: { key: string; label: string; todo: string; href: string; ready: boolean }[];
 };
 
 const TZ = "Africa/Casablanca";
@@ -159,6 +160,7 @@ export function ClientOverview({ data: d }: { data: OverviewData }) {
         </motion.section>
       </div>
 
+      {d.rubriques.length > 0 && <Rubriques d={d} />}
       <TradeModule d={d} />
 
       <div className="flex flex-wrap items-stretch gap-5">
@@ -197,6 +199,28 @@ export function ClientOverview({ data: d }: { data: OverviewData }) {
         </section>
       </div>
     </div>
+  );
+}
+
+/** Rubriques de la carte publique créées pour la formule du client : prêtes ou à compléter. */
+function Rubriques({ d }: { d: OverviewData }) {
+  const todo = d.rubriques.filter((r) => !r.ready);
+  const ready = d.rubriques.length - todo.length;
+  return (
+    <section className={panel}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><div className="text-xs font-bold tracking-[.14em] text-[#6F6B63]">MA CARTE</div><h2 className="mt-1 text-xl font-semibold tracking-[-0.02em]">{todo.length ? "Rubriques à compléter" : "Toutes vos rubriques sont prêtes"}</h2></div>
+        <span className="rounded-full bg-[#D7FF08] px-3 py-1 text-xs font-bold">{ready}/{d.rubriques.length} prêtes</span>
+      </div>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {[...todo, ...d.rubriques.filter((r) => r.ready)].map((r) => (
+          <Link key={r.key} href={r.href} className={`flex items-start gap-3 rounded-[18px] border p-3.5 transition hover:-translate-y-0.5 hover:border-[#0A0703] ${r.ready ? "border-[#ECEBE6]" : "border-[#0A0703] bg-[#FBFFE6]"}`}>
+            <span className={`mt-0.5 inline-flex h-7 w-7 flex-none items-center justify-center rounded-full text-xs font-bold ${r.ready ? "bg-[#D7FF08]" : "bg-[#0A0703] text-[#D7FF08]"}`}>{r.ready ? "✓" : "!"}</span>
+            <span className="min-w-0"><span className="block text-sm font-semibold">{r.label}</span><span className="mt-0.5 block text-xs leading-[1.45] text-[#6F6B63]">{r.ready ? "Prête sur votre carte" : r.todo}</span></span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 

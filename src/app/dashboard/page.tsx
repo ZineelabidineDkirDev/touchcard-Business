@@ -5,6 +5,7 @@ import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
 import { OFFER_LABELS, tradeModeOf, type TradeMode } from "@/lib/client/trade";
 import { relativeDate } from "@/lib/admin/card-look";
 import { ClientOverview, type OverviewData } from "@/components/dashboard/client-overview";
+import { rubriquesFor } from "@/lib/cards/service-recipes";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
@@ -37,7 +38,7 @@ export default async function DashboardPage() {
   const [{ data: organization }, { data: cardsData }, { data: prospect }] = await Promise.all([
     orgId ? supabase.from("organizations").select("name,workspace_config").eq("id", orgId).maybeSingle() : Promise.resolve({ data: null }),
     orgId ? supabase.from("cards").select("id,slug,is_published,full_name,company_name,phone,email,avatar_url,bio,created_at").eq("organization_id", orgId).order("created_at") : Promise.resolve({ data: [] }),
-    supabase.from("prospect_requests").select("full_name,card_type").eq("user_id", user.id).maybeSingle(),
+    supabase.from("prospect_requests").select("full_name,card_type,project_needs").eq("user_id", user.id).maybeSingle(),
   ]);
   const config = (organization?.workspace_config ?? {}) as { version?: number; modules?: string[]; template?: string };
   const modules = Array.isArray(config.modules) ? config.modules : [];
@@ -161,6 +162,14 @@ export default async function DashboardPage() {
     { label: "Partager votre lien ou votre QR code", done: viewsThis + viewsPrev > 0, href: "/dashboard/cards" },
   ];
 
+  // Rubriques de la carte selon la formule choisie : prêtes ou à compléter.
+  const serviceId = String(((prospect?.project_needs ?? {}) as { selected?: string[] }).selected?.[0] ?? "");
+  const recipe = hasConfig ? rubriquesFor(modules, serviceId) : [];
+  const rubriqueCounts = await Promise.all(recipe.map((r) => r.table && orgId
+    ? Promise.resolve(supabase.from(r.table).select("id", { count: "exact", head: true }).eq("organization_id", orgId)).then((res) => res.count ?? 0, () => 0)
+    : Promise.resolve(-1)));
+  const rubriques = recipe.map((r, i) => ({ key: r.key, label: r.label, todo: r.todo, href: r.href, ready: r.key === "profile" ? profileReady : rubriqueCounts[i] !== 0 }));
+
   const fullName = String(user.user_metadata?.full_name || prospect?.full_name || card?.full_name || "").trim();
   const biz = String(organization?.name || card?.company_name || fullName || "votre activité");
   const total7 = views7.reduce((t, x) => t + x.v, 0), total30 = views30.reduce((t, x) => t + x.v, 0);
@@ -177,7 +186,7 @@ export default async function DashboardPage() {
     views7, views30, total7, total30, up: viewsThis >= viewsPrev && viewsThis > 0,
     mode, module: MODULE_TEXT[mode], shop,
     appts: apptList.filter((a) => new Date(a.startsAt) < week), availability: ruleList, orders, leads, catalog: catalog.slice(0, 8),
-    contacts: contactRows, notifications: notes, checklist,
+    contacts: contactRows, notifications: notes, checklist, rubriques,
   };
 
   return <ClientOverview data={data} />;
