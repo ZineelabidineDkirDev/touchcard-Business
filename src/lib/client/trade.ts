@@ -34,7 +34,7 @@ export function clientNav(modules: string[], hasWorkspaceConfig: boolean, hidden
     if (modules.includes("gym_registration")) add({ label: "Inscriptions & abonnements", href: "/dashboard/modules", key: "gym", module: true, badgeKey: "gym" });
     if (modules.includes("school_registration")) add({ label: "Préinscriptions & programmes", href: "/dashboard/modules", key: "school", module: true, badgeKey: "school" });
     if (modules.includes("product_catalog") || modules.includes("service_catalog") || modules.includes("room_catalog")) {
-      const label = modules.includes("room_catalog") ? "Chambres & tarifs" : mode === "order" && modules.includes("service_catalog") ? "Mon menu" : modules.includes("product_catalog") ? "Produits & catalogue" : "Prestations & tarifs";
+      const label = modules.includes("room_catalog") ? "Chambres & tarifs" : mode === "order" && modules.includes("service_catalog") ? "Mon menu" : modules.includes("product_catalog") && !modules.includes("orders") ? "Projets & biens" : modules.includes("product_catalog") ? "Produits & catalogue" : "Prestations & tarifs";
       add({ label, href: modules.includes("product_catalog") && !modules.includes("service_catalog") && !modules.includes("room_catalog") ? "/dashboard/cards" : "/dashboard/modules", key: "catalog", module: true });
     }
     if (modules.some((id) => ["bookings", "availability_calendar", "doctor_appointments", "car_rental"].includes(id))) add({ label: "Calendrier & disponibilités", href: "/dashboard/calendar", key: "calendar", module: true });

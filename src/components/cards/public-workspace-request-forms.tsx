@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { onAccentColor } from "@/components/cards/public-card-ui";
 
@@ -52,6 +52,18 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Un bouton ailleurs sur la carte (ex. « Demander un devis » sur un projet immobilier) ouvre la fiche déjà remplie.
+  useEffect(() => {
+    const onRequest = (event: Event) => {
+      const detail = (event as CustomEvent<{ type?: RequestType; message?: string }>).detail ?? {};
+      const next = types.find((item) => item.id === detail.type)?.id ?? types[0]?.id;
+      if (!next) return;
+      setType(next); setFeedback(null); setWhatsappUrl(""); setMessage(detail.message ?? ""); setOpen(true);
+    };
+    window.addEventListener("touchcard:request", onRequest);
+    return () => window.removeEventListener("touchcard:request", onRequest);
+  }, [types]);
 
   const hasWhatsApp = whatsappPhone.replace(/[^\d]/g, "").length >= 8;
   const onAccent = /^#[0-9a-fA-F]{6}$/.test(accent) ? onAccentColor(accent) : "#FFFFFF";

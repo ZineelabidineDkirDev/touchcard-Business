@@ -9,6 +9,7 @@ import { PublicWorkspaceRequestForms } from "@/components/cards/public-workspace
 import { bookingUiFromSections, sanitizeSectionBlocks } from "@/lib/cards/section-blocks";
 import { PublicBusinessModules } from "@/components/cards/public-business-modules";
 import { PublicIndustryModules } from "@/components/cards/public-industry-modules";
+import { PublicRealEstateProjects } from "@/components/cards/public-real-estate";
 import { PublicCardShare } from "@/components/cards/public-card-share";
 import { PublicWalletButtons } from "@/components/cards/public-wallet-buttons";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
@@ -88,7 +89,7 @@ async function PublicCardContent({
   const isTraining = /formation|centre de formation|ecole|enseignement|coaching|cours/.test(activitySector);
   const isHealth = /sante|medical|medecin|dentiste|clinique|cabinet medical|kinesitherapie|bien.?etre/.test(activitySector) && !/beaute|coiffure|barb|esthetique|spa|onglerie/.test(activitySector);
   const isHospitality = /hotel|riad|maison d.?hotes|hebergement|residence touristique|auberge/.test(activitySector);
-  const isRealEstate = /immobilier|agence immobiliere|promotion immobiliere|location immobiliere/.test(activitySector);
+  const isRealEstate = /immobilier|agence immobiliere|promotion immobiliere|location immobiliere/.test(activitySector) || /real_estate/.test(selectedNeed);
   const supportsBusinessCatalog = ["service", "e-business"].includes(template);
   const isBeauty = supportsBusinessCatalog && /beaute|cosmetique?s?|cosmetics?|esthetique|spa|hammam|salon de coiffure|coiffure|onglerie|maquillage|institut de beaute|massage|barber|barbier|barbershop/.test(activitySector + " " + selectedNeed);
   const cardIdentity = [card.job_title, card.company_name, card.full_name].filter(Boolean).join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -198,8 +199,11 @@ async function PublicCardContent({
   const showEmail = settings.show_email !== false && Boolean(card.email);
   const showWebsite = settings.show_website !== false && Boolean(card.website);
   const showRequests = !isCreativeProfile && settings.show_request_forms !== false && (allowOrders || allowBookings || allowQuotes || (isEcommerce && showCatalog) || (hasRoomCatalog && allowBookings));
-  const bookingLabel = String(bookingUi?.label || moduleSettings.bookings?.section_title || (isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : isRestaurant ? "Réserver une table" : isBeauty || isBarber ? "Prendre rendez-vous" : "Réserver"));
-  const primary = showRequests && isEcommerce
+  const bookingLabel = String(bookingUi?.label || moduleSettings.bookings?.section_title || (isRealEstate ? "Planifier une visite" : isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : isRestaurant ? "Réserver une table" : isBeauty || isBarber ? "Prendre rendez-vous" : "Réserver"));
+  const realEstateProjects = isRealEstate && settings.show_catalog !== false && showCatalog ? (catalogItems ?? []) : [];
+  const primary = realEstateProjects.length > 0
+    ? { href: "#projets", label: "Voir nos projets & prix", icon: "calendar" as const, external: false }
+    : showRequests && isEcommerce
     ? { href: "#shop", label: "Voir la boutique & commander", icon: "bag" as const, external: false }
     : showRequests && allowBookings
       ? { href: "#demandes", label: bookingLabel, icon: "calendar" as const, external: false }
@@ -292,6 +296,14 @@ async function PublicCardContent({
           </div>
 
           <div className="space-y-3 px-3.5">
+          {realEstateProjects.length > 0 && <PublicRealEstateProjects
+            projects={realEstateProjects.map((item) => ({ ...item, price: Number(item.price) }))}
+            mark={accentMark}
+            priceOnRequest={["hidden", "on_request"].includes(String(moduleSettings.product_catalog?.price_display ?? ""))}
+            allowQuotes={showRequests && allowQuotes}
+            allowBookings={showRequests && allowBookings}
+          />}
+
           {showRequests && <PublicWorkspaceRequestForms
             cardSlug={card.slug}
             accent={accent}
@@ -301,7 +313,7 @@ async function PublicCardContent({
             allowQuotes={allowQuotes}
             shopMode={isEcommerce}
             bookingLabel={bookingLabel}
-            bookingHint={String(bookingUi?.hint || moduleSettings.bookings?.confirmation_message || (isTraining ? "Demander une inscription à une formation" : isHealth ? "Choisir une date de consultation" : isHospitality ? "Choisir les dates de votre séjour" : "Choisir une date"))}
+            bookingHint={String(bookingUi?.hint || moduleSettings.bookings?.confirmation_message || (isRealEstate ? "Choisir une date de visite" : isTraining ? "Demander une inscription à une formation" : isHealth ? "Choisir une date de consultation" : isHospitality ? "Choisir les dates de votre séjour" : "Choisir une date"))}
             bookingDateMode={bookingUi?.dateMode ?? (isHospitality ? "stay" : "datetime")}
             bookingStartLabel={bookingUi?.startLabel}
             bookingEndLabel={bookingUi?.endLabel}
@@ -323,7 +335,7 @@ async function PublicCardContent({
 
           {!isCreativeProfile && settings.show_catalog_pdf !== false && showCatalog && catalogDocument?.file_url && <a href={catalogDocument.file_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-[24px] bg-[#0A0703] p-4 text-white transition active:scale-[.99]"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[#D7FF08] text-[#0A0703]"><PublicIcon name="file" /></span><span className="min-w-0 flex-1"><strong className="block text-sm font-semibold">Consulter notre catalogue PDF</strong><span className="mt-0.5 block truncate text-xs text-white/60">{catalogDocument.file_name || "Voir les prestations et tarifs"}</span></span><PublicIcon name="arrow" className="h-4 w-4 text-white/70" /></a>}
 
-          {settings.show_catalog !== false && showCatalog && (catalogItems?.length ?? 0) > 0 && (!isEcommerce || template !== "e-business") && <PublicSection title={String(moduleSettings.room_catalog?.section_title || moduleSettings.service_catalog?.section_title || moduleSettings.product_catalog?.section_title || (hasRoomCatalog ? "Nos chambres" : isBarber ? "Nos prestations barber" : isBeauty ? "Nos prestations beauté" : isRestaurant ? "Notre menu" : template === "service" ? "Prestations" : isRealEstate ? "Nos projets" : "Notre catalogue"))} aside={(catalogItems?.length ?? 0) > 0 ? <span className="text-xs text-[#6F6B63]">{catalogItems?.length} élément(s)</span> : undefined}>
+          {!isRealEstate && settings.show_catalog !== false && showCatalog && (catalogItems?.length ?? 0) > 0 && (!isEcommerce || template !== "e-business") && <PublicSection title={String(moduleSettings.room_catalog?.section_title || moduleSettings.service_catalog?.section_title || moduleSettings.product_catalog?.section_title || (hasRoomCatalog ? "Nos chambres" : isBarber ? "Nos prestations barber" : isBeauty ? "Nos prestations beauté" : isRestaurant ? "Notre menu" : template === "service" ? "Prestations" : isRealEstate ? "Nos projets" : "Notre catalogue"))} aside={(catalogItems?.length ?? 0) > 0 ? <span className="text-xs text-[#6F6B63]">{catalogItems?.length} élément(s)</span> : undefined}>
             {(catalogItems?.length ?? 0) > 0 ? <div className="mt-3 grid grid-cols-2 gap-2.5">
               {(catalogItems ?? []).map((item) => <article key={item.id} className="overflow-hidden rounded-[18px] border border-[#ECEBE6] bg-white">
                 {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[4/3] w-full object-cover" /> : <div className="flex aspect-[4/3] items-center justify-center bg-[#F4F3EE] text-[#B9B5AA]"><PublicIcon name="star" className="h-6 w-6" /></div>}
