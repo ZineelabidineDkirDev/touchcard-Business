@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 type Project = { id: string; name: string; description: string | null; price: number; currency: string; image_url: string | null };
 
 const TONES = ["#D7FF08", "#E4E1D9", "#0135B4", "#C8C2B4"];
@@ -28,10 +30,15 @@ function BuildingIllustration({ seed }: { seed: string }) {
   </div>;
 }
 
+const FIRST_VISIBLE = 2;
+
 export function PublicRealEstateProjects({ projects, mark, priceOnRequest, allowQuotes, allowBookings }: { projects: Project[]; mark: string; priceOnRequest: boolean; allowQuotes: boolean; allowBookings: boolean }) {
+  const [showAll, setShowAll] = useState(false);
+  const hidden = Math.max(0, projects.length - FIRST_VISIBLE);
+  const visible = showAll ? projects : projects.slice(0, FIRST_VISIBLE);
   return <section id="projets" className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
     <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">Nos projets</h2><span className="text-xs text-[#6F6B63]">{projects.length} projet{projects.length > 1 ? "s" : ""}</span></div>
-    <div className="mt-3.5 grid gap-3">{projects.map((project) => {
+    <div className="mt-3.5 grid gap-3">{visible.map((project) => {
       const details = (project.description ?? "").split(/\s+·\s+|\n/).map((part) => part.trim()).filter(Boolean);
       const chips = details.length > 1 ? details : [];
       const showPrice = !priceOnRequest && Number(project.price) > 0;
@@ -52,5 +59,10 @@ export function PublicRealEstateProjects({ projects, mark, priceOnRequest, allow
         </div>
       </article>;
     })}</div>
+    {hidden > 0 && <button type="button" aria-expanded={showAll} onClick={() => { setShowAll(!showAll); if (showAll) document.getElementById("projets")?.scrollIntoView({ behavior: "smooth" }); }}
+      className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4F3EE] text-[14px] font-semibold transition active:scale-[.98]">
+      {showAll ? "Voir moins" : `Voir plus de projets (+${hidden})`}
+      <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-4 w-4 transition ${showAll ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+    </button>}
   </section>;
 }
