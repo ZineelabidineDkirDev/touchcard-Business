@@ -93,6 +93,8 @@ async function PublicCardContent({
   const isBeauty = supportsBusinessCatalog && /beaute|cosmetique?s?|cosmetics?|esthetique|spa|hammam|salon de coiffure|coiffure|onglerie|maquillage|institut de beaute|massage|barber|barbier|barbershop/.test(activitySector + " " + selectedNeed);
   const cardIdentity = [card.job_title, card.company_name, card.full_name].filter(Boolean).join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const isBarber = /barber|barbier|barbershop/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
+  // Centre de formation (adultes) plutôt qu'école : pas d'élève mineur ni de parent à demander.
+  const isAdultTraining = /formation|training|coaching|cours|academy|academie/.test(activitySector + " " + selectedNeed + " " + cardIdentity) && !/ecole|scolaire|primaire|college|lycee|creche|maternelle|school/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
   const isRestaurant = supportsBusinessCatalog && /restaurant|restauration|cafe|coffee shop|snack|traiteur|pizzeria|boulangerie|patisserie/.test(activitySector + " " + selectedNeed);
   const hasRoomCatalog = modules.includes("room_catalog");
   const profileDraft = workspaceConfig.ai_suggestions?.profile_draft;
@@ -206,7 +208,7 @@ async function PublicCardContent({
       : settings.show_request_forms !== false && !isCreativeProfile && moduleEnabled("gym_registration")
         ? { href: "#abonnements", label: "Je m’inscris", icon: "calendar" as const, external: false }
       : settings.show_request_forms !== false && !isCreativeProfile && moduleEnabled("school_registration")
-        ? { href: "#programmes", label: "Préinscription", icon: "calendar" as const, external: false }
+        ? { href: "#programmes", label: isAdultTraining ? "Je m’inscris à une formation" : "Préinscription", icon: "calendar" as const, external: false }
       : whatsapp
         ? { href: "https://wa.me/" + whatsapp, label: "Écrire sur WhatsApp", icon: "whatsapp" as const, external: true }
         : showPhone
@@ -366,6 +368,7 @@ async function PublicCardContent({
             catalog={(businessModuleCatalog ?? []) as any[]}
             plans={(gymPlans ?? []) as any[]}
             programs={(schoolPrograms ?? []) as any[]}
+            adultTraining={isAdultTraining}
             accent={moduleAccent}
             whatsappPhone={fields.whatsapp || card.phone || ""}
             bookHref={showRequests && allowBookings ? "#demandes" : undefined}

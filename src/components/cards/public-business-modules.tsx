@@ -21,8 +21,8 @@ function Placeholder({ name }: { name: string }) {
   return <div className="flex aspect-[1/0.9] w-full items-center justify-center bg-[#ECEBE6]"><span className="text-[34px] font-semibold text-[#0A0703]/20">{name.trim().charAt(0).toUpperCase()}</span></div>;
 }
 
-export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
-  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; showCatalog?: boolean; showRequests?: boolean;
+export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, adultTraining = false, showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
+  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; adultTraining?: boolean; showCatalog?: boolean; showRequests?: boolean;
 }) {
   const enabled = (id: string) => modules.includes(id);
   const services = catalog.filter((item) => item.item_type !== "room");
@@ -81,7 +81,7 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
       </article>)}</div>
     </section>}
     {showRequests && enabled("gym_registration") && <GymSignup slug={slug} plans={plans} mark={mark} />}
-    {showRequests && enabled("school_registration") && <SchoolSignup slug={slug} programs={programs} mark={mark} />}
+    {showRequests && enabled("school_registration") && <SchoolSignup slug={slug} programs={programs} mark={mark} adult={adultTraining} />}
   </div>;
 }
 
@@ -134,34 +134,42 @@ function GymSignup({ slug, plans, mark }: { slug: string; plans: GymPlan[]; mark
 }
 
 /** École / centre de formation : programmes à choisir, puis préinscription. */
-function SchoolSignup({ slug, programs, mark }: { slug: string; programs: SchoolProgram[]; mark: string }) {
+function SchoolSignup({ slug, programs, mark, adult = false }: { slug: string; programs: SchoolProgram[]; mark: string; adult?: boolean }) {
   const [programId, setProgramId] = useState(programs[0]?.id ?? "");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const chosen = programs.find((program) => program.id === programId);
   const date = (value: string | null) => value ? new Date(value + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
   return <section id="programmes" className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
-    <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">Programmes & préinscription</h2>{programs.length > 0 && <span className="text-xs text-[#6F6B63]">{programs.length} programme{programs.length > 1 ? "s" : ""}</span>}</div>
-    {programs.length > 0 && <div role="radiogroup" aria-label="Programme" className="mt-3.5 grid gap-2.5">{programs.map((program) => {
+    <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{adult ? "Nos formations" : "Programmes & préinscription"}</h2>{programs.length > 0 && <span className="text-xs text-[#6F6B63]">{programs.length} {adult ? "formation" : "programme"}{programs.length > 1 ? "s" : ""}</span>}</div>
+    {programs.length > 0 && <div role="radiogroup" aria-label={adult ? "Formation" : "Programme"} className="mt-3.5 grid gap-2.5">{programs.map((program) => {
       const on = program.id === programId;
-      const when = [date(program.start_date), date(program.end_date)].filter(Boolean).join(" → ");
+      const start = date(program.start_date);
+      const end = date(program.end_date);
       return <button key={program.id} type="button" role="radio" aria-checked={on} onClick={() => setProgramId(program.id)} className={`rounded-[18px] p-4 text-left transition active:scale-[.99] ${on ? "bg-[#0A0703] text-white" : "bg-[#F4F3EE]"}`}>
         <span className="flex items-start justify-between gap-3">
-          <span className="min-w-0"><span className="block text-[15px] font-semibold">{program.title}</span><span className={`mt-0.5 block text-xs ${on ? "text-white/60" : "text-[#6F6B63]"}`}>{[program.duration_label, when].filter(Boolean).join(" · ") || program.description}</span></span>
-          {program.price != null && <span className="shrink-0 text-[16px] font-semibold" style={on ? { color: mark } : undefined}>{dh(program.price, program.currency)}</span>}
+          <span className="min-w-0 text-[15px] font-semibold">{program.title}</span>
+          {program.price != null && <span className="shrink-0 text-right"><span className="block text-[16px] font-semibold" style={on ? { color: mark } : undefined}>{dh(program.price, program.currency)}</span></span>}
         </span>
+        {program.description && <span className={`mt-1 block text-[12.5px] leading-5 ${on ? "text-white/70" : "text-[#6F6B63]"}`}>{program.description}</span>}
+        {(program.duration_label || start) && <span className="mt-3 flex flex-wrap gap-1.5">
+          {program.duration_label && <span className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${on ? "bg-white/10 text-white" : "bg-white text-[#3D3A34]"}`}>{program.duration_label}</span>}
+          {start && <span className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${on ? "bg-white/10 text-white" : "bg-white text-[#3D3A34]"}`}><span style={{ color: on ? mark : "#0A0703" }}>●</span> {end ? `${start} → ${end}` : `Début ${start}`}</span>}
+        </span>}
       </button>;
     })}</div>}
     {sent
-      ? <Sent title="Préinscription envoyée" text="L’établissement vous contacte pour finaliser l’inscription." />
+      ? <Sent title={adult ? "Inscription envoyée" : "Préinscription envoyée"} text={adult ? "Le centre vous rappelle pour confirmer votre place et les modalités de paiement." : "L’établissement vous contacte pour finaliser l’inscription."} />
       : <form action={async (data) => { setBusy(true); try { await submitPublicSchoolEnrollment(data); setSent(true); } finally { setBusy(false); } }} className="mt-3.5 grid gap-2">
         <input type="hidden" name="card_slug" value={slug} /><input type="hidden" name="program_id" value={programId} />
-        <input required name="student_name" placeholder="Nom complet de l’élève" maxLength={140} className={inputCls} />
-        <label className="grid gap-1 text-xs font-medium text-[#6F6B63]">Date de naissance<input name="student_birth_date" type="date" className={inputCls} /></label>
-        <input name="guardian_name" placeholder="Parent / tuteur (facultatif)" maxLength={140} className={inputCls} />
+        {adult && <p className="text-[13px] font-semibold">{chosen ? `Je m’inscris : ${chosen.title}` : "Je m’inscris"}</p>}
+        <input required name="student_name" placeholder={adult ? "Nom complet" : "Nom complet de l’élève"} maxLength={140} autoComplete={adult ? "name" : undefined} className={inputCls} />
+        {!adult && <label className="grid gap-1 text-xs font-medium text-[#6F6B63]">Date de naissance<input name="student_birth_date" type="date" className={inputCls} /></label>}
+        {!adult && <input name="guardian_name" placeholder="Parent / tuteur (facultatif)" maxLength={140} className={inputCls} />}
         <input required name="guardian_phone" type="tel" placeholder="Téléphone" maxLength={40} autoComplete="tel" className={inputCls} />
         <input name="student_email" type="email" placeholder="E-mail (facultatif)" autoComplete="email" className={inputCls} />
-        <textarea name="message" rows={2} placeholder="Niveau actuel, questions… (facultatif)" maxLength={1000} className={`${inputCls} h-auto py-3`} />
-        <button disabled={busy} className="mt-1 h-12 rounded-full bg-[#0A0703] text-[14px] font-semibold transition active:scale-[.98] disabled:opacity-60" style={{ color: mark }}>{busy ? "Envoi…" : "Envoyer la préinscription"}</button>
+        <textarea name="message" rows={2} placeholder={adult ? "Votre situation : étudiant, salarié, en reconversion… (facultatif)" : "Niveau actuel, questions… (facultatif)"} maxLength={1000} className={`${inputCls} h-auto py-3`} />
+        <button disabled={busy} className="mt-1 h-12 rounded-full bg-[#0A0703] text-[14px] font-semibold transition active:scale-[.98] disabled:opacity-60" style={{ color: mark }}>{busy ? "Envoi…" : adult ? "Réserver ma place" : "Envoyer la préinscription"}</button>
       </form>}
   </section>;
 }
