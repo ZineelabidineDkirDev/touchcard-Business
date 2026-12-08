@@ -76,6 +76,9 @@ export const CARD_MODULES: CardModuleDefinition[] = [
     { key: "appointment_duration", label: "Durée indicative (minutes)", type: "select", defaultValue: "30", options: [{ label: "15 minutes", value: "15" }, { label: "30 minutes", value: "30" }, { label: "45 minutes", value: "45" }, { label: "60 minutes", value: "60" }] },
     { key: "ask_reason", label: "Demander le motif de consultation", type: "checkbox", defaultValue: true },
   ] },
+  { id: "car_rental", label: "Location de voitures", description: "Véhicules, tarifs journaliers et demandes de réservation", group: "Location", templates: businessTemplates, configurationFields: [
+    { key: "section_title", label: "Titre public", type: "text", defaultValue: "Nos véhicules" },
+  ] },
   { id: "gym_registration", label: "Inscriptions salle de sport", description: "Formules d'abonnement et demandes d'inscription", group: "Sport & bien-être", templates: businessTemplates, configurationFields: [
     { key: "section_title", label: "Titre public", type: "text", defaultValue: "Nos abonnements" },
     { key: "show_trial", label: "Proposer une séance d'essai", type: "checkbox", defaultValue: true },

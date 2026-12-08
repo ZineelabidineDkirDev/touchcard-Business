@@ -77,7 +77,15 @@ export async function ensureStarterContent(supabase: SupabaseClient, organizatio
       }
     }
 
-    // 3. Réservations (restaurant, salon, rendez-vous, hébergement) : horaires réservables.
+    // 3. Location de voitures : l'agence (lieu de départ et de retour). Les véhicules et tarifs restent au client.
+    if (has("car_rental") && await count("rental_locations") === 0) {
+      await supabase.from("rental_locations").insert({
+        organization_id: organizationId, name: placeName.slice(0, 160), address: prospect?.business_address || null,
+        city: prospect?.city || null, phone: prospect?.business_phone || null, is_primary: true, is_active: true, is_public: true,
+      });
+    }
+
+    // 4. Réservations (restaurant, salon, rendez-vous, hébergement) : horaires réservables.
     if (!has("doctor_appointments") && (has("bookings") || has("availability_calendar")) && await count("business_availability_rules") === 0) {
       const all = [0, 1, 2, 3, 4, 5, 6];
       const rules = service === "restaurant"

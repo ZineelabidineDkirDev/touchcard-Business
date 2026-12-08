@@ -201,6 +201,8 @@ async function PublicCardContent({
     ? { href: "#shop", label: "Voir la boutique & commander", icon: "bag" as const, external: false }
     : showRequests && allowBookings
       ? { href: "#demandes", label: bookingLabel, icon: "calendar" as const, external: false }
+      : settings.show_request_forms !== false && settings.show_car_rental !== false && !isCreativeProfile && moduleEnabled("car_rental") && (rentalVehicles ?? []).length > 0
+        ? { href: "#vehicules", label: "Réserver une voiture", icon: "calendar" as const, external: false }
       : settings.show_request_forms !== false && !isCreativeProfile && moduleEnabled("gym_registration")
         ? { href: "#abonnements", label: "Je m’inscris", icon: "calendar" as const, external: false }
       : settings.show_request_forms !== false && !isCreativeProfile && moduleEnabled("school_registration")

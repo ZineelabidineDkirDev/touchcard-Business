@@ -23,35 +23,6 @@ function BookingStatus({status}:{status:BookingFeedback}) {
   <strong className="block">{status==="success"?"Demande envoyée":status==="conflict"?"Créneau indisponible":status==="invalid"?"Informations à vérifier":"Envoi impossible"}</strong>{messages[status]}
  </div>;
 }
-function PublicRentalBookingForm({slug,vehicleId,locations,button}:{slug:string;vehicleId:string;locations:IndustryLocation[];button:CSSProperties}) {
- const [status,setStatus]=useState<BookingFeedback>(null);
- const [pending,startTransition]=useTransition();
- function handleSubmit(event:FormEvent<HTMLFormElement>) {
-  event.preventDefault();
-  const form=event.currentTarget;
-  const data=new FormData(form);
-  startTransition(async()=>{
-   try {
-    const result=await submitPublicRentalBooking(data);
-    setStatus(result.status);
-    if(result.status==="success") form.reset();
-   } catch {
-    setStatus("error");
-   }
-  });
- }
- return <form onSubmit={handleSubmit} className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">
-  <input type="hidden" name="card_slug" value={slug}/><input type="hidden" name="vehicle_id" value={vehicleId}/>
-  <BookingStatus status={status}/>
-  <div className="grid grid-cols-2 gap-2"><label className="text-[10px] font-semibold text-slate-500">Retrait<input name="pickup_date" type="date" required className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs"/></label><label className="text-[10px] font-semibold text-slate-500">Retour<input name="return_date" type="date" required className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs"/></label></div>
-  {locations.length>0&&<div className="grid grid-cols-2 gap-2"><select name="pickup_location_id" className="min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs"><option value="">Lieu de retrait</option>{locations.map((l)=><option key={l.id} value={l.id}>{l.name}{l.city?" · "+l.city:""}</option>)}</select><select name="return_location_id" className="min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs"><option value="">Lieu de retour</option>{locations.map((l)=><option key={l.id} value={l.id}>{l.name}{l.city?" · "+l.city:""}</option>)}</select></div>}
-  <input name="customer_name" required placeholder="Nom complet" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs"/>
-  <div className="grid grid-cols-2 gap-2"><input name="customer_phone" required type="tel" placeholder="Téléphone" className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs"/><input name="customer_email" type="email" placeholder="E-mail" className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs"/></div>
-  <textarea name="customer_message" rows={2} placeholder="Message (facultatif)" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs"/>
-  <button disabled={pending} className="w-full rounded-xl px-3 py-3 text-xs font-black text-white disabled:cursor-wait disabled:opacity-60" style={button}>{pending?"Vérification…":"Envoyer ma demande"}</button>
-  <p className="text-[10px] leading-4 text-slate-400">Le tarif estimatif sera calculé automatiquement. La réservation reste en attente de confirmation.</p>
- </form>;
-}
 function PublicHealthcareBookingForm({slug,services,practitioners,locations,button}:{slug:string;services:HealthcareService[];practitioners:Practitioner[];locations:IndustryLocation[];button:React.CSSProperties}) {
  const [status,setStatus]=useState<BookingFeedback>(null);
  const [pending,startTransition]=useTransition();
@@ -84,22 +55,66 @@ function PublicHealthcareBookingForm({slug,services,practitioners,locations,butt
  </form>;
 }
 
+const CATEGORY:Record<string,string>={economy:"Économique",compact:"Compacte",suv:"SUV / 4x4",premium:"Premium",van:"Utilitaire",luxury:"Luxe"};
+const FUEL:Record<string,string>={petrol:"Essence",diesel:"Diesel",hybrid:"Hybride",electric:"Électrique",other:"Autre"};
+const fieldCls="h-12 w-full min-w-0 rounded-[14px] bg-[#F4F3EE] px-3.5 text-[14px] text-[#0A0703] outline-none placeholder:text-[#A19D94] focus:ring-2 focus:ring-[#0A0703]";
+const money=(value:number,currency:string)=>`${Number(value).toLocaleString("fr-FR")} ${currency==="MAD"?"DH":currency}`;
+function darkHex(hex:string){const h=hex.replace("#","");if(h.length!==6)return false;const n=parseInt(h,16);return (0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255))<110;}
+function todayPlus(days:number){const d=new Date();d.setDate(d.getDate()+days);return d.toISOString().slice(0,10);}
+
+/** Location de voitures : on choisit un véhicule, les dates, et on voit le total estimé avant d'envoyer. */
+function RentalSection({slug,vehicles,locations,mark,showRequests}:{slug:string;vehicles:RentalVehicle[];locations:IndustryLocation[];mark:string;showRequests:boolean}){
+ const [vehicleId,setVehicleId]=useState(vehicles[0]?.id??"");
+ const [pickup,setPickup]=useState("");
+ const [returned,setReturned]=useState("");
+ const [status,setStatus]=useState<BookingFeedback>(null);
+ const [pending,startTransition]=useTransition();
+ const chosen=vehicles.find((v)=>v.id===vehicleId);
+ const days=pickup&&returned?Math.round((Date.parse(returned)-Date.parse(pickup))/86400000):0;
+ function handleSubmit(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  const form=event.currentTarget;const data=new FormData(form);
+  startTransition(async()=>{try{const result=await submitPublicRentalBooking(data);setStatus(result.status);if(result.status==="success"){form.reset();setPickup("");setReturned("");}}catch{setStatus("error");}});
+ }
+ return <section id="vehicules" className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
+  <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">Nos véhicules</h2><span className="text-xs text-[#6F6B63]">{vehicles.length} véhicule{vehicles.length>1?"s":""}</span></div>
+  <div role="radiogroup" aria-label="Véhicule" className="mt-3.5 grid gap-2.5">{vehicles.map((v)=>{
+   const on=v.id===vehicleId;
+   return <button key={v.id} type="button" role="radio" aria-checked={on} onClick={()=>setVehicleId(v.id)} className={`overflow-hidden rounded-[18px] text-left transition active:scale-[.99] ${on?"bg-[#0A0703] text-white":"bg-[#F4F3EE]"}`}>
+    {v.image_url&&<img src={v.image_url} alt={v.brand+" "+v.model} loading="lazy" className="h-40 w-full object-cover"/>}
+    <span className="block p-4">
+     <span className="flex items-start justify-between gap-3">
+      <span className="min-w-0"><span className={`block text-[11px] font-medium uppercase tracking-[.08em] ${on?"text-white/60":"text-[#6F6B63]"}`}>{CATEGORY[v.category]??v.category}</span><span className="mt-0.5 block text-[15px] font-semibold">{v.brand} {v.model}</span></span>
+      <span className="shrink-0 text-right"><span className="block text-[17px] font-semibold" style={on?{color:mark}:undefined}>{money(v.daily_rate,v.currency)}</span><span className={`text-[11px] ${on?"text-white/60":"text-[#6F6B63]"}`}>/ jour</span></span>
+     </span>
+     <span className="mt-3 flex flex-wrap gap-1.5">{[v.model_year?String(v.model_year):null,`${v.seats} places`,v.transmission==="automatic"?"Automatique":"Manuelle",FUEL[v.fuel_type]??v.fuel_type].filter(Boolean).map((t)=><span key={t} className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${on?"bg-white/10 text-white":"bg-white text-[#3D3A34]"}`}>{t}</span>)}</span>
+     {v.description&&<span className={`mt-2.5 block text-[12.5px] leading-5 ${on?"text-white/70":"text-[#6F6B63]"}`}>{v.description}</span>}
+    </span>
+   </button>;})}</div>
+  {showRequests&&(status==="success"
+   ?<div className="mt-3.5 rounded-[18px] bg-[#0A0703] p-4 text-white"><p className="text-[15px] font-semibold"><span className="text-[#D7FF08]">✓</span> Demande de location envoyée</p><p className="mt-1 text-[13px] text-white/70">L’agence vérifie la disponibilité et vous rappelle pour confirmer.</p></div>
+   :<form onSubmit={handleSubmit} className="mt-3.5 grid gap-2">
+    <input type="hidden" name="card_slug" value={slug}/><input type="hidden" name="vehicle_id" value={vehicleId}/>
+    <p className="text-[13px] font-semibold">{chosen?`Je réserve : ${chosen.brand} ${chosen.model}`:"Je réserve"}</p>
+    {status&&<BookingStatus status={status}/>}
+    <div className="grid grid-cols-2 gap-2"><label className="grid min-w-0 gap-1 text-xs font-medium text-[#6F6B63]">Départ<input name="pickup_date" type="date" required min={todayPlus(0)} value={pickup} onChange={(e)=>setPickup(e.target.value)} className={fieldCls}/></label><label className="grid min-w-0 gap-1 text-xs font-medium text-[#6F6B63]">Retour<input name="return_date" type="date" required min={pickup||todayPlus(1)} value={returned} onChange={(e)=>setReturned(e.target.value)} className={fieldCls}/></label></div>
+    {chosen&&days>0&&<div className="flex items-center justify-between rounded-[14px] bg-[#F4F3EE] px-3.5 py-3"><span className="text-[13px] text-[#6F6B63]">{days} jour{days>1?"s":""} × {money(chosen.daily_rate,chosen.currency)}</span><span className="text-[15px] font-semibold">≈ {money(days*chosen.daily_rate,chosen.currency)}</span></div>}
+    {locations.length>0&&<div className="grid grid-cols-2 gap-2"><select name="pickup_location_id" aria-label="Lieu de départ" className={fieldCls}><option value="">Lieu de départ</option>{locations.map((l)=><option key={l.id} value={l.id}>{l.name}{l.city?" · "+l.city:""}</option>)}</select><select name="return_location_id" aria-label="Lieu de retour" className={fieldCls}><option value="">Lieu de retour</option>{locations.map((l)=><option key={l.id} value={l.id}>{l.name}{l.city?" · "+l.city:""}</option>)}</select></div>}
+    <input name="customer_name" required placeholder="Nom complet" autoComplete="name" maxLength={180} className={fieldCls}/>
+    <input name="customer_phone" required type="tel" placeholder="Téléphone" autoComplete="tel" maxLength={40} className={fieldCls}/>
+    <input name="customer_email" type="email" placeholder="E-mail (facultatif)" autoComplete="email" className={fieldCls}/>
+    <textarea name="customer_message" rows={2} placeholder="Livraison à l’aéroport, siège bébé… (facultatif)" maxLength={1000} className={`${fieldCls} h-auto py-3`}/>
+    <button disabled={pending} className="mt-1 h-12 rounded-full bg-[#0A0703] text-[14px] font-semibold transition active:scale-[.98] disabled:cursor-wait disabled:opacity-60" style={{color:mark}}>{pending?"Vérification…":"Demander la réservation"}</button>
+    <p className="text-center text-[11px] text-[#A19D94]">Rien à payer maintenant : l’agence confirme d’abord la disponibilité.</p>
+   </form>)}
+ </section>;
+}
+
 export function PublicIndustryModules({slug,accent,vehicles,rentalLocations,practitioners,services,healthLocations,availability,showCatalog=true,showRequests=true,showRental=true,showHealthcare=true}:{slug:string;accent:string;vehicles:RentalVehicle[];rentalLocations:IndustryLocation[];practitioners:Practitioner[];services:HealthcareService[];healthLocations:IndustryLocation[];availability:Availability[];showCatalog?:boolean;showRequests?:boolean;showRental?:boolean;showHealthcare?:boolean}){
  const button={backgroundColor:accent};
+ const mark=darkHex(accent)?"#D7FF08":accent;
  return <>
-  {showRental&&showCatalog&&vehicles.length>0&&<section className="rounded-2xl bg-white p-4">
-   <div className="flex items-end justify-between gap-2"><div><p className="text-[10px] font-black uppercase tracking-[.16em]" style={{color:accent}}>Location automobile</p><h2 className="mt-1 text-lg font-black text-slate-950">Nos véhicules</h2><p className="mt-1 text-xs text-slate-500">Choisissez votre véhicule et envoyez une demande de location.</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-500">{vehicles.length} véhicule{vehicles.length>1?"s":""}</span></div>
-   <div className="mt-4 space-y-4">{vehicles.map((vehicle)=> <article key={vehicle.id} className="overflow-hidden rounded-2xl border border-slate-100">
-    {vehicle.image_url?<img src={vehicle.image_url} alt={vehicle.brand+" "+vehicle.model} loading="lazy" className="h-44 w-full object-cover"/>:<div className="flex h-36 items-center justify-center bg-slate-50 text-5xl">🚘</div>}
-    <div className="p-3"><div className="flex items-start justify-between gap-2"><div><h3 className="text-sm font-black text-slate-950">{vehicle.brand} {vehicle.model}</h3><p className="mt-1 text-[11px] text-slate-500">{vehicle.model_year||"Récent"} · {vehicle.seats} places · {vehicle.transmission==="automatic"?"Automatique":"Manuelle"} · {vehicle.fuel_type}</p></div><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">{vehicle.category}</span></div>
-     {vehicle.description&&<p className="mt-2 text-xs leading-5 text-slate-600">{vehicle.description}</p>}
-     <p className="mt-3 text-lg font-black" style={{color:accent}}>{Number(vehicle.daily_rate).toLocaleString("fr-MA")} {vehicle.currency}<span className="ml-1 text-[10px] font-semibold text-slate-400">/ jour</span></p>
-     {showRequests&&<details className="mt-3"><summary className="flex cursor-pointer list-none items-center justify-center rounded-xl px-4 py-3 text-xs font-black text-white" style={button}>Demander une location</summary>
-      <PublicRentalBookingForm slug={slug} vehicleId={vehicle.id} locations={rentalLocations} button={button}/>
-     </details>}
-    </div>
-   </article>)}</div>
-  </section>}
+  {showRental&&showCatalog&&vehicles.length>0&&<RentalSection slug={slug} vehicles={vehicles} locations={rentalLocations} mark={mark} showRequests={showRequests}/>}
 
   {showHealthcare&&(practitioners.length>0||services.length>0)&&<section className="rounded-2xl bg-white p-4">
    <p className="text-[10px] font-black uppercase tracking-[.16em]" style={{color:accent}}>Santé & consultations</p><h2 className="mt-1 text-lg font-black text-slate-950">Prendre rendez-vous</h2><p className="mt-1 text-xs text-slate-500">Consultez les praticiens et prestations disponibles, puis envoyez une demande.</p>
