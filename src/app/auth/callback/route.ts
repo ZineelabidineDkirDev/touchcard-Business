@@ -13,7 +13,8 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {
-      return NextResponse.redirect(new URL("/login?error=invitation", requestUrl.origin));
+      const failure = next.startsWith("/reset-password") ? "/forgot-password?expired=1" : "/login?error=invitation";
+      return NextResponse.redirect(new URL(failure, requestUrl.origin));
     }
   }
 

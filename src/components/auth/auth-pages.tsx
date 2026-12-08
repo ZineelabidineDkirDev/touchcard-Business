@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useActionState, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { signIn, signOut, updatePassword, type AuthState } from "@/app/actions/auth";
+import { requestPasswordReset, signIn, signOut, updatePassword, type AuthState } from "@/app/actions/auth";
 import { useI18n } from "@/i18n/provider";
 import { EASE } from "@/components/ui/motion";
-import { SUPPORT_EMAIL as DEFAULT_SUPPORT_EMAIL, WHATSAPP_NUMBER } from "@/lib/contact";
+import { WHATSAPP_NUMBER } from "@/lib/contact";
 
 type L = "fr" | "en" | "ar";
 const LOGO = "/brand/touchcard-mark.svg";
@@ -44,11 +44,11 @@ const COPY = {
     },
     forgot: {
       kicker: "Sécurité du compte", titleA: "Mot de passe", titleB: "oublié ?",
-      intro: "Pour votre sécurité, la récupération du compte est traitée directement par l’équipe TouchCard.",
-      how: "Comment ça marche", steps: ["Écrivez-nous sur WhatsApp depuis le numéro indiqué dans votre demande.", "Communiquez l’adresse e-mail de votre compte.", "Après vérification, vous recevez un mot de passe provisoire.", "À la connexion suivante, vous choisissez un nouveau mot de passe."],
-      wa: "Contacter l’équipe sur WhatsApp", waMsg: "Bonjour TouchCard, j’ai oublié le mot de passe de mon espace client. E-mail du compte : ",
-      orMail: "Ou écrivez-nous par e-mail", gmail: "Gmail", outlook: "Outlook", otherMail: "Autre application e-mail",
-      mailSubject: "Mot de passe oublié — espace TouchCard Business",
+      intro: "Saisissez l’adresse e-mail de votre compte. Nous vous envoyons un lien pour choisir un nouveau mot de passe.",
+      how: "Comment ça marche", steps: ["Saisissez l’adresse e-mail de votre compte.", "Ouvrez l’e-mail « Réinitialiser votre mot de passe ».", "Cliquez sur le lien et choisissez votre nouveau mot de passe."],
+      submit: "Recevoir le lien", sentTitle: "Vérifiez votre boîte e-mail.",
+      sent: (e: string) => `Si un compte existe pour ${e}, un lien de réinitialisation vient d’être envoyé. Pensez à regarder dans les courriers indésirables. Le lien est valable 1 heure.`,
+      again: "Renvoyer le lien", expired: "Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau ci-dessous.",
       chip: "Récupération vérifiée", aside: "Nous vérifions votre identité avant de vous redonner l’accès à votre espace.",
     },
     reset: {
@@ -102,11 +102,11 @@ const COPY = {
     },
     forgot: {
       kicker: "Account security", titleA: "Forgot your", titleB: "password?",
-      intro: "For your security, account recovery is handled directly by the TouchCard team.",
-      how: "How it works", steps: ["Message us on WhatsApp from the number in your request.", "Tell us the email address of your account.", "After verification, you receive a temporary password.", "At your next login, you choose a new password."],
-      wa: "Contact the team on WhatsApp", waMsg: "Hello TouchCard, I forgot the password of my client workspace. Account email: ",
-      orMail: "Or email us", gmail: "Gmail", outlook: "Outlook", otherMail: "Other email app",
-      mailSubject: "Forgot password — TouchCard Business workspace",
+      intro: "Enter your account email address. We will send you a link to choose a new password.",
+      how: "How it works", steps: ["Enter your account email address.", "Open the “Reset your password” email.", "Click the link and choose your new password."],
+      submit: "Send me the link", sentTitle: "Check your inbox.",
+      sent: (e: string) => `If an account exists for ${e}, a reset link has just been sent. Check your spam folder too. The link is valid for 1 hour.`,
+      again: "Send the link again", expired: "This link has expired or was already used. Request a new one below.",
       chip: "Verified recovery", aside: "We verify your identity before giving you access to your workspace again.",
     },
     reset: {
@@ -160,11 +160,11 @@ const COPY = {
     },
     forgot: {
       kicker: "أمان الحساب", titleA: "نسيت", titleB: "كلمة المرور؟",
-      intro: "لأمانك، يتولى فريق TouchCard استرجاع الحساب مباشرة.",
-      how: "كيف يعمل ذلك", steps: ["راسلنا على واتساب من الرقم المذكور في طلبك.", "أرسل لنا البريد الإلكتروني لحسابك.", "بعد التحقق، تستلم كلمة مرور مؤقتة.", "عند الدخول التالي، تختار كلمة مرور جديدة."],
-      wa: "تواصل مع الفريق على واتساب", waMsg: "مرحباً TouchCard، نسيت كلمة مرور مساحتي. البريد الإلكتروني للحساب: ",
-      orMail: "أو راسلنا عبر البريد الإلكتروني", gmail: "Gmail", outlook: "Outlook", otherMail: "تطبيق بريد آخر",
-      mailSubject: "نسيت كلمة المرور — مساحة TouchCard Business",
+      intro: "أدخل البريد الإلكتروني لحسابك. سنرسل لك رابطاً لاختيار كلمة مرور جديدة.",
+      how: "كيف يعمل ذلك", steps: ["أدخل البريد الإلكتروني لحسابك.", "افتح رسالة « إعادة تعيين كلمة المرور ».", "اضغط على الرابط واختر كلمة مرور جديدة."],
+      submit: "استلام الرابط", sentTitle: "تحقق من بريدك الإلكتروني.",
+      sent: (e: string) => `إذا كان هناك حساب مرتبط بـ ${e}، فقد أُرسل إليه رابط إعادة التعيين. تحقق أيضاً من الرسائل غير المرغوب فيها. الرابط صالح لمدة ساعة.`,
+      again: "إعادة إرسال الرابط", expired: "انتهت صلاحية هذا الرابط أو تم استخدامه. اطلب رابطاً جديداً أدناه.",
       chip: "استرجاع موثّق", aside: "نتحقق من هويتك قبل إعادة الوصول إلى مساحتك.",
     },
     reset: {
@@ -213,7 +213,6 @@ const field = "h-14 w-full rounded-2xl border-[1.5px] border-[#E3E1DA] bg-white 
 const btn = "inline-flex items-center justify-center gap-2.5 rounded-full font-semibold transition-[transform,background-color,color] duration-200 hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 const btnInk = `${btn} h-14 bg-[#0A0703] px-7 text-base text-white hover:bg-[#2A241C]`;
 const btnOutline = `${btn} h-14 border-[1.5px] border-[#0A0703] px-7 text-base text-[#0A0703] hover:bg-[#F4F3EE]`;
-const btnMail = `${btn} h-14 gap-2.5 border-[1.5px] border-[#E2E0D8] bg-white px-4 text-base text-[#0A0703] hover:border-[#0A0703]`;
 const btnWa = `${btn} h-14 bg-[#25D366] px-7 text-base text-white hover:bg-[#1EBE5D]`;
 
 function WhatsAppIcon({ className = "h-5 w-5" }: { className?: string }) {
@@ -564,47 +563,50 @@ export function ResetPasswordView() {
 /* ------------------------------------------------------------------ */
 /* Mot de passe oublié                                                 */
 /* ------------------------------------------------------------------ */
-export function ForgotPasswordView({ supportEmail }: { supportEmail?: string }) {
+export function ForgotPasswordView({ expired }: { expired?: boolean }) {
   const { c } = useCopy();
-  const SUPPORT_EMAIL = (supportEmail || DEFAULT_SUPPORT_EMAIL).trim();
+  const f = c.forgot;
   const [email, setEmail] = useState("");
-  const href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(c.forgot.waMsg + (email.trim() || "…"))}`;
-  const body = c.forgot.waMsg + (email.trim() || "…");
-  const to = encodeURIComponent(SUPPORT_EMAIL), su = encodeURIComponent(c.forgot.mailSubject), bd = encodeURIComponent(body);
-  const gmailHref = `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${su}&body=${bd}`;
-  const outlookHref = `https://outlook.live.com/mail/0/deeplink/compose?to=${to}&subject=${su}&body=${bd}`;
-  const mailHref = `mailto:${SUPPORT_EMAIL}?subject=${su}&body=${bd}`;
+  const [state, action, pending] = useActionState<AuthState, FormData>(requestPasswordReset, {});
+  const sent = Boolean(state.success);
   return (
     <AuthShell aside="recovery">
-      <div className="flex flex-col gap-6">
-        <Heading kicker={c.forgot.kicker} a={c.forgot.titleA} b={c.forgot.titleB} intro={c.forgot.intro} />
-        <Rise i={1}>
-          <p className="mb-3 text-[15px] font-semibold">{c.forgot.how}</p>
-          <ol className="grid gap-2.5">
-            {c.forgot.steps.map((s, i) => (
-              <li key={s} className="flex items-start gap-3 text-[15px] leading-[1.5] text-[#3D3A34]">
-                <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${i === 0 ? "bg-[#0A0703] text-[#D7FF08]" : "bg-[#F1F0EB]"}`}>{i + 1}</span>{s}
-              </li>
-            ))}
-          </ol>
-        </Rise>
+      <form action={action} className="flex flex-col gap-6">
+        <Heading kicker={f.kicker} a={f.titleA} b={f.titleB} intro={f.intro} />
+        {expired && !sent && <Notice tone="error">{f.expired}</Notice>}
+        {sent ? (
+          <Rise i={1}>
+            <div className="rounded-3xl bg-[#0A0703] p-6 text-white">
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#D7FF08] text-[#0A0703]"><I d={CHECK} className="h-5 w-5" /></span>
+              <p className="mt-4 text-xl font-semibold">{f.sentTitle}</p>
+              <p className="mt-2 text-[15px] leading-[1.6] text-white/75">{f.sent(email.trim())}</p>
+            </div>
+          </Rise>
+        ) : (
+          <Rise i={1}>
+            <p className="mb-3 text-[15px] font-semibold">{f.how}</p>
+            <ol className="grid gap-2.5">
+              {f.steps.map((s, i) => (
+                <li key={s} className="flex items-start gap-3 text-[15px] leading-[1.5] text-[#3D3A34]">
+                  <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${i === 0 ? "bg-[#0A0703] text-[#D7FF08]" : "bg-[#F1F0EB]"}`}>{i + 1}</span>{s}
+                </li>
+              ))}
+            </ol>
+          </Rise>
+        )}
         <Rise i={2}>
           <label htmlFor="f-email" className="mb-2 block text-[15px] font-semibold">{c.email}</label>
-          <input id="f-email" type="email" autoComplete="email" placeholder={c.emailPh} value={email} onChange={(e) => setEmail(e.target.value)} className={field} dir="ltr" />
+          <input id="f-email" name="email" type="email" required autoComplete="email" placeholder={c.emailPh} value={email} onChange={(e) => setEmail(e.target.value)} className={field} dir="ltr" />
         </Rise>
+        {state.error && <Notice tone="error">{state.error}</Notice>}
         <Rise i={3} className="flex flex-col gap-3">
-          <a href={href} target="_blank" rel="noopener noreferrer" className={btnWa}><WhatsAppIcon />{c.forgot.wa}</a>
-          {SUPPORT_EMAIL && <>
-            <p className="mt-1 text-center text-[13px] font-semibold text-[#6F6B63]">{c.forgot.orMail}</p>
-            <div className="grid grid-cols-2 gap-3">
-              <a href={gmailHref} target="_blank" rel="noopener noreferrer" className={btnMail}><GmailIcon />{c.forgot.gmail}</a>
-              <a href={outlookHref} target="_blank" rel="noopener noreferrer" className={btnMail}><OutlookIcon />{c.forgot.outlook}</a>
-            </div>
-            <a href={mailHref} className="text-center text-[13px] font-semibold text-[#3D3A34] underline underline-offset-4">{c.forgot.otherMail}</a>
-          </>}
-          <Link href="/login" className={btnOutline}>{c.backLogin}</Link>
+          <button disabled={pending} className={sent ? btnOutline : btnInk}>
+            {pending ? c.wait : sent ? f.again : f.submit}
+            {pending ? <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-[#D7FF08]" /> : !sent && <I d={ARROW} className="h-[18px] w-[18px] rtl:-scale-x-100" />}
+          </button>
+          <Link href="/login" className="text-center text-sm font-semibold text-[#0A0703] underline underline-offset-4 hover:text-[#0135B4]">{c.backLogin}</Link>
         </Rise>
-      </div>
+      </form>
     </AuthShell>
   );
 }
@@ -747,17 +749,3 @@ export function PendingView({ data }: { data: PendingData }) {
   );
 }
 
-function GmailIcon() {
-  return <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-    <path d="M2 6.5 12 13l10-6.5V18a2 2 0 0 1-2 2h-2V9.8L12 14 6 9.8V20H4a2 2 0 0 1-2-2z" fill="#EA4335" />
-    <path d="M2 6.5A2.5 2.5 0 0 1 6 4.5l6 4.5 6-4.5a2.5 2.5 0 0 1 4 2L12 13z" fill="#C5221F" />
-    <path d="M18 20V9.8l4-3.3V18a2 2 0 0 1-2 2z" fill="#34A853" /><path d="M6 20V9.8L2 6.5V18a2 2 0 0 0 2 2z" fill="#4285F4" />
-  </svg>;
-}
-function OutlookIcon() {
-  return <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-    <rect x="9" y="5" width="13" height="14" rx="1.5" fill="#28A8EA" /><path d="M9 9l6.5 4L22 9" fill="none" stroke="#fff" strokeWidth="1.4" />
-    <rect x="2" y="7" width="10" height="10" rx="1.5" fill="#0364B8" />
-    <ellipse cx="7" cy="12" rx="2.4" ry="2.9" fill="none" stroke="#fff" strokeWidth="1.6" />
-  </svg>;
-}
