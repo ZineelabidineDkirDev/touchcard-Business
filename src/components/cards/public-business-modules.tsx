@@ -56,18 +56,7 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
             </div>
           </article>;
         })}</div>
-        : quoteMode ? <div className="mt-3.5 grid gap-2">{services.map((item) => {
-          const free = Number(item.price) <= 0;
-          return <article key={item.id} className="flex items-center gap-3 rounded-[18px] bg-[#F4F3EE] p-3">
-            {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" /> : <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#0A0703]" style={{ color: mark }}><svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={tradeIcon(item.name + " " + (item.description ?? ""), tradeHint)} /></svg></span>}
-            <div className="min-w-0 flex-1">
-              <h3 className="text-[14px] font-semibold leading-snug">{item.name}</h3>
-              {item.description && <p className="mt-0.5 line-clamp-2 text-xs leading-[1.45] text-[#6F6B63]">{item.description}</p>}
-              <p className="mt-1 text-[13px]">{free ? <strong className="font-semibold">Sur devis</strong> : <><span className="text-[#6F6B63]">dès </span><strong className="font-semibold">{price(item)}</strong></>}</p>
-            </div>
-            {showRequests && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("touchcard:request", { detail: { type: "quote", message: `Intervention : ${item.name}\n` } }))} className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#0A0703] px-3.5 text-xs font-semibold transition active:scale-95" style={{ color: mark }}>Devis</button>}
-          </article>;
-        })}</div>
+        : quoteMode ? <ArtisanServices services={services} tradeHint={tradeHint} mark={mark} showRequests={showRequests} price={price} />
         : <div className="mt-2 divide-y divide-[#ECEBE6]">{services.map((item) => {
           const ask = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Bonjour, je souhaite réserver : ${item.name} (${price(item)}).`)}` : "";
           const href = bookHref || ask;
@@ -120,6 +109,75 @@ const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/
 function tradeIcon(text: string, trade: string) {
   const own = fold(text);
   return (TRADE_ICONS.find((icon) => icon.test.test(own)) ?? TRADE_ICONS.find((icon) => icon.test.test(fold(trade))))?.path ?? WRENCH;
+}
+
+/** Groupes de métiers, dans l'ordre où l'artisan les cite dans sa fonction. */
+const TRADE_GROUPS: { key: string; label: string; test: RegExp; path: string }[] = [
+  { key: "plomberie", label: "Plomberie", test: /plomb|fuite|debouch|wc|evier|robinet|canalis|tuyau|lavabo|sanitaire|chauffe.?eau/, path: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" },
+  { key: "chauffage", label: "Chauffage", test: /chauffag|chaudi|radiateur|gaz/, path: "M12 22a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-3-2 2-3 4-3 7a6 6 0 0 0 6 6z" },
+  { key: "electricite", label: "Électricité", test: /electri|prise|tableau|eclairage|cabl|interrupteur|disjonct/, path: "M13 2 4 14h7l-1 8 9-12h-7z" },
+  { key: "clim", label: "Climatisation", test: /clim|froid|ventil|frigor/, path: "M12 2v20M4 6l16 12M20 6 4 18" },
+  { key: "serrurerie", label: "Serrurerie", test: /serrur|blind|cadenas|verrou/, path: "M8 21a5 5 0 1 1 0-10 5 5 0 0 1 0 10zM11.5 12.5 21 3M17 7l3 3M15 9l2 2" },
+  { key: "renovation", label: "Rénovation", test: /renov|salle de bain|cuisine|amenag|peint|carrel|faience|macon|platre|enduit/, path: "M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM6 12V6a2 2 0 0 1 4 0M7 20l-1 2M17 20l1 2" },
+  { key: "menuiserie", label: "Menuiserie", test: /menuis|bois|porte|placard|meuble|parquet|charpent|ebenist/, path: "M14 4l6 6-3 3-6-6zM11 7l-8 8 2 2 2 2 8-8M3 21l4-4" },
+  { key: "peinture", label: "Peinture", test: /peint|enduit|ravalement/, path: "M4 4h13v5H4zM17 6.5h3V12h-8v3M10 15h4v6h-4z" },
+  { key: "maconnerie", label: "Maçonnerie & carrelage", test: /macon|carrel|beton|faience|zellige|platre|cloison/, path: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v5M15 10v5M9 15v4" },
+  { key: "vitrerie", label: "Vitrerie & alu", test: /vitr|alumin|fenetre|baie|miroir|pvc/, path: "M4 3h16v18H4zM12 3v18M4 12h16" },
+  { key: "jardin", label: "Jardinage", test: /jardin|elag|gazon|arros|paysag/, path: "M5 21c0-9 6-15 16-16-1 10-7 16-16 16zM5 21l8-8" },
+];
+
+/** Range les interventions par métier : d'abord les métiers cités dans la fonction (dans cet ordre), puis les autres. */
+function groupByTrade(services: CatalogItem[], tradeHint: string) {
+  const cited = fold(tradeHint).split(/[·,/&|+\-]|\bet\b/).map((part) => part.trim()).filter(Boolean)
+    .map((part) => TRADE_GROUPS.find((trade) => trade.test.test(part))).filter((trade): trade is (typeof TRADE_GROUPS)[number] => Boolean(trade));
+  const order = [...new Map(cited.map((trade) => [trade.key, trade])).values()];
+  const buckets = new Map<string, CatalogItem[]>();
+  const pick = (text: string, pool: typeof TRADE_GROUPS) => pool.find((trade) => trade.test.test(fold(text)));
+  for (const item of services) {
+    const trade = pick(item.name, order) ?? pick(item.description ?? "", order) ?? pick(item.name, TRADE_GROUPS) ?? pick(item.description ?? "", TRADE_GROUPS) ?? order[0];
+    const key = trade?.key ?? "autres";
+    if (trade && !order.includes(trade)) order.push(trade);
+    buckets.set(key, [...(buckets.get(key) ?? []), item]);
+  }
+  const groups = order.filter((trade) => buckets.has(trade.key)).map((trade) => ({ key: trade.key, label: trade.label, path: trade.path, items: buckets.get(trade.key)! }));
+  if (buckets.has("autres")) groups.push({ key: "autres", label: "Autres interventions", path: WRENCH, items: buckets.get("autres")! });
+  return groups;
+}
+
+function ArtisanServices({ services, tradeHint, mark, showRequests, price }: { services: CatalogItem[]; tradeHint: string; mark: string; showRequests: boolean; price: (item: CatalogItem) => string }) {
+  const groups = groupByTrade(services, tradeHint);
+  const [active, setActive] = useState("all");
+  const row = (item: CatalogItem) => {
+    const free = Number(item.price) <= 0;
+          return <article key={item.id} className="flex items-center gap-3 rounded-[18px] bg-[#F4F3EE] p-3">
+            {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" /> : <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#0A0703]" style={{ color: mark }}><svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={tradeIcon(item.name + " " + (item.description ?? ""), tradeHint)} /></svg></span>}
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[14px] font-semibold leading-snug">{item.name}</h3>
+              {item.description && <p className="mt-0.5 line-clamp-2 text-xs leading-[1.45] text-[#6F6B63]">{item.description}</p>}
+              <p className="mt-1 text-[13px]">{free ? <strong className="font-semibold">Sur devis</strong> : <><span className="text-[#6F6B63]">dès </span><strong className="font-semibold">{price(item)}</strong></>}</p>
+            </div>
+            {showRequests && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("touchcard:request", { detail: { type: "quote", message: `Intervention : ${item.name}\n` } }))} className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#0A0703] px-3.5 text-xs font-semibold transition active:scale-95" style={{ color: mark }}>Devis</button>}
+          </article>;
+  };
+  if (groups.length < 2) return <div className="mt-3.5 grid gap-2">{services.map(row)}</div>;
+  const shown = active === "all" ? groups : groups.filter((group) => group.key === active);
+  const chip = (key: string, label: string, count: number, path?: string) => {
+    const on = active === key;
+    return <button key={key} type="button" aria-pressed={on} onClick={() => setActive(key)} className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-95 ${on ? "bg-[#0A0703] text-white" : "bg-[#F4F3EE] text-[#0A0703]"}`}>
+      {path && <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[15px] w-[15px]" fill="none" stroke={on ? mark : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>}
+      {label}<span className={on ? "text-white/60" : "text-[#6F6B63]"}>{count}</span>
+    </button>;
+  };
+  return <>
+    <div className="-mx-[18px] mt-3.5 flex gap-1.5 overflow-x-auto px-[18px] pb-1 [scrollbar-width:none]">
+      {chip("all", "Tout", services.length)}
+      {groups.map((group) => chip(group.key, group.label, group.items.length, group.path))}
+    </div>
+    <div className="mt-3 space-y-4">{shown.map((group) => <div key={group.key}>
+      {active === "all" && <h3 className="mb-2 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[.08em] text-[#6F6B63]"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 text-[#0A0703]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={group.path} /></svg>{group.label}</h3>}
+      <div className="grid gap-2">{group.items.map(row)}</div>
+    </div>)}</div>
+  </>;
 }
 
 const inputCls = "h-12 w-full rounded-[14px] bg-[#F4F3EE] px-3.5 text-[14px] text-[#0A0703] outline-none placeholder:text-[#A19D94] focus:ring-2 focus:ring-[#0A0703]";
