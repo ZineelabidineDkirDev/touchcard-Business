@@ -146,10 +146,8 @@ async function PublicCardContent({
     ? await supabase.from("healthcare_practitioners").select("id,full_name,professional_title,specialty,biography,avatar_url,languages")
       .eq("organization_id", card.organization_id).eq("is_active", true).eq("is_public", true).limit(30)
     : { data: [] as PublicPractitioner[] };
-  const { data: healthcareServices } = moduleEnabled("doctor_appointments")
-    ? await supabase.from("healthcare_services").select("id,name,specialty,description,duration_minutes,price,currency,consultation_mode,image_url,practitioner_id")
-      .eq("organization_id", card.organization_id).eq("is_active", true).eq("is_public", true).order("display_order").limit(30)
-    : { data: [] as PublicHealthcareService[] };
+  // Santé : pas de liste de prestations sur la carte, le patient demande simplement un rendez-vous.
+  const healthcareServices: PublicHealthcareService[] = [];
   const { data: healthcareLocations } = moduleEnabled("doctor_appointments")
     ? await supabase.from("healthcare_locations").select("id,name,city,address")
       .eq("organization_id", card.organization_id).eq("is_active", true).eq("is_public", true).limit(20)

@@ -177,10 +177,10 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
   const profileDraft = config.ai_suggestions?.profile_draft;
   // Module santé : le bloc « Santé & consultations » de la carte publique se remplit depuis l'espace santé.
   const healthEnabled = modules.includes("doctor_appointments");
-  const [{ count: practitionerCount }, { count: healthServiceCount }] = healthEnabled && organizationId
+  const [{ count: practitionerCount }, { count: healthSlotCount }] = healthEnabled && organizationId
     ? await Promise.all([
       supabase.from("healthcare_practitioners").select("id", { count: "exact", head: true }).eq("organization_id", organizationId),
-      supabase.from("healthcare_services").select("id", { count: "exact", head: true }).eq("organization_id", organizationId),
+      supabase.from("healthcare_availability_rules").select("id", { count: "exact", head: true }).eq("organization_id", organizationId),
     ])
     : [{ count: 0 }, { count: 0 }];
   const publicSiteUrl = await currentSiteUrl();
@@ -317,13 +317,13 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
         </div>
       </> }] : []),
       ...(healthEnabled ? [{ id: "health", label: "Santé & consultations", icon: "catalog" as const, kind: "standalone" as const, panel: <>
-        <PanelHeading icon="catalog" title="Santé & consultations" hint="Le bloc « Prendre rendez-vous » de votre carte affiche vos praticiens, prestations et horaires. Il apparaît dès qu’un praticien ou une prestation est ajouté." />
+        <PanelHeading icon="catalog" title="Santé & consultations" hint="Le bloc « Prendre rendez-vous » de votre carte affiche vos praticiens et vos horaires. Il apparaît dès qu’un praticien est ajouté." />
         <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-2xl bg-[#F4F3EE] p-3.5"><div className="text-xs text-[#6F6B63]">Praticiens</div><div className="mt-0.5 text-[22px] font-semibold">{practitionerCount ?? 0}</div></div>
-          <div className="rounded-2xl bg-[#F4F3EE] p-3.5"><div className="text-xs text-[#6F6B63]">Prestations</div><div className="mt-0.5 text-[22px] font-semibold">{healthServiceCount ?? 0}</div></div>
+          <div className="rounded-2xl bg-[#F4F3EE] p-3.5"><div className="text-xs text-[#6F6B63]">Créneaux horaires</div><div className="mt-0.5 text-[22px] font-semibold">{healthSlotCount ?? 0}</div></div>
         </div>
-        {!(practitionerCount || healthServiceCount) && <p className="mt-3 rounded-2xl bg-[#FBFFE6] p-3.5 text-sm text-[#3D3A34]">Le bloc n’est pas encore visible sur votre carte : ajoutez au moins un praticien ou une prestation.</p>}
-        <a href="/dashboard/healthcare" className="mt-4 inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#0A0703] px-5 text-sm font-semibold text-white transition hover:-translate-y-0.5">Gérer praticiens, prestations et horaires <span className="text-[#D7FF08]">→</span></a>
+        {!practitionerCount && <p className="mt-3 rounded-2xl bg-[#FBFFE6] p-3.5 text-sm text-[#3D3A34]">Le bloc n’est pas encore visible sur votre carte : ajoutez au moins un praticien.</p>}
+        <a href="/dashboard/healthcare" className="mt-4 inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#0A0703] px-5 text-sm font-semibold text-white transition hover:-translate-y-0.5">Gérer praticiens et horaires <span className="text-[#D7FF08]">→</span></a>
       </> }] : []),
       { id: "visibility", label: "Rubriques visibles", icon: "eye", kind: "standalone", panel: <>
         <PanelHeading icon="eye" title="Ce que voient vos visiteurs" hint="Cochez les rubriques à afficher après un scan. Le changement se voit tout de suite dans l’aperçu." />

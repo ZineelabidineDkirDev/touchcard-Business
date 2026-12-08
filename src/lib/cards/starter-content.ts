@@ -69,12 +69,6 @@ export async function ensureStarterContent(supabase: SupabaseClient, organizatio
           day_of_week: r.day, starts_at: r.from, ends_at: r.to, slot_minutes: 30, is_available: true,
         })));
       }
-      if (await count("healthcare_services") === 0) {
-        await supabase.from("healthcare_services").insert({
-          organization_id: organizationId, practitioner_id: practitionerId, name: "Consultation", duration_minutes: 30,
-          consultation_mode: "in_person", is_active: true, is_public: true,
-        });
-      }
     }
 
     // 3. Location de voitures : l'agence (lieu de départ et de retour). Les véhicules et tarifs restent au client.
