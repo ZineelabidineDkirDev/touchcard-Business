@@ -1,4 +1,7 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
+import { createClient as createPublicClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +27,34 @@ type PublicIndustryLocation = { id: string; name: string; city: string | null; a
 type PublicPractitioner = { id: string; full_name: string; professional_title: string | null; specialty: string | null; biography: string | null; avatar_url: string | null; languages: string[] };
 type PublicHealthcareService = { id: string; name: string; specialty: string | null; description: string | null; duration_minutes: number; price: number | null; currency: string; consultation_mode: string; image_url: string | null; practitioner_id: string | null };
 type PublicHealthcareAvailability = { id: string; practitioner_id: string; day_of_week: number | null; specific_date: string | null; starts_at: string; ends_at: string; slot_minutes: number };
+
+// Aperçu du lien (WhatsApp, Messenger, SMS…) : nom, métier et photo du titulaire de la carte.
+async function cardPreview(slug: string) {
+  "use cache";
+  cacheLife("minutes");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return null;
+  const { data } = await createPublicClient(url, key, { auth: { persistSession: false } })
+    .from("cards").select("full_name,job_title,company_name,bio,avatar_url,cover_url")
+    .eq("slug", slug).eq("is_published", true).maybeSingle();
+  return data;
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const card = await cardPreview(slug);
+  if (!card) return { title: "Carte introuvable", robots: { index: false } };
+  const role = [card.job_title, card.company_name].filter(Boolean).join(" · ");
+  const title = role ? `${card.full_name} — ${role}` : card.full_name;
+  const description = (card.bio?.trim() || `Carte de visite digitale de ${card.full_name}. Enregistrez le contact, appelez ou écrivez en un geste.`).slice(0, 180);
+  const image = card.avatar_url || card.cover_url || undefined;
+  return {
+    title: { absolute: title },
+    description,
+    openGraph: { title, description, type: "profile", siteName: "TouchCard Business", images: image ? [{ url: image }] : undefined },
+    twitter: { card: image ? "summary" : "summary", title, description, images: image ? [image] : undefined },
+  };
+}
 
 export default function PublicCardPage({
   params, searchParams,
