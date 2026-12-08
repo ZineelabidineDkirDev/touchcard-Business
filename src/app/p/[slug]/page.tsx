@@ -194,7 +194,7 @@ async function PublicCardContent({
   const showEmail = settings.show_email !== false && Boolean(card.email);
   const showWebsite = settings.show_website !== false && Boolean(card.website);
   const showRequests = !isCreativeProfile && settings.show_request_forms !== false && (allowOrders || allowBookings || allowQuotes || (isEcommerce && showCatalog) || (hasRoomCatalog && allowBookings));
-  const bookingLabel = String(bookingUi?.label || moduleSettings.bookings?.section_title || (isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : "Réserver"));
+  const bookingLabel = String(bookingUi?.label || moduleSettings.bookings?.section_title || (isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : isRestaurant ? "Réserver une table" : "Réserver"));
   const primary = showRequests && isEcommerce
     ? { href: "#shop", label: "Voir la boutique & commander", icon: "bag" as const, external: false }
     : showRequests && allowBookings
