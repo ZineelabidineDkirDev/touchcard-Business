@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FoodIllustration } from "@/components/cards/food-illustrations";
 import {
   submitPublicGymRegistration, submitPublicSchoolEnrollment,
 } from "@/app/actions/public-business-modules";
@@ -14,11 +15,6 @@ function isDark(hex: string) {
   if (!m) return true;
   const n = parseInt(m[1], 16);
   return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 90;
-}
-
-/** Vignette sans photo : initiale du plat sur fond neutre. */
-function Placeholder({ name }: { name: string }) {
-  return <div className="flex aspect-[1/0.9] w-full items-center justify-center bg-[#ECEBE6]"><span className="text-[34px] font-semibold text-[#0A0703]/20">{name.trim().charAt(0).toUpperCase()}</span></div>;
 }
 
 export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, adultTraining = false, quoteMode = false, tradeHint = "", showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
@@ -42,18 +38,11 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
       <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{hasMenu ? "Notre menu" : quoteMode ? "Nos interventions" : "Nos prestations"}</h2><span className="text-xs text-[#6F6B63]">{services.length} {hasMenu ? (services.length > 1 ? "plats" : "plat") : quoteMode ? (services.length > 1 ? "interventions" : "intervention") : (services.length > 1 ? "prestations" : "prestation")}</span></div>
       {quoteMode && !hasMenu && <p className="mt-1 text-[13px] text-[#6F6B63]">Tarifs indicatifs. Le prix exact est fixé après le devis gratuit.</p>}
       {hasMenu
-        ? <MenuGrid items={services} mark={mark} renderItem={(item, compact) => {
+        ? <MenuGrid items={services} mark={mark} renderItem={(item) => {
           const order = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Bonjour, je souhaite commander : ${item.name} (${price(item)}).`)}` : "";
           const plus = showRequests && order ? <a href={order} target="_blank" rel="noopener noreferrer" aria-label={`Commander ${item.name} sur WhatsApp`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0703] text-lg font-semibold leading-none transition active:scale-90" style={{ color: mark }}>+</a> : null;
-          // Sans photos : liste compacte (nom, détail, prix, +) plutôt que de grandes vignettes vides.
-          if (compact) return <article key={item.id} className="flex items-center gap-3 py-2.5">
-            {item.image_url && <img src={item.image_url} alt={item.name} loading="lazy" className="h-12 w-12 shrink-0 rounded-[12px] object-cover" />}
-            <div className="min-w-0 flex-1"><h4 className="text-[14px] font-semibold leading-snug">{item.name}</h4>{item.description && <p className="mt-0.5 line-clamp-1 text-xs text-[#6F6B63]">{item.description}</p>}</div>
-            <strong className="shrink-0 text-[14px] font-semibold">{price(item)}</strong>
-            {plus}
-          </article>;
           return <article key={item.id} className="flex flex-col overflow-hidden rounded-[18px] bg-[#F4F3EE]">
-            {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[1/0.9] w-full object-cover" /> : <Placeholder name={item.name} />}
+            {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[1/0.9] w-full object-cover" /> : <FoodIllustration name={item.name} description={item.description} />}
             <div className="flex flex-1 flex-col p-3">
               <h3 className="text-[13.5px] font-semibold leading-snug">{item.name}</h3>
               {item.description && <p className="mt-1 line-clamp-2 text-[11.5px] leading-[1.45] text-[#6F6B63]">{item.description}</p>}
@@ -205,8 +194,7 @@ const MENU_CATEGORIES: { label: string; test: RegExp }[] = [
   { label: "Desserts & crêpes", test: /dessert|crepe|gaufre|gateau|tarte|glace|patisser|cheesecake|tiramisu|fondant|cookie|brownie/ },
   { label: "Boissons", test: /\bcafe\b|\bthe\b|jus|soda|boisson|\beau\b|smoothie|milkshake|latte|cappuccino|espresso|nespresso|coca|limonade|mojito|panache|ice tea/ },
 ];
-function MenuGrid({ items, renderItem, mark }: { items: CatalogItem[]; renderItem: (item: CatalogItem, compact: boolean) => React.ReactNode; mark: string }) {
-  const compact = items.filter((item) => item.image_url).length < items.length / 2;
+function MenuGrid({ items, renderItem, mark }: { items: CatalogItem[]; renderItem: (item: CatalogItem) => React.ReactNode; mark: string }) {
   const [active, setActive] = useState("Tout");
   const buckets = new Map<string, CatalogItem[]>();
   for (const item of items) {
@@ -214,9 +202,7 @@ function MenuGrid({ items, renderItem, mark }: { items: CatalogItem[]; renderIte
     buckets.set(label, [...(buckets.get(label) ?? []), item]);
   }
   const groups = [...MENU_CATEGORIES.map((category) => category.label), "Autres"].filter((label) => buckets.has(label)).map((label) => ({ label, items: buckets.get(label)! }));
-  const grid = (list: CatalogItem[]) => compact
-    ? <div className="divide-y divide-[#ECEBE6]">{list.map((item) => renderItem(item, true))}</div>
-    : <div className="grid grid-cols-2 gap-2.5">{list.map((item) => renderItem(item, false))}</div>;
+  const grid = (list: CatalogItem[]) => <div className="grid grid-cols-2 gap-2.5">{list.map(renderItem)}</div>;
   if (groups.length < 2) return <div className="mt-3.5">{grid(items)}</div>;
   const shown = active === "Tout" ? groups : groups.filter((group) => group.label === active);
   return <>
@@ -226,10 +212,8 @@ function MenuGrid({ items, renderItem, mark }: { items: CatalogItem[]; renderIte
         return <button key={tab.label} type="button" aria-pressed={on} onClick={() => setActive(tab.label)} className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-95 ${on ? "bg-[#0A0703] text-white" : "bg-[#F4F3EE] text-[#0A0703]"}`}>{tab.label}<span style={on ? { color: mark } : undefined} className={on ? "" : "text-[#6F6B63]"}>{tab.count}</span></button>;
       })}
     </div>
-    <div className="mt-3 space-y-4">{shown.map((group) => <div key={group.label}>
-      {active === "Tout" && <h3 className={`text-[13px] font-semibold uppercase tracking-[.08em] text-[#6F6B63] ${compact ? "mb-0.5" : "mb-2"}`}>{group.label}</h3>}
-      {grid(group.items)}
-    </div>)}</div>
+    {/* « Tout » : une seule grille continue, rangée par catégorie (pas de trous entre les catégories). */}
+    <div className="mt-3">{grid(shown.flatMap((group) => group.items))}</div>
   </>;
 }
 
