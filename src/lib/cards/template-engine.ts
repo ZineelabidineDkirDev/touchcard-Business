@@ -125,7 +125,7 @@ export function generateTemplateBlueprint(input: {
   const isRealEstate = /immobilier|agence immobiliere|promotion immobiliere|location immobiliere/.test(sectorText);
   const isTraining = /formation|centre de formation|ecole|enseignement|coaching|cours/.test(sectorText);
   const isHealth = /sante|medical|medecin|dentiste|clinique|cabinet medical|kinesitherapie|bien.?etre/.test(sectorText);
-  const isHospitality = /hotel|riad|maison d.?hotes|hebergement|residence touristique|auberge/.test(sectorText);
+  const isHospitality = /hotel|riad|ryad|dar diafa|dar d.?hotes|maison d.?hotes|chambres? d.?hotes|gite|hebergement|residence touristique|auberge|kasbah/.test(sectorText);
   const isBeautySector = /beaute|cosmetique?s?|cosmetics?|esthetique|spa|hammam|salon de coiffure|coiffure|onglerie|maquillage|institut de beaute|massage/.test(sectorText) || /beaute|cosmetique|esthetique|spa|hammam|onglerie|maquillage|massage/.test(text);
   // E-Contact reste strictement personnel. Les règles commerciales ne s’appliquent qu’aux modèles E-Service et E-Business.
   const isBeauty = isBeautySector && ["service", "e-business"].includes(template);

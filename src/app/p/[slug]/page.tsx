@@ -88,7 +88,7 @@ async function PublicCardContent({
   );
   const isTraining = /formation|centre de formation|ecole|enseignement|coaching|cours/.test(activitySector);
   const isHealth = /sante|medical|medecin|dentiste|clinique|cabinet medical|kinesitherapie|bien.?etre/.test(activitySector) && !/beaute|coiffure|barb|esthetique|spa|onglerie/.test(activitySector);
-  const isHospitality = /hotel|riad|maison d.?hotes|hebergement|residence touristique|auberge/.test(activitySector);
+  const isHospitality = /hotel|riad|ryad|dar diafa|dar d.?hotes|maison d.?hotes|chambres? d.?hotes|gite|hebergement|residence touristique|auberge|kasbah/.test(activitySector) || /accommodation/.test(selectedNeed) || modules.includes("room_catalog");
   const isRealEstate = /immobilier|agence immobiliere|promotion immobiliere|location immobiliere/.test(activitySector) || /real_estate/.test(selectedNeed);
   const supportsBusinessCatalog = ["service", "e-business"].includes(template);
   const isBeauty = supportsBusinessCatalog && /beaute|cosmetique?s?|cosmetics?|esthetique|spa|hammam|salon de coiffure|coiffure|onglerie|maquillage|institut de beaute|massage|barber|barbier|barbershop/.test(activitySector + " " + selectedNeed);
@@ -97,7 +97,7 @@ async function PublicCardContent({
   // Centre de formation (adultes) plutôt qu'école : pas d'élève mineur ni de parent à demander.
   const isAdultTraining = /formation|training|coaching|cours|academy|academie/.test(activitySector + " " + selectedNeed + " " + cardIdentity) && !/ecole|scolaire|primaire|college|lycee|creche|maternelle|school/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
   const isArtisan = /artisan & depannage|artisan du batiment|menuis|plomb|electric|peintre|peinture|macon|carrel|serrur|climatis|renovation|batiment|travaux|depannage|vitrier|aluminium|bricol|\bartisan\b/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
-  const isRestaurant = supportsBusinessCatalog && /restaurant|restauration|cafe|coffee shop|snack|traiteur|pizzeria|boulangerie|patisserie/.test(activitySector + " " + selectedNeed);
+  const isRestaurant = supportsBusinessCatalog && /restaurant|restauration|cafe|coffee shop|snack|cafeteria|fast.?food|tacos|sandwich|creperie|glacier|salon de the|traiteur|pizzeria|boulangerie|patisserie/.test(activitySector + " " + selectedNeed);
   const hasRoomCatalog = modules.includes("room_catalog");
   const profileDraft = workspaceConfig.ai_suggestions?.profile_draft;
   const originalNeeds = workspaceConfig.original_client_choices?.project_needs;
@@ -202,7 +202,15 @@ async function PublicCardContent({
   const showRequests = !isCreativeProfile && settings.show_request_forms !== false && (allowOrders || allowBookings || allowQuotes || (isEcommerce && showCatalog) || (hasRoomCatalog && allowBookings));
   const bookingLabel = String(bookingUi?.label || moduleSettings.bookings?.section_title || (isRealEstate ? "Planifier une visite" : isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : isRestaurant ? "Réserver une table" : isBeauty || isBarber ? "Prendre rendez-vous" : "Réserver"));
   const realEstateProjects = isRealEstate && settings.show_catalog !== false && showCatalog ? (catalogItems ?? []) : [];
-  const primary = isArtisan && showRequests && allowQuotes
+  const hasRooms = (businessModuleCatalog ?? []).some((item) => item.item_type === "room");
+  // Snack, café, fast-food : on vient pour commander, pas pour réserver une table.
+  const isSnack = isRestaurant && /snack|cafeteria|fast.?food|tacos|sandwich|creperie|glacier|coffee|\bcafe\b|salon de the/.test(activitySector + " " + cardIdentity);
+  const hasMenu = (businessModuleCatalog ?? []).some((item) => item.item_type === "menu");
+  const primary = isSnack && hasMenu
+    ? { href: "#menu", label: "Voir le menu & commander", icon: "bag" as const, external: false }
+    : isHospitality && hasRooms && showRequests && allowBookings
+    ? { href: "#chambres", label: "Voir les chambres & réserver", icon: "calendar" as const, external: false }
+    : isArtisan && showRequests && allowQuotes
     ? { href: "#devis", label: "Demander un devis gratuit", icon: "file" as const, external: false }
     : realEstateProjects.length > 0
     ? { href: "#projets", label: "Voir nos projets & prix", icon: "calendar" as const, external: false }
@@ -322,6 +330,7 @@ async function PublicCardContent({
             bookingEndLabel={bookingUi?.endLabel}
             stayRequiresItem={!(bookingUi?.dateMode === "stay" && !hasRoomCatalog)}
             serviceMode={isBeauty}
+            rooms={(businessModuleCatalog ?? []).filter((item) => item.item_type === "room").map((item) => ({ id: item.id, name: item.name, price: Number(item.price), currency: item.currency, capacity: item.capacity }))}
             whatsappPhone={fields.whatsapp || card.phone || ""}
           />}
 

@@ -42,8 +42,16 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
       <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{hasMenu ? "Notre menu" : quoteMode ? "Nos interventions" : "Nos prestations"}</h2><span className="text-xs text-[#6F6B63]">{services.length} {hasMenu ? (services.length > 1 ? "plats" : "plat") : quoteMode ? (services.length > 1 ? "interventions" : "intervention") : (services.length > 1 ? "prestations" : "prestation")}</span></div>
       {quoteMode && !hasMenu && <p className="mt-1 text-[13px] text-[#6F6B63]">Tarifs indicatifs. Le prix exact est fixé après le devis gratuit.</p>}
       {hasMenu
-        ? <div className="mt-3.5 grid grid-cols-2 gap-2.5">{services.map((item) => {
+        ? <MenuGrid items={services} mark={mark} renderItem={(item, compact) => {
           const order = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Bonjour, je souhaite commander : ${item.name} (${price(item)}).`)}` : "";
+          const plus = showRequests && order ? <a href={order} target="_blank" rel="noopener noreferrer" aria-label={`Commander ${item.name} sur WhatsApp`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0703] text-lg font-semibold leading-none transition active:scale-90" style={{ color: mark }}>+</a> : null;
+          // Sans photos : liste compacte (nom, détail, prix, +) plutôt que de grandes vignettes vides.
+          if (compact) return <article key={item.id} className="flex items-center gap-3 py-2.5">
+            {item.image_url && <img src={item.image_url} alt={item.name} loading="lazy" className="h-12 w-12 shrink-0 rounded-[12px] object-cover" />}
+            <div className="min-w-0 flex-1"><h4 className="text-[14px] font-semibold leading-snug">{item.name}</h4>{item.description && <p className="mt-0.5 line-clamp-1 text-xs text-[#6F6B63]">{item.description}</p>}</div>
+            <strong className="shrink-0 text-[14px] font-semibold">{price(item)}</strong>
+            {plus}
+          </article>;
           return <article key={item.id} className="flex flex-col overflow-hidden rounded-[18px] bg-[#F4F3EE]">
             {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[1/0.9] w-full object-cover" /> : <Placeholder name={item.name} />}
             <div className="flex flex-1 flex-col p-3">
@@ -51,11 +59,11 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
               {item.description && <p className="mt-1 line-clamp-2 text-[11.5px] leading-[1.45] text-[#6F6B63]">{item.description}</p>}
               <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
                 <strong className="text-[14px] font-semibold">{price(item)}</strong>
-                {showRequests && order && <a href={order} target="_blank" rel="noopener noreferrer" aria-label={`Commander ${item.name} sur WhatsApp`} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0A0703] text-lg font-semibold leading-none transition active:scale-90" style={{ color: mark }}>+</a>}
+                {plus}
               </div>
             </div>
           </article>;
-        })}</div>
+        }} />
         : quoteMode ? <ArtisanServices services={services} tradeHint={tradeHint} mark={mark} showRequests={showRequests} price={price} />
         : <div className="mt-2 divide-y divide-[#ECEBE6]">{services.map((item) => {
           const ask = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Bonjour, je souhaite réserver : ${item.name} (${price(item)}).`)}` : "";
@@ -73,13 +81,19 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
     </section>}
     {(showCatalog && enabled("room_catalog") && rooms.length > 0) && <section id="chambres" className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
       <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">Nos chambres</h2><span className="text-xs text-[#6F6B63]">{rooms.length} {rooms.length > 1 ? "chambres" : "chambre"}</span></div>
-      <div className="mt-3.5 space-y-2.5">{rooms.map((item) => <article key={item.id} className="overflow-hidden rounded-[18px] bg-[#F4F3EE]">
-        {item.image_url && <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[16/9] w-full object-cover" />}
-        <div className="flex items-end justify-between gap-3 p-3.5">
-          <div className="min-w-0"><h3 className="text-[14.5px] font-semibold">{item.name}</h3>{item.description && <p className="mt-0.5 line-clamp-2 text-xs leading-[1.45] text-[#6F6B63]">{item.description}</p>}{item.capacity ? <p className="mt-1.5 text-xs font-medium text-[#5E5A52]">{item.capacity} personne{item.capacity > 1 ? "s" : ""}</p> : null}</div>
-          <div className="shrink-0 text-right"><strong className="block text-[15px] font-semibold">{price(item)}</strong><span className="text-[11px] text-[#6F6B63]">/ nuit</span></div>
+      <div className="mt-3.5 grid gap-3">{rooms.map((item) => <article key={item.id} className="overflow-hidden rounded-[20px] border border-[#ECEBE6]">
+        <div className="relative">
+          {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[16/10] w-full object-cover" /> : <RoomIllustration seed={item.id + item.name} />}
+          <span className="absolute left-3 top-3 rounded-full bg-[#0A0703] px-3 py-1.5 text-[12.5px] font-semibold text-white"><span style={{ color: mark }}>{price(item)}</span> / nuit</span>
         </div>
-        {showRequests && bookHref && <a href={bookHref} className="mx-3.5 mb-3.5 flex h-10 items-center justify-center rounded-full bg-[#0A0703] text-xs font-semibold" style={{ color: mark }}>Réserver cette chambre</a>}
+        <div className="p-4">
+          <h3 className="text-[16px] font-semibold leading-5">{item.name}</h3>
+          {item.description && (item.description.includes(" · ")
+            ? <div className="mt-2.5 flex flex-wrap gap-1.5">{item.capacity ? <span className="rounded-full bg-[#F4F3EE] px-2.5 py-1 text-[11.5px] font-medium text-[#3D3A34]">{item.capacity} personne{item.capacity > 1 ? "s" : ""}</span> : null}{item.description.split(" · ").slice(0, 5).map((chip) => <span key={chip} className="rounded-full bg-[#F4F3EE] px-2.5 py-1 text-[11.5px] font-medium text-[#3D3A34]">{chip}</span>)}</div>
+            : <><p className="mt-1.5 text-[13px] leading-5 text-[#6F6B63]">{item.description}</p>{item.capacity ? <p className="mt-1.5 text-xs font-medium text-[#5E5A52]">{item.capacity} personne{item.capacity > 1 ? "s" : ""}</p> : null}</>)}
+          {!item.description && item.capacity ? <p className="mt-1.5 text-xs font-medium text-[#5E5A52]">{item.capacity} personne{item.capacity > 1 ? "s" : ""}</p> : null}
+          {showRequests && bookHref && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("touchcard:request", { detail: { type: "booking", roomId: item.id } }))} className="mt-3.5 flex h-11 w-full items-center justify-center rounded-full bg-[#0A0703] text-[13px] font-semibold transition active:scale-[.98]" style={{ color: mark }}>Réserver cette chambre</button>}
+        </div>
       </article>)}</div>
     </section>}
     {showRequests && enabled("gym_registration") && <GymSignup slug={slug} plans={plans} mark={mark} />}
@@ -178,6 +192,62 @@ function ArtisanServices({ services, tradeHint, mark, showRequests, price }: { s
       <div className="grid gap-2">{group.items.map(row)}</div>
     </div>)}</div>
   </>;
+}
+
+/** Menu (snack, café, restaurant) : catégories déduites du nom des plats, avec onglets quand il y en a plusieurs. */
+const MENU_CATEGORIES: { label: string; test: RegExp }[] = [
+  { label: "Petit-déjeuner", test: /petit.?dej|msemen|harcha|baghrir|omelette|oeufs?\b|beldi/ },
+  { label: "Burgers", test: /burger/ },
+  { label: "Sandwichs & tacos", test: /sandwich|tacos|panini|wrap|shawarma|chawarma|kebab|sub\b|baguette/ },
+  { label: "Pizzas", test: /pizza/ },
+  { label: "Salades", test: /salade|bowl/ },
+  { label: "Plats", test: /tajine|tagine|couscous|plat\b|grill|brochette|poulet|viande|poisson|pates|pasta|spaghet|tagliat|lasagne|riz|frites/ },
+  { label: "Desserts & crêpes", test: /dessert|crepe|gaufre|gateau|tarte|glace|patisser|cheesecake|tiramisu|fondant|cookie|brownie/ },
+  { label: "Boissons", test: /\bcafe\b|\bthe\b|jus|soda|boisson|\beau\b|smoothie|milkshake|latte|cappuccino|espresso|nespresso|coca|limonade|mojito|panache|ice tea/ },
+];
+function MenuGrid({ items, renderItem, mark }: { items: CatalogItem[]; renderItem: (item: CatalogItem, compact: boolean) => React.ReactNode; mark: string }) {
+  const compact = items.filter((item) => item.image_url).length < items.length / 2;
+  const [active, setActive] = useState("Tout");
+  const buckets = new Map<string, CatalogItem[]>();
+  for (const item of items) {
+    const label = MENU_CATEGORIES.find((category) => category.test.test(fold(item.name)))?.label ?? MENU_CATEGORIES.find((category) => category.test.test(fold(item.description ?? "")))?.label ?? "Autres";
+    buckets.set(label, [...(buckets.get(label) ?? []), item]);
+  }
+  const groups = [...MENU_CATEGORIES.map((category) => category.label), "Autres"].filter((label) => buckets.has(label)).map((label) => ({ label, items: buckets.get(label)! }));
+  const grid = (list: CatalogItem[]) => compact
+    ? <div className="divide-y divide-[#ECEBE6]">{list.map((item) => renderItem(item, true))}</div>
+    : <div className="grid grid-cols-2 gap-2.5">{list.map((item) => renderItem(item, false))}</div>;
+  if (groups.length < 2) return <div className="mt-3.5">{grid(items)}</div>;
+  const shown = active === "Tout" ? groups : groups.filter((group) => group.label === active);
+  return <>
+    <div className="-mx-[18px] mt-3.5 flex gap-1.5 overflow-x-auto px-[18px] pb-1 [scrollbar-width:none]">
+      {[{ label: "Tout", count: items.length }, ...groups.map((group) => ({ label: group.label, count: group.items.length }))].map((tab) => {
+        const on = active === tab.label;
+        return <button key={tab.label} type="button" aria-pressed={on} onClick={() => setActive(tab.label)} className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-95 ${on ? "bg-[#0A0703] text-white" : "bg-[#F4F3EE] text-[#0A0703]"}`}>{tab.label}<span style={on ? { color: mark } : undefined} className={on ? "" : "text-[#6F6B63]"}>{tab.count}</span></button>;
+      })}
+    </div>
+    <div className="mt-3 space-y-4">{shown.map((group) => <div key={group.label}>
+      {active === "Tout" && <h3 className={`text-[13px] font-semibold uppercase tracking-[.08em] text-[#6F6B63] ${compact ? "mb-0.5" : "mb-2"}`}>{group.label}</h3>}
+      {grid(group.items)}
+    </div>)}</div>
+  </>;
+}
+
+/** Illustration de chambre (lit) quand l'établissement n'a pas encore de photo. */
+function RoomIllustration({ seed }: { seed: string }) {
+  const tones = ["#D7FF08", "#E4E1D9", "#0135B4", "#C8C2B4"];
+  const tone = tones[[...seed].reduce((n, c) => n + c.charCodeAt(0), 0) % tones.length];
+  return <div aria-hidden="true" className="flex aspect-[16/10] items-end justify-center bg-[#F4F3EE] px-6 pt-12">
+    <svg viewBox="0 0 300 140" className="h-full w-full max-w-[320px]">
+      <rect x="62" y="20" width="176" height="62" rx="10" fill="#FFFFFF" stroke="#0A0703" strokeWidth="3" />
+      <rect x="40" y="76" width="220" height="40" rx="8" fill={tone} stroke="#0A0703" strokeWidth="3" />
+      <rect x="78" y="56" width="58" height="26" rx="9" fill="#FFFFFF" stroke="#0A0703" strokeWidth="3" />
+      <rect x="164" y="56" width="58" height="26" rx="9" fill="#FFFFFF" stroke="#0A0703" strokeWidth="3" />
+      <rect x="40" y="96" width="220" height="20" rx="6" fill="#0A0703" opacity=".12" />
+      <path d="M50 116v18M250 116v18" stroke="#0A0703" strokeWidth="5" strokeLinecap="round" />
+      <path d="M14 136h272" stroke="#0A0703" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  </div>;
 }
 
 const inputCls = "h-12 w-full rounded-[14px] bg-[#F4F3EE] px-3.5 text-[14px] text-[#0A0703] outline-none placeholder:text-[#A19D94] focus:ring-2 focus:ring-[#0A0703]";
