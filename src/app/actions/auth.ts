@@ -101,7 +101,13 @@ export async function requestPasswordReset(_state: AuthState, formData: FormData
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${origin}/auth/callback?next=/reset-password/update`,
     });
-    if (error) return { error: "L'envoi du lien a échoué. Vérifiez la configuration e-mail Supabase et réessayez." };
+    if (error) {
+      console.error("[reset-password]", error.status, error.code, error.message);
+      if (error.status === 429 || error.code === "over_email_send_rate_limit") {
+        return { error: "Trop de demandes d'e-mail pour le moment. Patientez quelques minutes puis réessayez." };
+      }
+      return { error: `L'envoi du lien a échoué (${error.code || error.status || "erreur"} : ${error.message}). Vérifiez les réglages SMTP dans Supabase.` };
+    }
   } catch (error) {
     return { error: getSafeAuthError(error) };
   }
