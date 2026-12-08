@@ -13,8 +13,8 @@ import { EASE } from "@/components/ui/motion";
 import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
 
 /* Les secteurs restent en français : ce sont les valeurs enregistrées et lues par l'admin. */
-const SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Sport & fitness", "Consulting", "Artisanat", "Services", "E-commerce", "Marketing", "Autre"];
-const BUSINESS_SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Sport & fitness", "E-commerce", "Artisanat", "Services"];
+const SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Consulting", "Artisanat", "Services", "E-commerce", "Marketing", "Autre"];
+const BUSINESS_SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "E-commerce", "Artisanat", "Services"];
 const CARD_IDS = ["service", "google-review", "contact", "e-business"] as const;
 const PRICES: Record<string, string> = { contact: "149 DH", "google-review": "199 DH", "e-business": "399 DH", service: "499 DH" };
 const PLATFORMS = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube", "WhatsApp", "Site web", "CV / Portfolio", "Autre"];

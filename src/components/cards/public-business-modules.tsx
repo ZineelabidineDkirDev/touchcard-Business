@@ -21,8 +21,8 @@ function Placeholder({ name }: { name: string }) {
   return <div className="flex aspect-[1/0.9] w-full items-center justify-center bg-[#ECEBE6]"><span className="text-[34px] font-semibold text-[#0A0703]/20">{name.trim().charAt(0).toUpperCase()}</span></div>;
 }
 
-export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, adultTraining = false, showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
-  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; adultTraining?: boolean; showCatalog?: boolean; showRequests?: boolean;
+export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, adultTraining = false, quoteMode = false, showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
+  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; adultTraining?: boolean; quoteMode?: boolean; showCatalog?: boolean; showRequests?: boolean;
 }) {
   const enabled = (id: string) => modules.includes(id);
   const services = catalog.filter((item) => item.item_type !== "room");
@@ -39,7 +39,8 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
 
   return <div className="space-y-3">
     {(showCatalog && enabled("service_catalog") && services.length > 0) && <section id={hasMenu ? "menu" : "prestations"} className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
-      <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{hasMenu ? "Notre menu" : "Nos prestations"}</h2><span className="text-xs text-[#6F6B63]">{services.length} {hasMenu ? (services.length > 1 ? "plats" : "plat") : (services.length > 1 ? "prestations" : "prestation")}</span></div>
+      <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{hasMenu ? "Notre menu" : quoteMode ? "Nos interventions" : "Nos prestations"}</h2><span className="text-xs text-[#6F6B63]">{services.length} {hasMenu ? (services.length > 1 ? "plats" : "plat") : quoteMode ? (services.length > 1 ? "interventions" : "intervention") : (services.length > 1 ? "prestations" : "prestation")}</span></div>
+      {quoteMode && !hasMenu && <p className="mt-1 text-[13px] text-[#6F6B63]">Tarifs indicatifs. Le prix exact est fixé après le devis gratuit.</p>}
       {hasMenu
         ? <div className="mt-3.5 grid grid-cols-2 gap-2.5">{services.map((item) => {
           const order = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Bonjour, je souhaite commander : ${item.name} (${price(item)}).`)}` : "";
@@ -53,6 +54,18 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
                 {showRequests && order && <a href={order} target="_blank" rel="noopener noreferrer" aria-label={`Commander ${item.name} sur WhatsApp`} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0A0703] text-lg font-semibold leading-none transition active:scale-90" style={{ color: mark }}>+</a>}
               </div>
             </div>
+          </article>;
+        })}</div>
+        : quoteMode ? <div className="mt-3.5 grid gap-2">{services.map((item) => {
+          const free = Number(item.price) <= 0;
+          return <article key={item.id} className="flex items-center gap-3 rounded-[18px] bg-[#F4F3EE] p-3">
+            {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" /> : <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#0A0703]" style={{ color: mark }}><svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.4-.4-2.4z" /></svg></span>}
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[14px] font-semibold leading-snug">{item.name}</h3>
+              {item.description && <p className="mt-0.5 line-clamp-2 text-xs leading-[1.45] text-[#6F6B63]">{item.description}</p>}
+              <p className="mt-1 text-[13px]">{free ? <strong className="font-semibold">Sur devis</strong> : <><span className="text-[#6F6B63]">dès </span><strong className="font-semibold">{price(item)}</strong></>}</p>
+            </div>
+            {showRequests && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("touchcard:request", { detail: { type: "quote", message: `Intervention : ${item.name}\n` } }))} className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#0A0703] px-3.5 text-xs font-semibold transition active:scale-95" style={{ color: mark }}>Devis</button>}
           </article>;
         })}</div>
         : <div className="mt-2 divide-y divide-[#ECEBE6]">{services.map((item) => {

@@ -61,8 +61,16 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
       if (!next) return;
       setType(next); setFeedback(null); setWhatsappUrl(""); setMessage(detail.message ?? ""); setOpen(true);
     };
+    // Lien « #devis » (bouton principal de la carte) : ouvre directement la demande de devis.
+    const onHash = () => {
+      if (window.location.hash !== "#devis") return;
+      window.dispatchEvent(new CustomEvent("touchcard:request", { detail: { type: "quote" } }));
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    };
     window.addEventListener("touchcard:request", onRequest);
-    return () => window.removeEventListener("touchcard:request", onRequest);
+    window.addEventListener("hashchange", onHash);
+    onHash();
+    return () => { window.removeEventListener("touchcard:request", onRequest); window.removeEventListener("hashchange", onHash); };
   }, [types]);
 
   const hasWhatsApp = whatsappPhone.replace(/[^\d]/g, "").length >= 8;

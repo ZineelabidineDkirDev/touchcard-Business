@@ -96,6 +96,7 @@ async function PublicCardContent({
   const isBarber = /barber|barbier|barbershop/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
   // Centre de formation (adultes) plutôt qu'école : pas d'élève mineur ni de parent à demander.
   const isAdultTraining = /formation|training|coaching|cours|academy|academie/.test(activitySector + " " + selectedNeed + " " + cardIdentity) && !/ecole|scolaire|primaire|college|lycee|creche|maternelle|school/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
+  const isArtisan = /artisan & depannage|artisan du batiment|menuis|plomb|electric|peintre|peinture|macon|carrel|serrur|climatis|renovation|batiment|travaux|depannage|vitrier|aluminium|bricol|\bartisan\b/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
   const isRestaurant = supportsBusinessCatalog && /restaurant|restauration|cafe|coffee shop|snack|traiteur|pizzeria|boulangerie|patisserie/.test(activitySector + " " + selectedNeed);
   const hasRoomCatalog = modules.includes("room_catalog");
   const profileDraft = workspaceConfig.ai_suggestions?.profile_draft;
@@ -201,7 +202,9 @@ async function PublicCardContent({
   const showRequests = !isCreativeProfile && settings.show_request_forms !== false && (allowOrders || allowBookings || allowQuotes || (isEcommerce && showCatalog) || (hasRoomCatalog && allowBookings));
   const bookingLabel = String(bookingUi?.label || moduleSettings.bookings?.section_title || (isRealEstate ? "Planifier une visite" : isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : isRestaurant ? "Réserver une table" : isBeauty || isBarber ? "Prendre rendez-vous" : "Réserver"));
   const realEstateProjects = isRealEstate && settings.show_catalog !== false && showCatalog ? (catalogItems ?? []) : [];
-  const primary = realEstateProjects.length > 0
+  const primary = isArtisan && showRequests && allowQuotes
+    ? { href: "#devis", label: "Demander un devis gratuit", icon: "file" as const, external: false }
+    : realEstateProjects.length > 0
     ? { href: "#projets", label: "Voir nos projets & prix", icon: "calendar" as const, external: false }
     : showRequests && isEcommerce
     ? { href: "#shop", label: "Voir la boutique & commander", icon: "bag" as const, external: false }
@@ -327,7 +330,7 @@ async function PublicCardContent({
             {cvField && <a role="button" aria-label="Télécharger le CV professionnel au format PDF" download="CV-professionnel.pdf" href={cvField.value + (cvField.value.includes("?") ? "&" : "?") + "download=CV-professionnel.pdf"} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0A0703] text-sm font-semibold text-white no-underline transition active:scale-[.98]"><span className="text-[#D7FF08]"><PublicIcon name="download" className="h-4 w-4" /></span>Télécharger mon CV</a>}
           </PublicSection>; })()}
 
-          {galleryFields.length > 0 && <PublicSection title={String(moduleSettings.gallery?.section_title || "Portfolio & galerie")}><div className="mt-3 grid grid-cols-2 gap-2">{galleryFields.map((field) => <a key={field.key} href={field.value} target="_blank" rel="noopener noreferrer" className="group overflow-hidden rounded-[18px] bg-[#F4F3EE]"><img src={field.value} alt={field.label} loading="lazy" className="aspect-square w-full object-cover transition group-hover:scale-[1.03]" /></a>)}</div></PublicSection>}
+          {galleryFields.length > 0 && <PublicSection title={String(moduleSettings.gallery?.section_title || (isArtisan ? "Nos réalisations" : "Portfolio & galerie"))}><div className="mt-3 grid grid-cols-2 gap-2">{galleryFields.map((field) => <a key={field.key} href={field.value} target="_blank" rel="noopener noreferrer" className="group overflow-hidden rounded-[18px] bg-[#F4F3EE]"><img src={field.value} alt={field.label} loading="lazy" className="aspect-square w-full object-cover transition group-hover:scale-[1.03]" /></a>)}</div></PublicSection>}
 
           {settings.show_categories !== false && (profileCategories.length > 0 || selectedServices.length > 0) && <PublicSection title={template === "service" ? "Nos domaines de service" : template === "e-business" ? "Univers & spécialités" : template === "google-review" ? "Notre activité" : "Expertises"}>
             <div className="mt-3 flex flex-wrap gap-2">{[...profileCategories, ...selectedServices.filter((service) => !profileCategories.includes(service))].map((label) => <span key={label} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#F4F3EE] px-3 text-xs font-medium text-[#0A0703]"><span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: accent }} />{label}</span>)}</div>
@@ -381,6 +384,7 @@ async function PublicCardContent({
             plans={(gymPlans ?? []) as any[]}
             programs={(schoolPrograms ?? []) as any[]}
             adultTraining={isAdultTraining}
+            quoteMode={isArtisan && allowQuotes}
             accent={moduleAccent}
             whatsappPhone={fields.whatsapp || card.phone || ""}
             bookHref={showRequests && allowBookings ? "#demandes" : undefined}
