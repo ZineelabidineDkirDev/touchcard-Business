@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ClientKpis } from "@/components/dashboard/client-ui";
+import { RequestCard, RequestFilters, pickRequestView } from "@/components/dashboard/request-card";
+import { formatDH, greeting, shortDayLabel, whatsappLink, type RequestAction } from "@/lib/requests/format";
 import { createClient } from "@/lib/supabase/server";
 import { MediaImagePicker } from "@/components/dashboard/media-image-picker";
 import {
@@ -8,11 +10,24 @@ import {
   setRentalVehiclePublished, updateRentalBookingStatus,
 } from "@/app/actions/industry-modules";
 
-const money = (value: number, currency = "MAD") => `${Number(value || 0).toLocaleString("fr-MA")} ${currency}`;
+const money = (value: number) => formatDH(value);
+const rentalLabels: Record<string,string> = { pending: "Nouvelle", confirmed: "Confirmée", active: "Véhicule remis", completed: "Véhicule rendu", rejected: "Refusée", cancelled: "Annulée" };
+const rentalStatus = (s: string) => rentalLabels[s] ?? s;
+const rentalActions = (s: string): RequestAction[] => s === "pending" ? [{ status: "confirmed", label: "Confirmer", primary: true }, { status: "rejected", label: "Refuser" }]
+  : s === "confirmed" ? [{ status: "active", label: "Véhicule remis", primary: true }, { status: "cancelled", label: "Annuler" }]
+  : s === "active" ? [{ status: "completed", label: "Véhicule rendu", primary: true }] : [{ status: "pending", label: "Rouvrir" }];
+const rentalMessage = (name: string, org: string, status: string, vehicle: string, period: string) => {
+  const hello = greeting(name, org);
+  if (status === "confirmed") return `${hello} Votre location ${vehicle}${period ? " (" + period + ")" : ""} est confirmée. Pensez à votre permis et votre pièce d’identité.`;
+  if (status === "active") return `${hello} Bonne route avec votre ${vehicle} ! Nous restons joignables ici.`;
+  if (status === "completed") return `${hello} Merci d’avoir loué chez nous. À bientôt !`;
+  if (status === "rejected" || status === "cancelled") return `${hello} Le véhicule ${vehicle} n’est malheureusement pas disponible${period ? " (" + period + ")" : ""}. Voulez-vous une autre proposition ?`;
+  return `${hello} Nous avons bien reçu votre demande de location ${vehicle}${period ? " (" + period + ")" : ""}.`;
+};
 const dateLabel = (value: string) => new Date(value + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 const statusLabel: Record<string,string> = { pending: "En attente", confirmed: "Confirmée", active: "En cours", cancelled: "Annulée", completed: "Terminée", rejected: "Refusée", planned: "Planifiée", in_progress: "En cours" };
 
-export default async function RentalsPage() {
+export default async function RentalsPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
   await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -40,6 +55,10 @@ export default async function RentalsPage() {
   const privateByVehicle = new Map((privateResult.data ?? []).map((item:any)=>[item.vehicle_id,item]));
   const locationName = (id:string|null) => locations.find((location:any)=>location.id===id)?.name ?? "Non renseigné";
   const pending = bookings.filter((booking:any)=>booking.status==="pending").length;
+  const orgName = String(organization?.name ?? "");
+  const bookingStatuses = bookings.map((booking:any)=>String(booking.status));
+  const view = pickRequestView((await searchParams).vue, bookingStatuses);
+  const shownBookings = bookings.filter((booking:any)=>view.match(String(booking.status)));
   const activeMaintenance = maintenance.filter((item:any)=>["planned","in_progress"].includes(item.status)).length;
 
   return <div className="mx-auto max-w-7xl space-y-7">
@@ -49,6 +68,24 @@ export default async function RentalsPage() {
     </header>
 
     <ClientKpis items={[{ label: "Véhicules", value: (vehicles.length), note: "Dans votre flotte" }, { label: "Annonces publiées", value: (vehicles.filter((v:any)=>v.is_published&&v.is_active).length), note: "Visibles sur votre carte NFC" }, { label: "Demandes en attente", value: (pending), note: "À traiter" }, { label: "Entretiens planifiés", value: (activeMaintenance), note: "Véhicules temporairement indisponibles" }, { label: "Véhicules archivés", value: (archivedVehiclesCount), note: "Historique conservé, non publiés" }]} />
+
+    <section id="locations" className="space-y-4">
+      <div><h2 className="text-xl font-black text-slate-950">Demandes de location</h2><p className="mt-1 text-sm text-slate-500">Confirmez, remettez puis récupérez le véhicule en un geste. Deux locations confirmées ne peuvent pas se chevaucher sur le même véhicule.</p></div>
+      <RequestFilters basePath="/dashboard/rentals" statuses={bookingStatuses} active={view.key} extra="#locations"/>
+      <div className="grid gap-3.5 lg:grid-cols-2">{shownBookings.map((booking:any)=>{
+        const vehicle = allVehicles.find((v:any)=>v.id===booking.vehicle_id);
+        const vehicleName = vehicle ? `${vehicle.brand ?? ""} ${vehicle.model ?? ""}`.trim() : "Véhicule";
+        const days = booking.pickup_date && booking.return_date ? Math.max(1, Math.round((Date.parse(booking.return_date) - Date.parse(booking.pickup_date)) / 86400000)) : 0;
+        const period = booking.pickup_date ? `${shortDayLabel(booking.pickup_date)}${booking.return_date ? " → " + shortDayLabel(booking.return_date) : ""}` : "";
+        return <RequestCard key={booking.id} id={booking.id} kind={vehicleName} name={booking.customer_name} createdAt={booking.created_at}
+          status={booking.status} statusLabel={rentalStatus} statuses={["pending","confirmed","active","completed","rejected","cancelled"]} actions={rentalActions(booking.status)} formAction={updateRentalBookingStatus} canManage={canManage}
+          highlight={period ? { label: days ? `${days} jour${days > 1 ? "s" : ""}` : "Dates", value: period } : null}
+          details={[Number(booking.total_amount) > 0 ? formatDH(booking.total_amount) : null, booking.pickup_location_id ? "Départ : " + locationName(booking.pickup_location_id) : null, booking.return_location_id && booking.return_location_id !== booking.pickup_location_id ? "Retour : " + locationName(booking.return_location_id) : null]}
+          message={booking.customer_message} phone={booking.customer_phone} email={booking.customer_email}
+          whatsapp={whatsappLink(booking.customer_phone, rentalMessage(booking.customer_name, orgName, booking.status, vehicleName, period))}/>;
+      })}</div>
+      {!shownBookings.length && <Empty text={bookings.length ? "Aucune demande dans cet onglet." : "Les demandes de location reçues depuis votre carte apparaîtront ici."}/>}
+    </section>
 
     {canManage && <section className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
       <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -89,7 +126,7 @@ export default async function RentalsPage() {
         return <article key={vehicle.id} className="overflow-hidden rounded-2xl border border-slate-200">
           {vehicle.image_url?<img src={vehicle.image_url} alt={vehicle.brand+" "+vehicle.model} className="h-44 w-full object-cover"/>:<div className="flex h-44 items-center justify-center bg-slate-100 text-4xl">🚘</div>}
           <div className="space-y-3 p-4"><div className="flex items-start justify-between gap-2"><div><h3 className="font-black text-slate-950">{vehicle.brand} {vehicle.model}</h3><p className="mt-1 text-xs text-slate-500">{vehicle.model_year||"Année non précisée"} · {vehicle.seats} places · {vehicle.transmission==="automatic"?"Automatique":"Manuelle"}</p></div><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-black uppercase text-indigo-700">{vehicle.category}</span></div>
-          <p className="text-xl font-black text-indigo-700">{money(vehicle.daily_rate,vehicle.currency)} <span className="text-xs font-semibold text-slate-400">/ jour</span></p>
+          <p className="text-xl font-black text-[#0A0703]">{money(vehicle.daily_rate)} <span className="text-xs font-semibold text-slate-400">/ jour</span></p>
           <p className="text-xs text-slate-500">Agence : {locationName(vehicle.base_location_id)}</p>
           {privateInfo&&<div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Immatriculation : <strong className="text-slate-800">{privateInfo.registration_number||"—"}</strong><span className="mx-2">·</span>Kilométrage : <strong className="text-slate-800">{privateInfo.current_mileage?.toLocaleString("fr-MA")||"—"} km</strong></div>}
           {canManage&&<form action={setRentalVehiclePublished} className="flex items-center justify-between border-t border-slate-100 pt-3"><input type="hidden" name="id" value={vehicle.id}/><input type="hidden" name="is_published" value={vehicle.is_published?"false":"true"}/><span className="text-xs font-bold text-slate-600">{vehicle.is_published?"Publié sur la carte":"Non publié"}</span><button className={vehicle.is_published?"rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50":"rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700"}>{vehicle.is_published?"Retirer":"Publier"}</button></form>}
@@ -118,11 +155,6 @@ export default async function RentalsPage() {
       </div>
     </section>}
 
-    <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-      <SectionHeading title="Demandes de location" description="Les réservations confirmées sont protégées contre les chevauchements de dates au niveau de la base de données."/>
-      <div className="mt-4 space-y-3">{bookings.map((booking:any)=><article key={booking.id} className="grid gap-3 rounded-2xl border border-slate-100 p-4 md:grid-cols-[1fr_auto] md:items-center"><div><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-slate-950">{booking.customer_name}</h3><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{statusLabel[booking.status]||booking.status}</span></div><p className="mt-1 text-xs text-slate-500">{vehicles.find((v:any)=>v.id===booking.vehicle_id)?.brand} {vehicles.find((v:any)=>v.id===booking.vehicle_id)?.model} · {dateLabel(booking.pickup_date)} – {dateLabel(booking.return_date)}</p><p className="mt-1 text-xs text-slate-500">{booking.customer_phone} {booking.customer_email?"· "+booking.customer_email:""} · {money(booking.total_amount,booking.currency)}</p></div>
-      {canManage&&<form action={updateRentalBookingStatus} className="flex flex-wrap gap-2"><input type="hidden" name="id" value={booking.id}/><select name="status" defaultValue={booking.status} className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 min-w-36"><option value="pending">En attente</option><option value="confirmed">Confirmer</option><option value="active">En cours</option><option value="completed">Terminée</option><option value="rejected">Refuser</option><option value="cancelled">Annuler</option></select><button className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700">Mettre à jour</button></form>}</article>)}{!bookings.length&&<Empty text="Les demandes de location reçues depuis votre carte apparaîtront ici."/>}</div>
-    </section>
   </div>;
 }
 

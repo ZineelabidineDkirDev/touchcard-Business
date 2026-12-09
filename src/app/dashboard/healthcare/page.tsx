@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ClientKpis } from "@/components/dashboard/client-ui";
+import { RequestCard, RequestFilters, pickRequestView } from "@/components/dashboard/request-card";
+import { dateTimeLabel, greeting, whatsappLink, type RequestAction } from "@/lib/requests/format";
 import { createClient } from "@/lib/supabase/server";
 import { MediaImagePicker } from "@/components/dashboard/media-image-picker";
 import {
@@ -10,11 +12,13 @@ import {
 } from "@/app/actions/industry-modules";
 
 
-const dateTime=(value:string)=>new Date(value).toLocaleString("fr-FR",{dateStyle:"medium",timeStyle:"short"});
-const statusLabels:Record<string,string>={pending:"À confirmer",confirmed:"Confirmé",cancelled:"Annulé",completed:"Terminé",rejected:"Refusé"};
+const healthLabels:Record<string,string>={pending:"À confirmer",confirmed:"Confirmé",completed:"Patient reçu",rejected:"Refusé",cancelled:"Annulé"};
+const healthStatus=(s:string)=>healthLabels[s]??s;
+const healthActions=(s:string):RequestAction[]=>s==="pending"?[{status:"confirmed",label:"Confirmer",primary:true},{status:"rejected",label:"Refuser"}]:s==="confirmed"?[{status:"completed",label:"Patient reçu",primary:true},{status:"cancelled",label:"Annuler"}]:[{status:"pending",label:"Rouvrir"}];
+const healthMessage=(name:string,org:string,status:string,when:string)=>{const hello=greeting(name,org);if(status==="confirmed")return `${hello} Votre rendez-vous${when?" du "+when:""} est confirmé. Merci d’arriver 10 minutes en avance.`;if(status==="rejected"||status==="cancelled")return `${hello} Nous ne pouvons malheureusement pas maintenir votre rendez-vous${when?" du "+when:""}. Répondez-nous pour choisir un autre créneau.`;if(status==="completed")return `${hello} Merci pour votre visite. Prenez soin de vous !`;return `${hello} Nous avons bien reçu votre demande de rendez-vous${when?" pour le "+when:""}.`;};
 const dayNames=["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"];
 
-export default async function HealthcarePage(){
+export default async function HealthcarePage({searchParams}:{searchParams:Promise<{vue?:string}>}){
  await connection();
  const supabase=await createClient();
  const {data:{user}}=await supabase.auth.getUser();
@@ -39,12 +43,30 @@ export default async function HealthcarePage(){
  const availability=availabilityResult.data??[];
  const appointments=appointmentResult.data??[];
  const pending=appointments.filter((a:any)=>a.status==="pending").length;
+ const orgName=String(organization?.name??"");
+ const appointmentStatuses=appointments.map((a:any)=>String(a.status));
+ const view=pickRequestView((await searchParams).vue,appointmentStatuses);
+ const shownAppointments=appointments.filter((a:any)=>view.match(String(a.status)));
  const practitionerName=(id:string|null)=>practitioners.find((p:any)=>p.id===id)?.full_name??"Praticien à attribuer";
  const serviceName=(id:string|null)=>services.find((s:any)=>s.id===id)?.name??"Consultation générale";
  const locationName=(id:string|null)=>locations.find((l:any)=>l.id===id)?.name??"Lieu à confirmer";
  return <div className="mx-auto max-w-7xl space-y-7">
   <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="mt-2 text-3xl font-black text-slate-950">Espace santé</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Gérez votre équipe médicale, les lieux de consultation, les horaires et les rendez-vous des patients.</p></div><a href="/dashboard" className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">Retour au tableau de bord</a></header>
   <ClientKpis items={[{ label: "Praticiens", value: (practitioners.length), note: "Profils actifs" }, { label: "Créneaux", value: (availability.length), note: "Horaires de consultation" }, { label: "Lieux de consultation", value: (locations.length), note: "Cabinets et établissements" }, { label: "Rendez-vous en attente", value: (pending), note: "À confirmer par l’équipe" }]} />
+  <section id="rendez-vous" className="space-y-4">
+   <div><h2 className="text-xl font-black text-slate-950">Rendez-vous patients</h2><p className="mt-1 text-sm text-slate-500">Confirmez en un geste puis prévenez le patient sur WhatsApp. Aucun diagnostic ni dossier médical n’est stocké ici.</p></div>
+   <RequestFilters basePath="/dashboard/healthcare" statuses={appointmentStatuses} active={view.key} extra="#rendez-vous"/>
+   <div className="grid gap-3.5 lg:grid-cols-2">{shownAppointments.map((a:any)=>{
+    const when=a.starts_at?`${dateTimeLabel(a.starts_at)}${a.ends_at?" – "+new Date(a.ends_at).toLocaleTimeString("fr-FR",{timeZone:"Africa/Casablanca",hour:"2-digit",minute:"2-digit"}):""}`:"";
+    return <RequestCard key={a.id} id={a.id} kind={a.consultation_mode==="teleconsultation"?"Téléconsultation":"Rendez-vous au cabinet"} name={a.patient_name} createdAt={a.created_at}
+     status={a.status} statusLabel={healthStatus} statuses={["pending","confirmed","completed","rejected","cancelled"]} actions={healthActions(a.status)} formAction={updateHealthcareAppointmentStatus} canManage={canManage}
+     highlight={when?{label:"RDV",value:when}:null}
+     details={[serviceName(a.service_id),practitioners.length>1||a.practitioner_id?practitionerName(a.practitioner_id):null,a.location_id?locationName(a.location_id):null]}
+     phone={a.patient_phone} email={a.patient_email}
+     whatsapp={whatsappLink(a.patient_phone,healthMessage(a.patient_name,orgName,a.status,when))}/>;
+   })}</div>
+   {!shownAppointments.length&&<Empty text={appointments.length?"Aucun rendez-vous dans cet onglet.":"Les rendez-vous demandés depuis votre carte NFC apparaîtront ici."}/>}
+  </section>
 
   {canManage&&<section className="grid gap-5 xl:grid-cols-2">
    <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -90,11 +112,6 @@ export default async function HealthcarePage(){
    </div>
   </section>}
 
-  <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-   <Heading title="Rendez-vous patients" description="Les demandes contiennent uniquement les coordonnées nécessaires à la prise de rendez-vous. Aucun diagnostic ni dossier médical n’est stocké dans ce module."/>
-   <div className="mt-4 space-y-3">{appointments.map((a:any)=><article key={a.id} className="grid gap-3 rounded-2xl border border-slate-100 p-4 md:grid-cols-[1fr_auto] md:items-center"><div><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-slate-950">{a.patient_name}</h3><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{statusLabels[a.status]||a.status}</span></div><p className="mt-1 text-xs text-slate-500">{dateTime(a.starts_at)} – {new Date(a.ends_at).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</p><p className="mt-1 text-xs text-slate-500">{serviceName(a.service_id)} · {practitionerName(a.practitioner_id)} · {locationName(a.location_id)}</p><p className="mt-1 text-xs text-slate-500">{a.patient_phone}{a.patient_email?" · "+a.patient_email:""}</p></div>
-    {canManage&&<form action={updateHealthcareAppointmentStatus} className="flex flex-wrap gap-2"><input type="hidden" name="id" value={a.id}/><select name="status" defaultValue={a.status} className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 min-w-36"><option value="pending">En attente</option><option value="confirmed">Confirmer</option><option value="completed">Terminé</option><option value="rejected">Refuser</option><option value="cancelled">Annuler</option></select><button className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700">Mettre à jour</button></form>}</article>)}{!appointments.length&&<Empty text="Les rendez-vous demandés depuis votre carte NFC apparaîtront ici."/>}</div>
-  </section>
   <section className="rounded-2xl border border-blue-100 bg-blue-50 p-4"><p className="text-sm font-bold text-blue-950">Confidentialité des patients</p><p className="mt-1 text-xs leading-5 text-blue-900">Ce module gère les rendez-vous et les coordonnées de contact uniquement. Il n’est pas un dossier médical électronique et ne doit pas être utilisé pour stocker des diagnostics, ordonnances, résultats d’examens ou notes cliniques.</p></section>
  </div>;
 }
