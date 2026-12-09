@@ -341,3 +341,30 @@ export async function updateHealthcareAppointmentStatus(data: FormData) {
   if (error) console.error("Healthcare appointment status update failed", error);
   refresh("/dashboard/healthcare");
 }
+
+export async function deleteHealthcareAvailability(data: FormData) {
+  const ctx = await industryContext("doctor_appointments");
+  if (!ctx?.canManage) return;
+  const id = field(data, "id", 80);
+  if (!id) return;
+  const { error } = await ctx.supabase.from("healthcare_availability_rules").delete()
+    .eq("id", id).eq("organization_id", ctx.organizationId);
+  if (error) console.error("Healthcare availability deletion failed", error);
+  refresh("/dashboard/healthcare");
+}
+
+/** Supprime un lieu ; s'il est encore lié à des rendez-vous ou créneaux, il est simplement retiré de la carte. */
+export async function removeHealthcareLocation(data: FormData) {
+  const ctx = await industryContext("doctor_appointments");
+  if (!ctx?.canManage) return;
+  const id = field(data, "id", 80);
+  if (!id) return;
+  const { error } = await ctx.supabase.from("healthcare_locations").delete()
+    .eq("id", id).eq("organization_id", ctx.organizationId);
+  if (error) {
+    const { error: archiveError } = await ctx.supabase.from("healthcare_locations").update({ is_active: false, is_public: false })
+      .eq("id", id).eq("organization_id", ctx.organizationId);
+    if (archiveError) console.error("Healthcare location removal failed", archiveError);
+  }
+  refresh("/dashboard/healthcare");
+}
