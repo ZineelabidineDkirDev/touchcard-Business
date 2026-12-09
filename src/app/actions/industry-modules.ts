@@ -368,3 +368,30 @@ export async function removeHealthcareLocation(data: FormData) {
   }
   refresh("/dashboard/healthcare");
 }
+
+export async function updateRentalMaintenanceStatus(data: FormData) {
+  const ctx = await industryContext("car_rental");
+  if (!ctx?.canManage) return;
+  const id = field(data, "id", 80);
+  const status = field(data, "status", 20);
+  if (!id || !["planned", "in_progress", "completed", "cancelled"].includes(status)) return;
+  const { error } = await ctx.supabase.from("rental_maintenance").update({ status, updated_at: new Date().toISOString() })
+    .eq("id", id).eq("organization_id", ctx.organizationId);
+  if (error) console.error("Rental maintenance status update failed", error);
+  refresh("/dashboard/rentals");
+}
+
+/** Supprime une agence ; si des véhicules ou réservations y sont liés, elle est seulement désactivée. */
+export async function removeRentalLocation(data: FormData) {
+  const ctx = await industryContext("car_rental");
+  if (!ctx?.canManage) return;
+  const id = field(data, "id", 80);
+  if (!id) return;
+  const { error } = await ctx.supabase.from("rental_locations").delete().eq("id", id).eq("organization_id", ctx.organizationId);
+  if (error) {
+    const { error: archiveError } = await ctx.supabase.from("rental_locations").update({ is_active: false, is_public: false })
+      .eq("id", id).eq("organization_id", ctx.organizationId);
+    if (archiveError) console.error("Rental location removal failed", archiveError);
+  }
+  refresh("/dashboard/rentals");
+}

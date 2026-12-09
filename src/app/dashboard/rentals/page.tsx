@@ -1,13 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { ClientKpis } from "@/components/dashboard/client-ui";
+import { ClientKpis, ClientPageHeader, clientDarkPanel, clientPanel } from "@/components/dashboard/client-ui";
 import { RequestCard, RequestFilters, pickRequestView } from "@/components/dashboard/request-card";
 import { formatDH, greeting, shortDayLabel, whatsappLink, type RequestAction } from "@/lib/requests/format";
 import { createClient } from "@/lib/supabase/server";
 import { MediaImagePicker } from "@/components/dashboard/media-image-picker";
 import {
   createRentalLocation, createRentalVehicle, updateRentalVehicle, archiveRentalVehicle, createRentalMaintenance,
-  setRentalVehiclePublished, updateRentalBookingStatus,
+  setRentalVehiclePublished, updateRentalBookingStatus, updateRentalMaintenanceStatus, removeRentalLocation,
 } from "@/app/actions/industry-modules";
 
 const money = (value: number) => formatDH(value);
@@ -24,8 +24,6 @@ const rentalMessage = (name: string, org: string, status: string, vehicle: strin
   if (status === "rejected" || status === "cancelled") return `${hello} Le véhicule ${vehicle} n’est malheureusement pas disponible${period ? " (" + period + ")" : ""}. Voulez-vous une autre proposition ?`;
   return `${hello} Nous avons bien reçu votre demande de location ${vehicle}${period ? " (" + period + ")" : ""}.`;
 };
-const dateLabel = (value: string) => new Date(value + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
-const statusLabel: Record<string,string> = { pending: "En attente", confirmed: "Confirmée", active: "En cours", cancelled: "Annulée", completed: "Terminée", rejected: "Refusée", planned: "Planifiée", in_progress: "En cours" };
 
 export default async function RentalsPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
   await connection();
@@ -49,7 +47,7 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
   const allVehicles = vehiclesResult.data ?? [];
   const vehicles = allVehicles.filter((vehicle: any) => vehicle.is_active !== false);
   const archivedVehiclesCount = allVehicles.length - vehicles.length;
-  const locations = locationsResult.data ?? [];
+  const locations = (locationsResult.data ?? []).filter((l:any)=>l.is_active!==false);
   const bookings = bookingsResult.data ?? [];
   const maintenance = maintenanceResult.data ?? [];
   const privateByVehicle = new Map((privateResult.data ?? []).map((item:any)=>[item.vehicle_id,item]));
@@ -60,14 +58,24 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
   const view = pickRequestView((await searchParams).vue, bookingStatuses);
   const shownBookings = bookings.filter((booking:any)=>view.match(String(booking.status)));
   const activeMaintenance = maintenance.filter((item:any)=>["planned","in_progress"].includes(item.status)).length;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Casablanca" });
+  const availability = (vehicleId: string): { tone: "free" | "rented" | "shop"; label: string } => {
+    const shop = maintenance.find((m:any)=>m.vehicle_id===vehicleId && ["planned","in_progress"].includes(m.status) && m.scheduled_start<=today && m.scheduled_end>=today);
+    if (shop) return { tone: "shop", label: "À l’atelier" };
+    const rent = bookings.find((b:any)=>b.vehicle_id===vehicleId && ["confirmed","active"].includes(b.status) && b.pickup_date<=today && b.return_date>=today);
+    if (rent) return { tone: "rented", label: "Loué jusqu’au " + shortDayLabel(rent.return_date) };
+    return { tone: "free", label: "Disponible" };
+  };
+  const setupSteps = [{ label: "Ajouter une agence", done: locations.length > 0, href: "#agences" }, { label: "Ajouter un véhicule", done: vehicles.length > 0, href: "#flotte" }, { label: "Publier un véhicule", done: vehicles.some((v:any)=>v.is_published), href: "#flotte" }];
 
   return <div className="mx-auto max-w-7xl space-y-7">
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div><h1 className="mt-2 text-3xl font-black text-slate-950">Gestion de flotte</h1><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Gérez vos véhicules, agences, demandes de location et opérations d’entretien depuis un espace dédié.</p></div>
-      <a href="/dashboard" className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">Retour au tableau de bord</a>
-    </header>
+    <ClientPageHeader title="Location de voitures" sub="Vos demandes de location, votre flotte, vos agences et l’entretien des véhicules."/>
+    {canManage&&setupSteps.some((st)=>!st.done)&&<section className={`${clientDarkPanel} space-y-3`}>
+      <div><p className="text-[11px] font-black uppercase tracking-wider text-[#D7FF08]">Mise en route · {setupSteps.filter((st)=>st.done).length}/3</p><p className="mt-1 text-lg font-semibold">Encore {setupSteps.filter((st)=>!st.done).length} étape{setupSteps.filter((st)=>!st.done).length>1?"s":""} avant de recevoir des demandes de location</p></div>
+      <ol className="grid gap-2 sm:grid-cols-3">{setupSteps.map((st,i)=><li key={st.href}><a href={st.href} className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-semibold ${st.done?"bg-white/5 text-white/50":"bg-white/10 text-white hover:bg-white/15"}`}><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black ${st.done?"bg-[#D7FF08] text-[#0A0703]":"border border-white/30"}`}>{st.done?"✓":i+1}</span>{st.label}</a></li>)}</ol>
+    </section>}
 
-    <ClientKpis items={[{ label: "Véhicules", value: (vehicles.length), note: "Dans votre flotte" }, { label: "Annonces publiées", value: (vehicles.filter((v:any)=>v.is_published&&v.is_active).length), note: "Visibles sur votre carte NFC" }, { label: "Demandes en attente", value: (pending), note: "À traiter" }, { label: "Entretiens planifiés", value: (activeMaintenance), note: "Véhicules temporairement indisponibles" }, { label: "Véhicules archivés", value: (archivedVehiclesCount), note: "Historique conservé, non publiés" }]} />
+    <ClientKpis items={[{ label: "À traiter", value: pending, note: pending ? "demandes en attente" : "tout est à jour", chip: pending ? "Nouveau" : undefined }, { label: "Disponibles aujourd’hui", value: vehicles.filter((v:any)=>availability(v.id).tone==="free").length, note: `sur ${vehicles.length} véhicule${vehicles.length>1?"s":""}` }, { label: "En location", value: vehicles.filter((v:any)=>availability(v.id).tone==="rented").length, note: "en ce moment" }, { label: "À l’atelier", value: activeMaintenance, note: activeMaintenance ? "entretiens planifiés ou en cours" : "aucun entretien prévu" }]} />
 
     <section id="locations" className="space-y-4">
       <div><h2 className="text-xl font-black text-slate-950">Demandes de location</h2><p className="mt-1 text-sm text-slate-500">Confirmez, remettez puis récupérez le véhicule en un geste. Deux locations confirmées ne peuvent pas se chevaucher sur le même véhicule.</p></div>
@@ -87,80 +95,125 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
       {!shownBookings.length && <Empty text={bookings.length ? "Aucune demande dans cet onglet." : "Les demandes de location reçues depuis votre carte apparaîtront ici."}/>}
     </section>
 
-    {canManage && <section className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <SectionHeading title="Agences & points de retrait" description="Ajoutez les lieux de départ et de retour proposés aux clients."/>
-        <form action={createRentalLocation} className="mt-4 grid gap-3">
-          <input name="name" required placeholder="Nom de l’agence" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/>
-          <input name="address" placeholder="Adresse" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/>
-          <div className="grid grid-cols-2 gap-2"><input name="city" placeholder="Ville" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/><input name="phone" placeholder="Téléphone" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/></div>
-          <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="is_primary"/> Agence principale</label>
-          <button className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700">Ajouter l’agence</button>
-        </form>
-        <div className="mt-5 space-y-2">{locations.map((location:any)=><div key={location.id} className="rounded-xl bg-slate-50 p-3"><p className="text-sm font-bold text-slate-900">{location.name} {location.is_primary&&<span className="ml-1 text-[10px] font-black uppercase text-indigo-600">Principale</span>}</p><p className="mt-1 text-xs text-slate-500">{[location.address,location.city].filter(Boolean).join(", ")||"Adresse à compléter"}</p></div>)}{!locations.length&&<Empty text="Aucune agence configurée."/>}</div>
-      </div>
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <SectionHeading title="Ajouter un véhicule" description="Les informations administratives du véhicule restent privées et ne sont jamais publiées sur la carte NFC."/>
-        <form action={createRentalVehicle} className="mt-4 grid gap-3 sm:grid-cols-2">
-          <input name="brand" required placeholder="Marque (ex. Dacia)" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/>
-          <input name="model" required placeholder="Modèle (ex. Duster)" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/>
-          <select name="category" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"><option value="economy">Économique</option><option value="compact">Compacte</option><option value="suv">SUV / 4x4</option><option value="premium">Premium</option><option value="van">Utilitaire / Van</option><option value="luxury">Luxe</option></select>
-          <input name="model_year" type="number" min="1950" max="2100" placeholder="Année" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/>
-          <select name="transmission" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"><option value="manual">Manuelle</option><option value="automatic">Automatique</option><option value="other">Autre</option></select>
-          <select name="fuel_type" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"><option value="petrol">Essence</option><option value="diesel">Diesel</option><option value="hybrid">Hybride</option><option value="electric">Électrique</option><option value="other">Autre</option></select>
-          <input name="seats" type="number" min="1" max="60" defaultValue="5" placeholder="Places" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/>
-          <div className="grid grid-cols-[1fr_90px] gap-2"><input name="daily_rate" required type="number" min="0" step="0.01" placeholder="Prix / jour" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/><input name="currency" maxLength={3} defaultValue="MAD" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/></div>
-          <select name="base_location_id" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:col-span-2"><option value="">Agence de rattachement (facultatif)</option>{locations.map((location:any)=><option key={location.id} value={location.id}>{location.name}</option>)}</select>
-          <textarea name="description" rows={2} placeholder="Description publique : équipements, climatisation, boîte, conditions…" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:col-span-2"/>
-          <div className="sm:col-span-2"><MediaImagePicker organizationId={organizationId} name="image_url" label="Photo du véhicule"/></div>
-          <div className="rounded-2xl border border-amber-100 bg-amber-50 p-3 sm:col-span-2"><p className="text-xs font-bold text-amber-900">Informations internes — non visibles par les visiteurs</p><div className="mt-2 grid gap-2 sm:grid-cols-3"><input name="registration_number" placeholder="Immatriculation" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/><input name="vin" placeholder="Numéro VIN" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/><input name="current_mileage" type="number" min="0" placeholder="Kilométrage" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/></div></div>
-          <button className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 sm:col-span-2">Enregistrer le véhicule</button>
-        </form>
-      </div>
-    </section>}
-
-    <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-      <SectionHeading title="Parc automobile" description="Activez la publication d’un véhicule pour le présenter sur votre carte NFC."/>
-      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{vehicles.map((vehicle:any)=>{
+    <section id="flotte" className={`${clientPanel} space-y-5`}>
+      <Heading title="Votre flotte" description="Publiez un véhicule pour le proposer sur votre carte NFC. Les informations administratives restent privées."/>
+      <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">{vehicles.map((vehicle:any)=>{
         const privateInfo:any=privateByVehicle.get(vehicle.id);
-        return <article key={vehicle.id} className="overflow-hidden rounded-2xl border border-slate-200">
-          {vehicle.image_url?<img src={vehicle.image_url} alt={vehicle.brand+" "+vehicle.model} className="h-44 w-full object-cover"/>:<div className="flex h-44 items-center justify-center bg-slate-100 text-4xl">🚘</div>}
-          <div className="space-y-3 p-4"><div className="flex items-start justify-between gap-2"><div><h3 className="font-black text-slate-950">{vehicle.brand} {vehicle.model}</h3><p className="mt-1 text-xs text-slate-500">{vehicle.model_year||"Année non précisée"} · {vehicle.seats} places · {vehicle.transmission==="automatic"?"Automatique":"Manuelle"}</p></div><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-black uppercase text-indigo-700">{vehicle.category}</span></div>
-          <p className="text-xl font-black text-[#0A0703]">{money(vehicle.daily_rate)} <span className="text-xs font-semibold text-slate-400">/ jour</span></p>
-          <p className="text-xs text-slate-500">Agence : {locationName(vehicle.base_location_id)}</p>
-          {privateInfo&&<div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Immatriculation : <strong className="text-slate-800">{privateInfo.registration_number||"—"}</strong><span className="mx-2">·</span>Kilométrage : <strong className="text-slate-800">{privateInfo.current_mileage?.toLocaleString("fr-MA")||"—"} km</strong></div>}
-          {canManage&&<form action={setRentalVehiclePublished} className="flex items-center justify-between border-t border-slate-100 pt-3"><input type="hidden" name="id" value={vehicle.id}/><input type="hidden" name="is_published" value={vehicle.is_published?"false":"true"}/><span className="text-xs font-bold text-slate-600">{vehicle.is_published?"Publié sur la carte":"Non publié"}</span><button className={vehicle.is_published?"rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50":"rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700"}>{vehicle.is_published?"Retirer":"Publier"}</button></form>}
-           {canManage&&<details className="border-t border-slate-100 pt-3"><summary className="cursor-pointer text-xs font-bold text-indigo-700">Modifier la fiche véhicule</summary><form action={updateRentalVehicle} className="mt-3 grid gap-2 sm:grid-cols-2"><input type="hidden" name="id" value={vehicle.id}/><input name="brand" required defaultValue={vehicle.brand} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Marque"/><input name="model" required defaultValue={vehicle.model} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Modèle"/><select name="category" defaultValue={vehicle.category} className="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="economy">Économique</option><option value="compact">Compacte</option><option value="suv">SUV / 4x4</option><option value="premium">Premium</option><option value="van">Utilitaire / Van</option><option value="luxury">Luxe</option></select><input name="model_year" type="number" defaultValue={vehicle.model_year||""} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Année"/><select name="transmission" defaultValue={vehicle.transmission} className="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="manual">Manuelle</option><option value="automatic">Automatique</option><option value="other">Autre</option></select><select name="fuel_type" defaultValue={vehicle.fuel_type} className="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="petrol">Essence</option><option value="diesel">Diesel</option><option value="hybrid">Hybride</option><option value="electric">Électrique</option><option value="other">Autre</option></select><input name="seats" type="number" min="1" defaultValue={vehicle.seats} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Places"/><input name="daily_rate" type="number" min="0" step="0.01" required defaultValue={vehicle.daily_rate} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Tarif journalier"/><input name="currency" maxLength={3} defaultValue={vehicle.currency||"MAD"} className="rounded-lg border border-slate-200 px-3 py-2 text-sm"/><select name="base_location_id" defaultValue={vehicle.base_location_id||""} className="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">Sans agence</option>{locations.map((l:any)=><option key={l.id} value={l.id}>{l.name}</option>)}</select><textarea name="description" defaultValue={vehicle.description||""} rows={2} className="rounded-lg border border-slate-200 px-3 py-2 text-sm sm:col-span-2" placeholder="Description publique"/><input type="hidden" name="image_url" value={vehicle.image_url||""}/><button className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white sm:col-span-2">Enregistrer les modifications</button></form><form action={archiveRentalVehicle} className="mt-3"><input type="hidden" name="id" value={vehicle.id}/><button className="text-xs font-bold text-rose-600">Archiver ce véhicule (conserve son historique)</button></form></details>}
-          </div></article>;
-      })}</div>{!vehicles.length&&<Empty text="Ajoutez votre premier véhicule pour commencer à constituer votre flotte."/>}
+        const state=availability(vehicle.id);
+        return <article key={vehicle.id} className={`overflow-hidden rounded-[22px] border ${vehicle.is_published?"border-[#ECEBE6] bg-white":"border-dashed border-[#D9D6CC] bg-[#FAFAF7]"}`}>
+          <div className="relative">
+            {vehicle.image_url?<img src={vehicle.image_url} alt={vehicle.brand+" "+vehicle.model} className="h-40 w-full object-cover"/>:<div className="flex h-40 items-center justify-center bg-[#0A0703] text-[#D7FF08]"><CarIcon/></div>}
+            <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-black ${state.tone==="free"?"bg-[#D7FF08] text-[#0A0703]":state.tone==="rented"?"bg-white text-[#0A0703] shadow-sm":"bg-[#FFF1E0] text-[#8A4B00]"}`}>{state.label}</span>
+            {!vehicle.is_published&&<span className="absolute right-3 top-3 rounded-full bg-white px-2.5 py-1 text-[11px] font-black text-[#6F6B63]">Masqué</span>}
+          </div>
+          <div className="space-y-3 p-4">
+            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="truncate font-semibold text-[#0A0703]">{vehicle.brand} {vehicle.model}</h3><p className="mt-0.5 text-xs text-[#6F6B63]">{CATEGORY[vehicle.category]??vehicle.category}{vehicle.model_year?" · "+vehicle.model_year:""}</p></div><p className="shrink-0 text-right text-lg font-black text-[#0A0703]">{money(vehicle.daily_rate)}<span className="block text-[11px] font-semibold text-[#6F6B63]">par jour</span></p></div>
+            <ul className="flex flex-wrap gap-1.5">{[`${vehicle.seats} places`, vehicle.transmission==="automatic"?"Automatique":"Manuelle", FUEL[vehicle.fuel_type]??null, vehicle.base_location_id?locationName(vehicle.base_location_id):null].filter(Boolean).map((t)=><li key={String(t)} className="rounded-full bg-[#F4F3EE] px-2.5 py-1 text-xs font-semibold text-[#3D3A34]">{t}</li>)}</ul>
+            {privateInfo&&(privateInfo.registration_number||privateInfo.current_mileage)&&<p className="flex items-center gap-1.5 text-xs text-[#6F6B63]"><LockIcon/>{privateInfo.registration_number||"Immatriculation —"}{privateInfo.current_mileage?" · "+Number(privateInfo.current_mileage).toLocaleString("fr-FR").replace(/[  ]/g," ")+" km":""}</p>}
+            {canManage&&<div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#ECEBE6] pt-3">
+              <form action={setRentalVehiclePublished}><input type="hidden" name="id" value={vehicle.id}/><input type="hidden" name="is_published" value={vehicle.is_published?"false":"true"}/><button className={vehicle.is_published?linkBtn:"h-9 rounded-full bg-[#0A0703] px-4 text-xs font-bold text-[#D7FF08]"}>{vehicle.is_published?"Masquer de la carte":"Publier sur la carte"}</button></form>
+              <details className="w-full"><summary className="cursor-pointer text-xs font-semibold text-[#6F6B63]">Modifier le véhicule</summary>
+                <form action={updateRentalVehicle} className="mt-3 grid gap-2 sm:grid-cols-2"><input type="hidden" name="id" value={vehicle.id}/><input type="hidden" name="currency" value="MAD"/>
+                  <input name="brand" required defaultValue={vehicle.brand} placeholder="Marque" aria-label="Marque" className={field}/>
+                  <input name="model" required defaultValue={vehicle.model} placeholder="Modèle" aria-label="Modèle" className={field}/>
+                  <select name="category" defaultValue={vehicle.category} aria-label="Catégorie" className={field}>{Object.entries(CATEGORY).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+                  <input name="model_year" type="number" defaultValue={vehicle.model_year||""} placeholder="Année" aria-label="Année" className={field}/>
+                  <select name="transmission" defaultValue={vehicle.transmission} aria-label="Boîte" className={field}><option value="manual">Manuelle</option><option value="automatic">Automatique</option><option value="other">Autre</option></select>
+                  <select name="fuel_type" defaultValue={vehicle.fuel_type} aria-label="Carburant" className={field}>{Object.entries(FUEL).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+                  <input name="seats" type="number" min="1" defaultValue={vehicle.seats} placeholder="Places" aria-label="Places" className={field}/>
+                  <PriceInput defaultValue={vehicle.daily_rate}/>
+                  <select name="base_location_id" defaultValue={vehicle.base_location_id||""} aria-label="Agence" className={`${field} sm:col-span-2`}><option value="">Sans agence</option>{locations.map((l:any)=><option key={l.id} value={l.id}>{l.name}</option>)}</select>
+                  <textarea name="description" defaultValue={vehicle.description||""} rows={2} placeholder="Description publique" aria-label="Description" className={`${field} sm:col-span-2`}/>
+                  <div className="sm:col-span-2"><MediaImagePicker organizationId={organizationId} name="image_url" initialUrl={vehicle.image_url||""} label="Photo du véhicule"/></div>
+                  <button className={`${primaryBtn} sm:col-span-2`}>Enregistrer</button>
+                </form>
+                <form action={archiveRentalVehicle} className="mt-3"><input type="hidden" name="id" value={vehicle.id}/><button className="text-xs font-bold text-[#B42318]">Retirer de la flotte (l’historique est conservé)</button></form>
+              </details>
+            </div>}
+          </div>
+        </article>;
+      })}</div>
+      {!vehicles.length&&<Empty text="Ajoutez votre premier véhicule pour le proposer sur votre carte."/>}
+      {archivedVehiclesCount>0&&<p className="text-xs text-[#6F6B63]">{archivedVehiclesCount} véhicule{archivedVehiclesCount>1?"s":""} retiré{archivedVehiclesCount>1?"s":""} de la flotte (historique conservé).</p>}
+      {canManage&&<details open={!vehicles.length} className="rounded-[22px] bg-[#F4F3EE] p-4">
+        <summary className="cursor-pointer text-sm font-bold text-[#0A0703]">+ Ajouter un véhicule</summary>
+        <form action={createRentalVehicle} className="mt-4 grid gap-3 sm:grid-cols-2"><input type="hidden" name="currency" value="MAD"/>
+          <input name="brand" required placeholder="Marque (ex. Dacia)" aria-label="Marque" className={field}/>
+          <input name="model" required placeholder="Modèle (ex. Duster)" aria-label="Modèle" className={field}/>
+          <select name="category" aria-label="Catégorie" className={field}>{Object.entries(CATEGORY).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+          <input name="model_year" type="number" min="1950" max="2100" placeholder="Année" aria-label="Année" className={field}/>
+          <select name="transmission" aria-label="Boîte" className={field}><option value="manual">Manuelle</option><option value="automatic">Automatique</option><option value="other">Autre</option></select>
+          <select name="fuel_type" defaultValue="diesel" aria-label="Carburant" className={field}>{Object.entries(FUEL).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+          <input name="seats" type="number" min="1" max="60" defaultValue="5" placeholder="Places" aria-label="Places" className={field}/>
+          <PriceInput/>
+          {locations.length>0&&<select name="base_location_id" defaultValue={locations.length===1?locations[0].id:""} aria-label="Agence" className={`${field} sm:col-span-2`}><option value="">Agence de rattachement (facultatif)</option>{locations.map((l:any)=><option key={l.id} value={l.id}>{l.name}</option>)}</select>}
+          <textarea name="description" rows={2} placeholder="Description visible par les clients : climatisation, GPS, kilométrage illimité…" aria-label="Description" className={`${field} sm:col-span-2`}/>
+          <div className="sm:col-span-2"><MediaImagePicker organizationId={organizationId} name="image_url" label="Photo du véhicule"/></div>
+          <div className="rounded-2xl border border-[#E2E0D8] bg-white p-3 sm:col-span-2"><p className="flex items-center gap-1.5 text-xs font-bold text-[#0A0703]"><LockIcon/>Informations privées, jamais affichées aux clients</p><div className="mt-2 grid gap-2 sm:grid-cols-3"><input name="registration_number" placeholder="Immatriculation" aria-label="Immatriculation" className={field}/><input name="vin" placeholder="Numéro de châssis (VIN)" aria-label="VIN" className={field}/><input name="current_mileage" type="number" min="0" placeholder="Kilométrage" aria-label="Kilométrage" className={field}/></div></div>
+          <button className={`${primaryBtn} sm:col-span-2`}>Ajouter le véhicule</button>
+        </form>
+      </details>}
     </section>
 
-    {canManage&&<section className="grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <SectionHeading title="Entretien & vidanges" description="Planifiez les immobilisations et les prochaines échéances."/>
-        <form action={createRentalMaintenance} className="mt-4 grid gap-3">
-          <select name="vehicle_id" required className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"><option value="">Choisir un véhicule</option>{vehicles.map((v:any)=><option key={v.id} value={v.id}>{v.brand} {v.model}</option>)}</select>
-          <select name="maintenance_type" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"><option value="oil_change">Vidange</option><option value="service">Entretien périodique</option><option value="repair">Réparation</option><option value="inspection">Contrôle technique</option><option value="tires">Pneumatiques</option><option value="insurance">Assurance</option><option value="other">Autre</option></select>
-          <input name="title" required placeholder="Intitulé de l’intervention" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/>
-          <div className="grid grid-cols-2 gap-2"><label className="text-xs text-slate-500">Début<input name="scheduled_start" type="date" required className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 mt-1"/></label><label className="text-xs text-slate-500">Fin<input name="scheduled_end" type="date" required className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 mt-1"/></label></div>
-          <div className="grid grid-cols-2 gap-2"><input name="current_mileage" type="number" min="0" placeholder="Kilométrage actuel" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/><input name="next_due_mileage" type="number" min="0" placeholder="Prochaine vidange (km)" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/></div>
-          <input name="next_due_date" type="date" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" aria-label="Prochaine échéance"/>
-          <textarea name="description" rows={2} placeholder="Notes d’entretien" className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"/>
-          <button className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700">Planifier l’entretien</button>
+    {canManage&&<section id="agences" className={`${clientPanel} space-y-5`}>
+      <Heading title="Agences & points de retrait" description="Les lieux où vos clients récupèrent et rendent le véhicule."/>
+      <div className="grid gap-3 md:grid-cols-2">{locations.map((l:any)=><div key={l.id} className="flex items-start gap-3 rounded-[22px] border border-[#ECEBE6] p-4">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F4F3EE]"><PinIcon/></div>
+        <div className="min-w-0 flex-1"><p className="font-semibold text-[#0A0703]">{l.name}{l.is_primary&&<span className="ml-2 rounded-full bg-[#D7FF08] px-2 py-0.5 align-middle text-[10px] font-black">Principale</span>}</p><p className="mt-0.5 text-sm text-[#6F6B63]">{[l.address,l.city].filter(Boolean).join(", ")||"Adresse à compléter"}</p>{l.phone&&<p className="mt-0.5 text-sm text-[#6F6B63]">{l.phone}</p>}<p className="mt-0.5 text-xs text-[#6F6B63]">{vehicles.filter((v:any)=>v.base_location_id===l.id).length} véhicule(s) rattaché(s)</p>
+          <form action={removeRentalLocation} className="mt-2"><input type="hidden" name="id" value={l.id}/><button className="text-xs font-bold text-[#B42318]">Retirer cette agence</button></form></div>
+      </div>)}</div>
+      <details open={!locations.length} className="rounded-[22px] bg-[#F4F3EE] p-4">
+        <summary className="cursor-pointer text-sm font-bold text-[#0A0703]">+ Ajouter une agence</summary>
+        <form action={createRentalLocation} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <input name="name" required placeholder="Nom (ex. Aéroport Mohammed V)" aria-label="Nom de l’agence" className={`${field} sm:col-span-2`}/>
+          <input name="address" placeholder="Adresse" aria-label="Adresse" className={`${field} sm:col-span-2`}/>
+          <input name="city" placeholder="Ville" aria-label="Ville" className={field}/><input name="phone" placeholder="Téléphone de l’agence" aria-label="Téléphone" className={field}/>
+          <label className="flex items-center gap-2 text-sm text-[#3D3A34] sm:col-span-2"><input type="checkbox" name="is_primary" defaultChecked={!locations.length} className="h-4 w-4 accent-[#0A0703]"/> Agence principale</label>
+          <button className={`${primaryBtn} sm:col-span-2`}>Ajouter l’agence</button>
         </form>
-      </div>
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <SectionHeading title="Calendrier d’entretien" description="Visualisez les périodes planifiées ou en cours pour éviter les chevauchements lors du traitement des demandes."/>
-        <div className="mt-4 space-y-3">{maintenance.map((item:any)=><div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 p-4"><div><p className="font-bold text-slate-900">{item.title}</p><p className="mt-1 text-xs text-slate-500">{vehicles.find((v:any)=>v.id===item.vehicle_id)?.brand} {vehicles.find((v:any)=>v.id===item.vehicle_id)?.model} · {dateLabel(item.scheduled_start)} – {dateLabel(item.scheduled_end)}</p>{item.next_due_mileage&&<p className="mt-1 text-xs text-slate-500">Prochaine échéance : {item.next_due_mileage.toLocaleString("fr-MA")} km</p>}</div><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">{statusLabel[item.status]||item.status}</span></div>)}{!maintenance.length&&<Empty text="Aucun entretien planifié pour le moment."/>}</div>
-      </div>
+      </details>
     </section>}
 
+    {canManage&&<section id="entretien" className={`${clientPanel} space-y-5`}>
+      <Heading title="Entretien & vidanges" description="Un véhicule à l’atelier ne peut pas être confirmé à la location sur ces dates."/>
+      <div className="grid gap-3 md:grid-cols-2">{[...maintenance].sort((a:any,b:any)=>Number(["completed","cancelled"].includes(a.status))-Number(["completed","cancelled"].includes(b.status))).map((item:any)=>{const v=allVehicles.find((x:any)=>x.id===item.vehicle_id);const done=["completed","cancelled"].includes(item.status);return <div key={item.id} className={`rounded-[22px] border p-4 ${done?"border-[#ECEBE6] bg-[#FAFAF7] opacity-70":"border-[#ECEBE6] bg-white"}`}>
+        <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-[11px] font-black uppercase tracking-wider text-[#6F6B63]">{MAINTENANCE[item.maintenance_type]??"Entretien"} · {v?`${v.brand} ${v.model}`:"Véhicule"}</p><p className="mt-0.5 font-semibold text-[#0A0703]">{item.title}</p></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${item.status==="in_progress"?"bg-[#0A0703] text-white":item.status==="planned"?"bg-[#FFF1E0] text-[#8A4B00]":"bg-[#ECEBE6] text-[#6F6B63]"}`}>{MAINT_STATUS[item.status]??item.status}</span></div>
+        <p className="mt-2 text-sm text-[#3D3A34]">{shortDayLabel(item.scheduled_start)}{item.scheduled_end&&item.scheduled_end!==item.scheduled_start?" → "+shortDayLabel(item.scheduled_end):""}</p>
+        {(item.next_due_mileage||item.next_due_date)&&<p className="mt-1 text-xs text-[#6F6B63]">Prochaine échéance : {[item.next_due_mileage?Number(item.next_due_mileage).toLocaleString("fr-FR").replace(/[  ]/g," ")+" km":null,item.next_due_date?shortDayLabel(item.next_due_date):null].filter(Boolean).join(" ou ")}</p>}
+        {item.description&&<p className="mt-1 text-xs text-[#6F6B63]">{item.description}</p>}
+        {!done&&<div className="mt-3 flex flex-wrap gap-2 border-t border-[#ECEBE6] pt-3">{(item.status==="planned"?[{s:"in_progress",l:"Véhicule à l’atelier",p:true},{s:"cancelled",l:"Annuler"}]:[{s:"completed",l:"Terminé, véhicule dispo",p:true}]).map((a)=><form key={a.s} action={updateRentalMaintenanceStatus}><input type="hidden" name="id" value={item.id}/><input type="hidden" name="status" value={a.s}/><button className={a.p?"h-9 rounded-full bg-[#0A0703] px-4 text-xs font-bold text-[#D7FF08]":"h-9 rounded-full border-[1.5px] border-[#E2E0D8] bg-white px-4 text-xs font-bold text-[#0A0703]"}>{a.l}</button></form>)}</div>}
+      </div>;})}</div>
+      {!maintenance.length&&<Empty text="Aucun entretien planifié."/>}
+      {vehicles.length>0&&<details className="rounded-[22px] bg-[#F4F3EE] p-4">
+        <summary className="cursor-pointer text-sm font-bold text-[#0A0703]">+ Planifier un entretien</summary>
+        <form action={createRentalMaintenance} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <select name="vehicle_id" required aria-label="Véhicule" className={field}>{vehicles.length>1&&<option value="">Choisir le véhicule</option>}{vehicles.map((v:any)=><option key={v.id} value={v.id}>{v.brand} {v.model}</option>)}</select>
+          <select name="maintenance_type" aria-label="Type" className={field}>{Object.entries(MAINTENANCE).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+          <input name="title" required placeholder="Intitulé (ex. Vidange + filtres)" aria-label="Intitulé" className={`${field} sm:col-span-2`}/>
+          <label className="grid gap-1 text-xs font-semibold text-[#6F6B63]">Du<input name="scheduled_start" type="date" required className={field}/></label>
+          <label className="grid gap-1 text-xs font-semibold text-[#6F6B63]">Au<input name="scheduled_end" type="date" required className={field}/></label>
+          <input name="current_mileage" type="number" min="0" placeholder="Kilométrage actuel" aria-label="Kilométrage actuel" className={field}/>
+          <input name="next_due_mileage" type="number" min="0" placeholder="Prochaine échéance (km)" aria-label="Prochaine échéance en km" className={field}/>
+          <label className="grid gap-1 text-xs font-semibold text-[#6F6B63] sm:col-span-2">Ou prochaine échéance le<input name="next_due_date" type="date" className={field}/></label>
+          <textarea name="description" rows={2} placeholder="Notes (garage, pièces…)" aria-label="Notes" className={`${field} sm:col-span-2`}/>
+          <button className={`${primaryBtn} sm:col-span-2`}>Planifier</button>
+        </form>
+      </details>}
+    </section>}
   </div>;
 }
 
-function SectionHeading({title,description}:{title:string;description:string}) {
- return <div><h2 className="text-lg font-black text-slate-950">{title}</h2><p className="mt-1 text-sm leading-5 text-slate-500">{description}</p></div>;
-}
-function Empty({text}:{text:string}) {
- return <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">{text}</p>;
-}
+const field="h-11 w-full rounded-2xl border-[1.5px] border-[#E2E0D8] bg-white px-3.5 text-sm text-[#0A0703] outline-none transition placeholder:text-[#9A968C] focus:border-[#0A0703] focus:ring-2 focus:ring-[#D7FF08] [&:is(textarea)]:h-auto [&:is(textarea)]:py-3";
+const primaryBtn="h-11 rounded-full bg-[#0A0703] px-5 text-sm font-bold text-[#D7FF08] transition hover:-translate-y-0.5";
+const linkBtn="text-xs font-bold text-[#0A0703] underline decoration-[#D7FF08] decoration-2 underline-offset-4";
+const CATEGORY:Record<string,string>={economy:"Économique",compact:"Compacte",suv:"SUV / 4x4",premium:"Premium",van:"Utilitaire / Van",luxury:"Luxe"};
+const FUEL:Record<string,string>={petrol:"Essence",diesel:"Diesel",hybrid:"Hybride",electric:"Électrique",other:"Autre"};
+const MAINTENANCE:Record<string,string>={oil_change:"Vidange",service:"Entretien périodique",repair:"Réparation",inspection:"Contrôle technique",tires:"Pneus",insurance:"Assurance",other:"Autre"};
+const MAINT_STATUS:Record<string,string>={planned:"Planifié",in_progress:"À l’atelier",completed:"Terminé",cancelled:"Annulé"};
+
+function PriceInput({defaultValue}:{defaultValue?:number}){return <label className="relative"><input name="daily_rate" required type="number" min="0" step="0.01" inputMode="decimal" defaultValue={defaultValue} placeholder="Prix par jour" aria-label="Prix par jour" className={`${field} pr-12`}/><span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-black text-[#9A968C]">DH</span></label>;}
+function Heading({title,description}:{title:string;description:string}){return <div><h2 className="text-xl font-black text-[#0A0703]">{title}</h2><p className="mt-1 text-sm leading-5 text-[#6F6B63]">{description}</p></div>;}
+function Empty({text}:{text:string}){return <p className="rounded-[22px] border border-dashed border-[#E2E0D8] bg-white px-4 py-6 text-center text-sm text-[#6F6B63]">{text}</p>;}
+function CarIcon(){return <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M5 17h14M3 13l2-5.5A2 2 0 0 1 6.9 6h10.2a2 2 0 0 1 1.9 1.5L21 13v4a1 1 0 0 1-1 1h-1.5M3 13v4a1 1 0 0 0 1 1h1.5M3 13h18"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></svg>;}
+function PinIcon(){return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>;}
+function LockIcon(){return <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>;}
