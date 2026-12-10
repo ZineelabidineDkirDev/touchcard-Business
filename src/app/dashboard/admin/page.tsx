@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
-import { adminStatusKey, CARD_LABELS, formatDh, type AdminStatusKey } from "@/lib/admin/request-status";
+import { adminStatusKey, CARD_LABELS, formatDh, isValidatedKey, setupLabel, type AdminStatusKey } from "@/lib/admin/request-status";
 import { delayLabel, getAdminSettings } from "@/lib/admin/settings";
 import { initialsOf, lookOf } from "@/lib/admin/card-look";
 import { findMoroccoCity, MOROCCO_PATH, MOROCCO_VIEWBOX } from "@/lib/admin/morocco-map";
@@ -12,13 +12,14 @@ import { AdminTitle, Panel, adminBtnGhost, adminBtnInk, adminField } from "@/com
 type Prospect = {
   id: string; full_name: string; city: string | null; status: string; card_type: string; created_at: string; activity_sector: string | null;
   payment_status?: string | null; paid_at?: string | null; client_access_enabled?: boolean | null;
+  password_initialized?: boolean | null; payment_requested_at?: string | null;
 };
 
 const PIPELINE: [AdminStatusKey, string, string, string][] = [
   ["new", "Nouvelles", "#D7FF08", "#0A0703"], ["pay", "Attente paiement", "#FFF1E0", "#8A4B00"], ["paid", "Payées à valider", "#0A0703", "#D7FF08"],
-  ["live", "Espaces activés", "#E9F9EE", "#106B33"], ["fix", "À corriger", "#EEF2FF", "#0135B4"], ["no", "Refusées", "#F4F3EE", "#8C887E"],
+  ["setup", "Accès à finaliser", "#FFF8C2", "#5C4A00"], ["live", "Espaces activés", "#E9F9EE", "#106B33"], ["fix", "À corriger", "#EEF2FF", "#0135B4"], ["no", "Refusées", "#F4F3EE", "#8C887E"],
 ];
-const BADGE: Record<AdminStatusKey, string> = { new: "Nouvelle", pay: "Attente paiement", paid: "Payée · à valider", live: "Espace activé", fix: "À corriger", no: "Refusée" };
+const BADGE: Record<AdminStatusKey, string> = { new: "Nouvelle", pay: "Attente paiement", paid: "Payée · à valider", setup: "Accès à finaliser", live: "Espace activé", fix: "À corriger", no: "Refusée" };
 
 const PERIODS = { "30j": { label: "30 jours", long: "30 derniers jours" }, "6m": { label: "6 mois", long: "6 derniers mois" }, "12m": { label: "12 mois", long: "12 derniers mois" } } as const;
 type PeriodKey = keyof typeof PERIODS;
@@ -67,14 +68,14 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const bars = buckets(period, now);
   const periodStart = bars[0].start;
   const inPeriod = scoped.filter((p) => new Date(p.created_at) >= periodStart);
-  const isPaid = (p: Prospect) => p.payment_status === "paid" || adminStatusKey(p) === "live";
+  const isPaid = (p: Prospect) => p.payment_status === "paid" || isValidatedKey(adminStatusKey(p));
   const paidDate = (p: Prospect) => new Date(p.paid_at ?? p.created_at);
   const price = (p: Prospect) => settings.prices[p.card_type] ?? 0;
   const paidInPeriod = scoped.filter((p) => isPaid(p) && paidDate(p) >= periodStart);
   const cash = paidInPeriod.reduce((t, p) => t + price(p), 0);
   const key = (k: AdminStatusKey, list = scoped) => list.filter((p) => adminStatusKey(p) === k).length;
   const inProgress = key("new", inPeriod) + key("pay", inPeriod) + key("paid", inPeriod);
-  const validated = key("live", inPeriod);
+  const validated = key("setup", inPeriod) + key("live", inPeriod);
   const activeClients = scoped.filter((p) => p.client_access_enabled).length;
 
   const chart = bars.map((b) => inPeriod.filter((p) => { const d = new Date(p.created_at); return d >= b.start && d < b.end; }).length);
@@ -100,7 +101,8 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const funnel = [
     { label: "Demandes reçues", n: inPeriod.length, cls: "bg-[#0A0703]" },
     { label: "Paiement reçu", n: inPeriod.filter(isPaid).length, cls: "bg-[#5E5A52]" },
-    { label: "Espace activé", n: validated, cls: "bg-[#D7FF08] shadow-[inset_0_0_0_1px_rgba(10,7,3,.15)]" },
+    { label: "Espace créé", n: validated, cls: "bg-[#A19D94]" },
+    { label: "Accès ouvert", n: key("live", inPeriod), cls: "bg-[#D7FF08] shadow-[inset_0_0_0_1px_rgba(10,7,3,.15)]" },
   ];
   // Jours de la semaine (heure du Maroc), du lundi au dimanche.
   const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -108,6 +110,22 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const weekdays = DAYS.map((_, i) => inPeriod.filter((p) => dayIndex(p.created_at) === i).length);
   const maxDay = Math.max(1, ...weekdays);
   const topDay = weekdays.indexOf(Math.max(...weekdays));
+
+  // « À faire maintenant » : une ligne par demande qui attend une action de l'équipe (sans tenir compte des filtres).
+  const remindMs = settings.remindAfterHours * 3600_000;
+  const ageDays = (iso: string) => Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000);
+  const since = (iso: string) => { const d = ageDays(iso); return d <= 0 ? "aujourd’hui" : d === 1 ? "depuis hier" : `depuis ${d} j`; };
+  const todo = prospects.flatMap((p) => {
+    const k = adminStatusKey(p);
+    if (k === "paid") return [{ p, rank: 0, action: "Valider et créer l’espace", note: `Payée ${since(p.paid_at ?? p.created_at)}`, ink: true }];
+    if (k === "setup" && p.password_initialized) return [{ p, rank: 0, action: "Ouvrir l’accès client", note: "Mot de passe créé", ink: true }];
+    if (k === "new") return [{ p, rank: 1, action: "Envoyer le prix sur WhatsApp", note: `Reçue ${since(p.created_at)}`, ink: false }];
+    const sent = p.payment_requested_at;
+    if (k === "pay" && remindMs > 0 && sent && now.getTime() - new Date(sent).getTime() > remindMs) return [{ p, rank: 2, action: "Relancer le paiement", note: `Lien envoyé ${since(sent)}`, ink: false }];
+    if (k === "setup" && ageDays(p.created_at) >= 2) return [{ p, rank: 3, action: "Relancer : mot de passe à créer", note: "Le client ne s’est pas connecté", ink: false }];
+    return [];
+  }).sort((a, b) => a.rank - b.rank || +new Date(a.p.created_at) - +new Date(b.p.created_at));
+  const urgent = todo.filter((t) => t.rank === 0).length;
 
   const qs = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
@@ -140,9 +158,37 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
           </div>
         } />
 
-      <form method="get" className="grid items-end gap-3 rounded-[28px] border border-[#ECEBE6] bg-white p-4 sm:grid-cols-2 sm:p-[18px] xl:grid-cols-[1fr_1fr_1fr_auto]">
+      <section aria-labelledby="todo-title" className="rounded-[28px] bg-[#0A0703] p-5 text-white sm:p-[22px]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="todo-title" className="text-lg font-semibold tracking-[-0.02em]">À faire maintenant</h2>
+            <p className="mt-1 text-sm text-white/60">{todo.length ? `${todo.length} demande${todo.length > 1 ? "s" : ""} attend${todo.length > 1 ? "ent" : ""} une action de votre part.` : "Rien en attente : toutes les demandes sont à jour."}</p>
+          </div>
+          {urgent > 0 && <span className="whitespace-nowrap rounded-full bg-[#D7FF08] px-3 py-1 text-xs font-bold text-[#0A0703]">{urgent} prioritaire{urgent > 1 ? "s" : ""}</span>}
+        </div>
+        {todo.length > 0 && (
+          <ul className="mt-4 grid grid-cols-1 gap-2 lg:grid-cols-2">
+            {todo.slice(0, 6).map(({ p, action, note, ink }) => (
+              <li key={p.id}>
+                <Link href={`/dashboard/prospects?sel=${p.id}`} className="flex min-w-0 items-center gap-3 rounded-[20px] bg-white/[.07] p-3 transition-colors hover:bg-white/[.12]">
+                  <span className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full bg-white/10 text-xs font-bold">{initialsOf(p.full_name)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold">{p.full_name}</span>
+                    <span className="block truncate text-xs text-white/55">{[CARD_LABELS[p.card_type], note].filter(Boolean).join(" · ")}</span>
+                    <span className={`mt-2 inline-block rounded-full px-3 py-1.5 text-xs font-bold sm:hidden ${ink ? "bg-[#D7FF08] text-[#0A0703]" : "bg-white/15 text-white"}`}>{action} →</span>
+                  </span>
+                  <span className={`hidden flex-none whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold sm:inline-block ${ink ? "bg-[#D7FF08] text-[#0A0703]" : "bg-white/15 text-white"}`}>{action}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {todo.length > 6 && <Link href="/dashboard/prospects" className="mt-3 inline-block text-sm font-semibold text-[#D7FF08] hover:underline">Voir les {todo.length - 6} autres →</Link>}
+      </section>
+
+      <form method="get" className="grid grid-cols-2 items-end gap-3 rounded-[28px] border border-[#ECEBE6] bg-white p-4 sm:grid-cols-2 sm:p-[18px] xl:grid-cols-[1fr_1fr_1fr_auto]">
         <input type="hidden" name="period" value={period} />
-        <label className="grid gap-1.5 text-xs font-semibold text-[#5E5A52]">Type de carte
+        <label className="col-span-2 grid gap-1.5 text-xs font-semibold text-[#5E5A52] xl:col-span-1">Type de carte
           <select name="card" defaultValue={filters.card ?? ""} className={adminField}><option value="">Toutes les cartes</option>{Object.entries(CARD_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
         <label className="grid gap-1.5 text-xs font-semibold text-[#5E5A52]">Ville
@@ -151,7 +197,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
         <label className="grid gap-1.5 text-xs font-semibold text-[#5E5A52]">Secteur
           <select name="sector" defaultValue={filters.sector ?? ""} className={adminField}><option value="">Tous les secteurs</option>{allSectors.map((s) => <option key={s} value={s}>{s}</option>)}</select>
         </label>
-        <div className="flex gap-2"><button className={`${adminBtnInk} flex-1 xl:min-w-[140px]`}>Appliquer</button>{filtered && <Link href={`/dashboard/admin?period=${period}`} className={adminBtnGhost}>Effacer</Link>}</div>
+        <div className="col-span-2 flex gap-2 xl:col-span-1"><button className={`${adminBtnInk} flex-1 xl:min-w-[140px]`}>Appliquer</button>{filtered && <Link href={`/dashboard/admin?period=${period}`} className={adminBtnGhost}>Effacer</Link>}</div>
       </form>
 
       <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
@@ -165,10 +211,10 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
       </div>
 
       <Panel title="Parcours des demandes" text="Où en est chaque demande, du formulaire à l’espace activé.">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7">
           {PIPELINE.map(([k, label, bg, fg]) => (
-            <Link key={k} href={k === "pay" ? "/dashboard/payments" : `/dashboard/prospects?filter=${k === "no" ? "all" : k}`} className="rounded-[20px] p-4 transition hover:-translate-y-[3px]" style={{ background: bg, color: fg }}>
-              <div className="text-[13px] font-semibold opacity-85">{label}</div><div className="mt-1 text-[30px] font-semibold tracking-[-0.03em]">{key(k)}</div>
+            <Link key={k} href={k === "pay" ? "/dashboard/payments" : `/dashboard/prospects?filter=${k === "no" ? "all" : k}`} className="rounded-[20px] p-3.5 transition hover:-translate-y-[3px] sm:p-4" style={{ background: bg, color: fg }}>
+              <div className="text-[13px] font-semibold opacity-85">{label}</div><div className="mt-1 text-[26px] sm:text-[30px] font-semibold tracking-[-0.03em]">{key(k)}</div>
             </Link>
           ))}
         </div>
@@ -219,7 +265,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
 
         <Panel title="Répartition au Maroc" text="Demandes par ville · touchez un point pour filtrer." className="flex-[2_1_340px]">
           <div className="relative mb-4 rounded-[22px] bg-[#F4F3EE] p-3">
-            <svg viewBox={MOROCCO_VIEWBOX} role="img" aria-label={"Carte du Maroc : " + (mapPoints.length ? mapPoints.map((pt) => pt.name + " " + pt.n).join(", ") : "aucune demande localisée")} className="mx-auto block h-[300px] w-auto max-w-full">
+            <svg viewBox={MOROCCO_VIEWBOX} role="img" aria-label={"Carte du Maroc : " + (mapPoints.length ? mapPoints.map((pt) => pt.name + " " + pt.n).join(", ") : "aucune demande localisée")} className="mx-auto block h-[220px] w-auto max-w-full sm:h-[300px]">
               <path d={MOROCCO_PATH} fill="#FFFFFF" stroke="#0A0703" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
               {[...mapPoints].reverse().map((pt) => {
                 const r = 16 + 40 * Math.sqrt(pt.n / maxPoint);
@@ -291,7 +337,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
                     <span className="inline-flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full bg-[#F4F3EE] text-xs font-bold">{initialsOf(p.full_name)}</span>
                     <span className="min-w-0"><span className="block truncate font-semibold">{p.full_name}</span><span className="block truncate text-xs text-[#6F6B63]">{[p.city, CARD_LABELS[p.card_type]].filter(Boolean).join(" · ")}</span></span>
                   </span>
-                  <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: st[2], color: st[3] }}>{BADGE[k]}</span>
+                  <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: st[2], color: st[3] }}>{k === "setup" ? setupLabel(p) : BADGE[k]}</span>
                 </Link>
               );
             })}

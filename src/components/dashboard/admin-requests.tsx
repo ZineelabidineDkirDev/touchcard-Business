@@ -27,16 +27,18 @@ const STATUS: Record<AdminStatusKey, { label: string; bg: string; fg: string; po
   new: { label: "Nouvelle", bg: "#D7FF08", fg: "#0A0703", pos: 0 },
   pay: { label: "En attente de paiement", bg: "#FFF1E0", fg: "#8A4B00", pos: 1 },
   paid: { label: "Payée · à valider", bg: "#0A0703", fg: "#D7FF08", pos: 2 },
-  live: { label: "Espace activé", bg: "#E9F9EE", fg: "#106B33", pos: 3 },
+  setup: { label: "Accès à finaliser", bg: "#FFF8C2", fg: "#5C4A00", pos: 3 },
+  live: { label: "Espace activé", bg: "#E9F9EE", fg: "#106B33", pos: 4 },
   fix: { label: "À corriger", bg: "#EEF2FF", fg: "#0135B4", pos: 0 },
   no: { label: "Refusée", bg: "#F4F3EE", fg: "#8C887E", pos: 0 },
 };
 
-const FILTERS: [AdminStatusKey | "all", string][] = [["all", "Toutes"], ["new", "Nouvelles"], ["pay", "Attente paiement"], ["paid", "Payées"], ["live", "Activées"], ["fix", "À corriger"]];
+const FILTERS: [AdminStatusKey | "all", string][] = [["all", "Toutes"], ["new", "Nouvelles"], ["pay", "Attente paiement"], ["paid", "Payées"], ["setup", "À activer"], ["live", "Activées"], ["fix", "À corriger"]];
 
 function statusOf(r: AdminRequestRow) {
   const s = STATUS[r.key];
-  return r.key === "live" && !r.accessEnabled ? { ...s, label: "Validée · activation client" } : s;
+  if (r.key === "setup") return { ...s, label: r.passwordInitialized ? "Accès à ouvrir" : "Mot de passe à créer" };
+  return s;
 }
 
 function waLink(phone: string, text: string) {
@@ -61,6 +63,7 @@ const PAY: Record<AdminStatusKey, [string, string]> = {
   new: ["Non demandé", "Envoyez le lien WhatsApp pour lancer le paiement."],
   pay: ["En attente", "Lien envoyé. Marquez la demande comme payée dès réception."],
   paid: ["Reçu", "Paiement reçu. Vous pouvez valider et créer l’espace."],
+  setup: ["Reçu", "Paiement reçu. Le client doit se connecter et choisir son mot de passe."],
   live: ["Reçu", "Paiement reçu. Espace client actif."],
   fix: ["En pause", "En attente de la correction du client."],
   no: ["—", "Demande refusée."],
@@ -98,7 +101,7 @@ export function AdminRequests({ rows, initialFilter, initialQuery, initialSel, a
     return c;
   }, [searched]);
   const visible = filter === "all" ? searched : searched.filter((r) => r.key === filter);
-  const d = rows.find((r) => r.id === sel);
+  const d = visible.find((r) => r.id === sel) ?? visible[0] ?? rows.find((r) => r.id === sel);
 
   const kpis = [
     { label: "Nouvelles demandes", value: rows.filter((r) => r.key === "new").length, note: "à traiter", cls: "bg-[#D7FF08] border-[#D7FF08] text-[#0A0703]" },
@@ -153,7 +156,7 @@ export function AdminRequests({ rows, initialFilter, initialQuery, initialSel, a
               <thead><tr className="text-left text-[13px] text-[#6F6B63]">{["Client", "Carte", "Secteur", "Montant", "Statut", "Reçue"].map((h) => <th key={h} className="px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>
               <tbody>
                 {visible.map((r) => {
-                  const st = statusOf(r), on = r.id === sel;
+                  const st = statusOf(r), on = r.id === d?.id;
                   return (
                     <tr key={r.id} onClick={() => pick(r.id)} aria-selected={on} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(r.id); } }}
                       className={`cursor-pointer border-t border-[#ECEBE6] outline-none transition-colors focus-visible:bg-[#FAFAF7] ${on ? "bg-[#FBFFE6]" : "hover:bg-[#FAFAF7]"}`}>
@@ -194,9 +197,9 @@ function Detail({ d, flash, setFlash, askFix, setAskFix }: { d: AdminRequestRow;
   const look = CARD_LOOK[d.cardType] ?? CARD_LOOK.contact;
   const origin = typeof window !== "undefined" ? window.location.origin : "https://touchcard-three.vercel.app";
   const m = messages(d, origin);
-  const pay = d.key === "live" && !d.accessEnabled ? ["Reçu", "Paiement reçu. Le client doit se connecter et choisir son mot de passe."] : PAY[d.key];
-  const contactText = d.key === "pay" ? m.remind : d.key === "live" ? m.live : d.key === "fix" ? m.fix : d.key === "new" ? m.pay : m.hello;
-  const steps = ["Demande", "Paiement", "Payée", "Activée"];
+  const pay = d.key === "setup" && d.passwordInitialized ? ["Reçu", "Mot de passe créé par le client. Ouvrez son accès pour qu’il arrive sur son espace."] : PAY[d.key];
+  const contactText = d.key === "pay" ? m.remind : d.key === "setup" || d.key === "live" ? m.live : d.key === "fix" ? m.fix : d.key === "new" ? m.pay : m.hello;
+  const steps = ["Demande", "Paiement", "Payée", "Accès", "Activée"];
   const blocked = d.key === "no" || d.key === "fix";
 
   const statusForm = (status: string, label: string, msg: string, opts: { primary?: boolean; danger?: boolean; confirm?: string } = {}) => (
@@ -232,7 +235,7 @@ function Detail({ d, flash, setFlash, askFix, setAskFix }: { d: AdminRequestRow;
         <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: st.bg, color: st.fg }}>{st.label}</span>
       </div>
 
-      <ol aria-label="Avancement" className="grid grid-cols-4 gap-1">
+      <ol aria-label="Avancement" className="grid grid-cols-5 gap-1">
         {steps.map((label, j) => {
           const reached = j <= st.pos && !blocked;
           return <li key={label} className="grid gap-1.5"><span className={`h-1.5 rounded-full ${reached ? (j === st.pos ? "bg-[#D7FF08]" : "bg-[#0A0703]") : "bg-[#ECEBE6]"}`} /><span className={`text-[11px] font-semibold ${j <= st.pos ? "text-[#0A0703]" : "text-[#A19D94]"}`}>{label}</span></li>;
@@ -290,12 +293,15 @@ function Detail({ d, flash, setFlash, askFix, setAskFix }: { d: AdminRequestRow;
           {statusForm("approved", "Valider et créer l’espace client", "Espace client créé · module métier activé. Envoyez ses accès au client sur WhatsApp.", { primary: true })}
           {fixBlock}
         </>}
-        {d.key === "live" && <>
+        {(d.key === "setup" || d.key === "live") && <>
           {d.hasWorkspace
             ? <Link href={`/dashboard/prospects/${d.id}/preview`} className={btnPrimary}>Voir l’espace client ↗</Link>
             : d.hasUser && <Link href={`/dashboard/prospects/${d.id}/configure`} className={btnPrimary}>Configurer l’espace client →</Link>}
           {d.hasUser && d.passwordInitialized && !d.accessEnabled && (
-            <form action={activateProspectClientAccess} onSubmit={() => setFlash("Accès client ouvert")}><input type="hidden" name="id" value={d.id} /><Submit>Ouvrir l’accès client</Submit></form>
+            <form action={activateProspectClientAccess} onSubmit={() => setFlash("Accès client ouvert")}><input type="hidden" name="id" value={d.id} /><Submit primary>Ouvrir l’accès client</Submit></form>
+          )}
+          {d.key === "setup" && !d.passwordInitialized && (
+            <p className="rounded-2xl bg-[#FFF8C2] px-4 py-3 text-[13px] leading-5 text-[#5C4A00]">Le client ne s’est pas encore connecté. Envoyez-lui ses accès sur WhatsApp : dès qu’il aura choisi son mot de passe, le bouton « Ouvrir l’accès client » apparaîtra ici.</p>
           )}
           {d.hasWorkspace && (
             <details className="group rounded-[24px] border-[1.5px] border-[#E2E0D8] bg-white">

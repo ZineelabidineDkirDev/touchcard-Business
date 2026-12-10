@@ -45,7 +45,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     const paidAt = p.paid_at ?? null;
     return {
       id: p.id, ref, name: p.full_name, phone: p.phone, cardType: p.card_type, card, price, amount, state,
-      live: key === "live", hasWorkspace: Boolean(p.user_id && owners.has(p.user_id)),
+      live: key === "live" || key === "setup", hasWorkspace: Boolean(p.user_id && owners.has(p.user_id)),
       sent: requestedAt ? relativeDate(requestedAt, now) : "—",
       history: [
         { label: "Demande reçue", done: true, when: relativeDate(p.created_at, now) },
