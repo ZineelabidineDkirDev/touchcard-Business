@@ -359,6 +359,7 @@ async function PublicCardContent({
 
           {showRequests && <PublicWorkspaceRequestForms
             cardSlug={card.slug}
+            tableMode={isRestaurant}
             accent={accent}
             products={[
               ...(catalogItems ?? []).map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: item.image_url, price: Number(item.price), currency: item.currency })),

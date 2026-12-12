@@ -22,6 +22,7 @@ type Props = {
   bookingEndLabel?: string;
   stayRequiresItem?: boolean;
   serviceMode?: boolean;
+  tableMode?: boolean;
   whatsappPhone?: string;
   /** Chambres de l'établissement (catalogue des chambres) : choisies dans la fiche de séjour. */
   rooms?: { id: string; name: string; price: number; currency: string; capacity: number | null }[];
@@ -36,7 +37,7 @@ function RequestIcon({ type }: { type: RequestType }) {
   return <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[type]}</svg>;
 }
 
-export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", products, allowOrders, allowBookings, allowQuotes, shopMode = false, bookingLabel = "Réserver", bookingHint = "Choisir une date", bookingDateMode = "datetime", bookingStartLabel = "Date d'arrivée", bookingEndLabel = "Date de départ", stayRequiresItem = true, serviceMode = false, whatsappPhone = "", rooms = [] }: Props) {
+export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", products, allowOrders, allowBookings, allowQuotes, shopMode = false, bookingLabel = "Réserver", bookingHint = "Choisir une date", bookingDateMode = "datetime", bookingStartLabel = "Date d'arrivée", bookingEndLabel = "Date de départ", stayRequiresItem = true, serviceMode = false, tableMode = false, whatsappPhone = "", rooms = [] }: Props) {
   const types = useMemo(() => [
     ...(allowOrders ? [{ id: "order" as const, label: "Commander", hint: "Passer une commande" }] : []),
     ...(allowBookings ? [{ id: "booking" as const, label: bookingLabel, hint: bookingHint }] : []),
@@ -52,6 +53,7 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
   const [checkoutDate, setCheckoutDate] = useState("");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [selectedService, setSelectedService] = useState("");
+  const [guests, setGuests] = useState("2");
   const [selectedRoom, setSelectedRoom] = useState("");
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -105,7 +107,7 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
           customer_name: name,
           customer_phone: phone,
           customer_email: email,
-          message: type === "booking" && bookingDateMode === "stay" ? [room ? "Chambre : " + room.name + (nights > 0 ? " (" + nights + " nuit" + (nights > 1 ? "s" : "") + ", ≈ " + formatPrice(nights * room.price, room.currency) + ")" : "") : "", message, bookingStartLabel + " : " + requestedAt, bookingEndLabel + " : " + checkoutDate].filter(Boolean).join("\n") : message,
+          message: type === "booking" && bookingDateMode === "stay" ? [room ? "Chambre : " + room.name + (nights > 0 ? " (" + nights + " nuit" + (nights > 1 ? "s" : "") + ", ≈ " + formatPrice(nights * room.price, room.currency) + ")" : "") : "", message, bookingStartLabel + " : " + requestedAt, bookingEndLabel + " : " + checkoutDate].filter(Boolean).join("\n") : type === "booking" && tableMode ? ["Table pour " + guests + " personne" + (Number(guests) > 1 ? "s" : ""), message].filter(Boolean).join("\n") : message,
           requested_at: type === "booking" ? (bookingDateMode === "stay" ? new Date(requestedAt + "T15:00:00").toISOString() : requestedAt) : null,
           items: type === "quote" ? [] : selectedItems,
         },
@@ -118,8 +120,20 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
       // Prévient le professionnel par e-mail (n'empêche jamais la confirmation au visiteur).
       notifyPublicWorkspaceRequest(cardSlug).catch(() => {});
       const chosenService = products.find((item) => item.id === selectedService);
-      const orderLines = type === "order" ? selectedItems.map(({ product_id, quantity }) => { const item = products.find((product) => product.id === product_id); return item ? "• " + quantity + " × " + item.name + " — " + formatPrice(item.price * quantity, item.currency) : ""; }).filter(Boolean) : [];
-      const whatsappMessage = (type === "order" ? [
+      const isTable = tableMode && type === "booking";
+      const orderLines = type === "order" || isTable ? selectedItems.map(({ product_id, quantity }) => { const item = products.find((product) => product.id === product_id); return item ? "• " + quantity + " × " + item.name + " — " + formatPrice(item.price * quantity, item.currency) : ""; }).filter(Boolean) : [];
+      const prettyDate = requestedAt ? (() => { const d = new Date(requestedAt); return isNaN(d.getTime()) ? requestedAt.replace("T", " à ") : d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) + " à " + requestedAt.slice(11, 16); })() : "";
+      const whatsappMessage = (isTable ? [
+        "Bonjour, je souhaite réserver une table depuis votre carte TouchCard.",
+        prettyDate ? "Date : " + prettyDate : "",
+        "Nombre de personnes : " + guests,
+        orderLines.length ? "Plats pré-commandés :" : "",
+        ...orderLines,
+        orderLines.length ? "Total : " + formatPrice(cartTotal, cartCurrency) : "",
+        "Nom : " + name,
+        "Téléphone : " + phone,
+        message ? "Précisions : " + message : "",
+      ] : type === "order" ? [
         "Bonjour, je viens de passer une commande depuis votre carte TouchCard.",
         ...orderLines,
         cartCount > 0 ? "Total : " + formatPrice(cartTotal, cartCurrency) : "",
@@ -135,13 +149,13 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
         email ? "E-mail : " + email : "",
         message ? "Précisions : " + message : "",
       ]).filter(Boolean).join("\n");
-      const cleanWhatsApp = serviceMode || type === "order" ? whatsappPhone.replace(/[^+\d]/g, "").replace(/^\+/, "") : "";
+      const cleanWhatsApp = serviceMode || isTable || type === "order" ? whatsappPhone.replace(/[^+\d]/g, "").replace(/^\+/, "") : "";
       const nextWhatsappUrl = cleanWhatsApp ? "https://wa.me/" + cleanWhatsApp + "?text=" + encodeURIComponent(whatsappMessage) : "";
       setWhatsappUrl(nextWhatsappUrl);
       // La commande est enregistrée ; on ouvre WhatsApp avec le récapitulatif (le bouton reste affiché en secours).
-      if (type === "order" && nextWhatsappUrl) window.location.href = nextWhatsappUrl;
-      setFeedback({ ok: true, text: type === "order" ? (cleanWhatsApp ? "Commande enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Commande envoyée ✓ L’établissement vous contactera pour la confirmer.") : cleanWhatsApp ? "Votre demande a été enregistrée. Terminez la confirmation avec WhatsApp." : "Votre demande a été enregistrée. Contactez directement l’établissement pour confirmer le rendez-vous." });
-      setName(""); setPhone(""); setEmail(""); setMessage(""); setRequestedAt(""); setCheckoutDate(""); setQuantities({}); setSelectedService(""); setSelectedRoom("");
+      if ((type === "order" || isTable) && nextWhatsappUrl) window.location.href = nextWhatsappUrl;
+      setFeedback({ ok: true, text: isTable ? (cleanWhatsApp ? "Réservation enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Réservation envoyée ✓ L’établissement vous contactera pour la confirmer.") : type === "order" ? (cleanWhatsApp ? "Commande enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Commande envoyée ✓ L’établissement vous contactera pour la confirmer.") : cleanWhatsApp ? "Votre demande a été enregistrée. Terminez la confirmation avec WhatsApp." : "Votre demande a été enregistrée. Contactez directement l’établissement pour confirmer le rendez-vous." });
+      setName(""); setPhone(""); setEmail(""); setMessage(""); setRequestedAt(""); setCheckoutDate(""); setQuantities({}); setSelectedService(""); setSelectedRoom(""); setGuests("2");
     } catch (error) {
       setFeedback({ ok: false, text: error instanceof Error ? error.message : "Une erreur est survenue." });
     } finally {
@@ -210,10 +224,12 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
           {type === "booking" && roomMode && <div className="space-y-1.5 rounded-[18px] bg-[#F4F3EE] p-2"><p className="px-1.5 pt-1 text-xs font-semibold text-[#3D3A34]">Choisissez votre chambre</p>
             {rooms.map((item) => <label key={item.id} className={"flex cursor-pointer items-center gap-3 rounded-[14px] border-2 bg-white p-2.5 transition " + (selectedRoom === item.id ? "border-[#0A0703]" : "border-transparent")}><input type="radio" name="selected_room" checked={selectedRoom === item.id} onChange={() => setSelectedRoom(item.id)} className="sr-only"/><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-semibold">{item.name}</span>{item.capacity ? <span className="block text-xs text-[#6F6B63]">{item.capacity} personne{item.capacity > 1 ? "s" : ""}</span> : null}</span><span className="shrink-0 text-[13px] font-semibold">{formatPrice(item.price, item.currency)}<span className="font-normal text-[#6F6B63]"> / nuit</span></span><span className={"flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 " + (selectedRoom === item.id ? "border-[#0A0703] bg-[#D7FF08]" : "border-[#E2E0D8]")}>{selectedRoom === item.id && <span className="h-2 w-2 rounded-full bg-[#0A0703]" />}</span></label>)}
           </div>}
-          {type === "booking" && !roomMode && products.length > 0 && <div className="space-y-1.5 rounded-[18px] bg-[#F4F3EE] p-2"><p className="px-1.5 pt-1 text-xs font-semibold text-[#3D3A34]">{serviceMode ? "Choisissez votre prestation" : bookingDateMode === "stay" ? "Choisissez votre chambre" : "Choisissez une prestation (facultatif)"}</p>
+          {type === "booking" && tableMode && <div className="space-y-2.5"><label className="block text-xs font-medium text-[#6F6B63]">Date et heure souhaitées<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16)} className={input + " mt-1"}/></label><label className="block text-xs font-medium text-[#6F6B63]">Nombre de personnes<select required value={guests} onChange={(event) => setGuests(event.target.value)} className={input + " mt-1"}>{Array.from({ length: 20 }, (_, i) => String(i + 1)).map((n) => <option key={n} value={n}>{n} personne{n === "1" ? "" : "s"}</option>)}</select></label></div>}
+          {type === "booking" && !roomMode && products.length > 0 && <div className="space-y-1.5 rounded-[18px] bg-[#F4F3EE] p-2"><p className="px-1.5 pt-1 text-xs font-semibold text-[#3D3A34]">{serviceMode ? "Choisissez votre prestation" : tableMode ? "Pré-commander des plats (facultatif)" : bookingDateMode === "stay" ? "Choisissez votre chambre" : "Choisissez une prestation (facultatif)"}</p>
             {products.map((product) => serviceMode ? <label key={product.id} className={"flex cursor-pointer items-center gap-3 rounded-[14px] border-2 bg-white p-2 transition " + (selectedService === product.id ? "border-[#0A0703]" : "border-transparent")}><input type="radio" name="selected_service" checked={selectedService === product.id} onChange={() => setSelectedService(product.id)} className="sr-only"/>{product.image_url ? <img src={product.image_url} alt="" className="h-12 w-12 shrink-0 rounded-[10px] object-cover"/> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#F4F3EE] text-[#B9B5AA]">✦</span>}<span className="min-w-0 flex-1"><span className="block text-[13.5px] font-semibold">{product.name}</span>{product.description && <span className="block line-clamp-1 text-xs text-[#6F6B63]">{product.description}</span>}</span><span className="shrink-0 text-[13px] font-semibold">{formatPrice(product.price, product.currency)}</span><span className={"flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 " + (selectedService === product.id ? "border-[#0A0703] bg-[#D7FF08]" : "border-[#E2E0D8]")}>{selectedService === product.id && <span className="h-2 w-2 rounded-full bg-[#0A0703]" />}</span></label> : <div key={product.id} className="flex items-center gap-3 rounded-[14px] bg-white p-2"><div className="min-w-0 flex-1 pl-1"><p className="truncate text-[13.5px] font-semibold">{product.name}</p><p className="text-xs text-[#6F6B63]">{formatPrice(product.price, product.currency)}</p></div>{stepper(product)}</div>)}
+            {tableMode && cartCount > 0 && <div className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[13px]"><span className="text-[#6F6B63]">{cartCount} plat{cartCount > 1 ? "s" : ""}</span><strong className="text-[15px] font-semibold">{formatPrice(cartTotal, cartCurrency)}</strong></div>}
           </div>}
-          {type === "booking" && (bookingDateMode === "stay" ? <div className="grid grid-cols-2 gap-2.5"><label className="block text-xs font-medium text-[#6F6B63]">{bookingStartLabel}<input required type="date" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label><label className="block text-xs font-medium text-[#6F6B63]">{bookingEndLabel}<input required type="date" value={checkoutDate} onChange={(event) => setCheckoutDate(event.target.value)} min={requestedAt || new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label></div> : <label className="block text-xs font-medium text-[#6F6B63]">Date et heure souhaitées<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16)} className={input + " mt-1"}/></label>)}
+          {type === "booking" && !tableMode && (bookingDateMode === "stay" ? <div className="grid grid-cols-2 gap-2.5"><label className="block text-xs font-medium text-[#6F6B63]">{bookingStartLabel}<input required type="date" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label><label className="block text-xs font-medium text-[#6F6B63]">{bookingEndLabel}<input required type="date" value={checkoutDate} onChange={(event) => setCheckoutDate(event.target.value)} min={requestedAt || new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label></div> : <label className="block text-xs font-medium text-[#6F6B63]">Date et heure souhaitées<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16)} className={input + " mt-1"}/></label>)}
           {type === "booking" && roomMode && room && nights > 0 && <div className="flex items-center justify-between rounded-[14px] bg-[#F4F3EE] px-3.5 py-3 text-[13px]"><span className="text-[#6F6B63]">{nights} nuit{nights > 1 ? "s" : ""} × {formatPrice(room.price, room.currency)}</span><strong className="text-[15px] font-semibold">≈ {formatPrice(nights * room.price, room.currency)}</strong></div>}
           <input required minLength={2} maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Votre nom complet" autoComplete="name" className={input}/>
           <input required minLength={6} maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Téléphone" type="tel" autoComplete="tel" className={input}/>
