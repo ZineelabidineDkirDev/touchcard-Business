@@ -632,6 +632,14 @@ export function ProspectIntake() {
                 </button>
               </div>
             )}
+            {!done && step === 8 && (
+              <p className="mt-4 text-[13px] leading-5 text-[#6F6B63]">
+                {locale === "ar" ? "بإرسال طلبك، فإنك توافق على " : locale === "en" ? "By sending your request, you accept our " : "En envoyant votre demande, vous acceptez nos "}
+                <Link href="/cgv" className="font-semibold text-[#0A0703] underline underline-offset-2">{locale === "ar" ? "شروط البيع" : locale === "en" ? "terms of sale" : "conditions générales de vente"}</Link>
+                {locale === "ar" ? " و" : locale === "en" ? " and our " : " et notre "}
+                <Link href="/confidentialite" className="font-semibold text-[#0A0703] underline underline-offset-2">{locale === "ar" ? "سياسة الخصوصية" : locale === "en" ? "privacy policy" : "politique de confidentialité"}</Link>.
+              </p>
+            )}
           </form>
         </motion.div>
       </section>

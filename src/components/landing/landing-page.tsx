@@ -10,6 +10,11 @@ import { EASE, Reveal, Stagger, StaggerItem } from "@/components/ui/motion";
 import { LANDING_COPY, PLAN_MATRIX, PLAN_PRICES, type LandingLocale } from "./landing-copy";
 
 const LOGO = "/brand/touchcard-mark.svg";
+const LEGAL_LINKS: Record<LandingLocale, [string, string, string, string]> = {
+  fr: ["Mentions légales", "CGV", "Confidentialité", "Informations légales"],
+  en: ["Legal notice", "Terms of sale", "Privacy", "Legal information"],
+  ar: ["إشعار قانوني", "شروط البيع", "الخصوصية", "معلومات قانونية"],
+};
 const LOGO_DARK = "/brand/touchcard-mark-dark.svg";
 
 /* ---------- icônes ---------- */
@@ -574,6 +579,11 @@ export function LandingPage({ userName }: { userName?: string | null }) {
         </div>
         <div className={`${wrap} mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-[#ECEBE6] pt-6 text-[13px] text-[#6F6B63]`}>
           <span>© {new Date().getFullYear()} TouchCard Business. {c.footer.rights}</span>
+          <nav aria-label={LEGAL_LINKS[locale as LandingLocale]?.[3] ?? LEGAL_LINKS.fr[3]} className="flex flex-wrap gap-x-4 gap-y-1">
+            {(["/mentions-legales", "/cgv", "/confidentialite"] as const).map((href, i) => (
+              <Link key={href} href={href} className="hover:text-[#0A0703] hover:underline">{(LEGAL_LINKS[locale as LandingLocale] ?? LEGAL_LINKS.fr)[i]}</Link>
+            ))}
+          </nav>
           <span className="flex gap-2">
             {(["fr", "en", "ar"] as const).map((l) => (
               <button key={l} type="button" onClick={() => setLocale(l)} aria-pressed={locale === l} className={`rounded-full px-2.5 py-1 font-semibold uppercase ${locale === l ? "bg-[#0A0703] text-[#D7FF08]" : "border border-[#ECEBE6] hover:bg-[#F4F3EE]"}`}>{l}</button>
