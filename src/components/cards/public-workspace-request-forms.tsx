@@ -150,11 +150,12 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
         message ? "Précisions : " + message : "",
       ]).filter(Boolean).join("\n");
       const cleanWhatsApp = serviceMode || isTable || type === "order" ? whatsappPhone.replace(/[^+\d]/g, "").replace(/^\+/, "") : "";
-      const nextWhatsappUrl = cleanWhatsApp ? "https://wa.me/" + cleanWhatsApp + "?text=" + encodeURIComponent(whatsappMessage) : "";
+      const autoSent = data?.whatsapp_sent === true;
+      const nextWhatsappUrl = cleanWhatsApp && !autoSent ? "https://wa.me/" + cleanWhatsApp + "?text=" + encodeURIComponent(whatsappMessage) : "";
       setWhatsappUrl(nextWhatsappUrl);
       // La commande est enregistrée ; on ouvre WhatsApp avec le récapitulatif (le bouton reste affiché en secours).
       if ((type === "order" || isTable) && nextWhatsappUrl) window.location.href = nextWhatsappUrl;
-      setFeedback({ ok: true, text: isTable ? (cleanWhatsApp ? "Réservation enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Réservation envoyée ✓ L’établissement vous contactera pour la confirmer.") : type === "order" ? (cleanWhatsApp ? "Commande enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Commande envoyée ✓ L’établissement vous contactera pour la confirmer.") : cleanWhatsApp ? "Votre demande a été enregistrée. Terminez la confirmation avec WhatsApp." : "Votre demande a été enregistrée. Contactez directement l’établissement pour confirmer le rendez-vous." });
+      setFeedback({ ok: true, text: autoSent ? (isTable ? "Réservation envoyée ✓ L’établissement l’a reçue sur WhatsApp et vous contactera pour la confirmer." : type === "order" ? "Commande envoyée ✓ L’établissement l’a reçue sur WhatsApp et vous contactera pour la confirmer." : "Demande envoyée ✓ L’établissement l’a reçue sur WhatsApp et vous contactera.") : isTable ? (cleanWhatsApp ? "Réservation enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Réservation envoyée ✓ L’établissement vous contactera pour la confirmer.") : type === "order" ? (cleanWhatsApp ? "Commande enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Commande envoyée ✓ L’établissement vous contactera pour la confirmer.") : cleanWhatsApp ? "Votre demande a été enregistrée. Terminez la confirmation avec WhatsApp." : "Votre demande a été enregistrée. Contactez directement l’établissement pour confirmer le rendez-vous." });
       setName(""); setPhone(""); setEmail(""); setMessage(""); setRequestedAt(""); setCheckoutDate(""); setQuantities({}); setSelectedService(""); setSelectedRoom(""); setGuests("2");
     } catch (error) {
       setFeedback({ ok: false, text: error instanceof Error ? error.message : "Une erreur est survenue." });

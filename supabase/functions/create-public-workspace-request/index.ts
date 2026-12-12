@@ -18,6 +18,55 @@ function validEmail(value: string) {
   return !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
+// --- Notification WhatsApp automatique (API WhatsApp Cloud de Meta) ---
+// Inactive tant que les secrets WHATSAPP_TOKEN et WHATSAPP_PHONE_NUMBER_ID ne sont pas définis.
+function whatsappNumber(raw: unknown) {
+  let digits = String(raw ?? "").replace(/[^\d+]/g, "");
+  if (digits.startsWith("+")) digits = digits.slice(1);
+  else if (digits.startsWith("00")) digits = digits.slice(2);
+  else if (/^0[5-7]\d{8}$/.test(digits)) digits = "212" + digits.slice(1);
+  return /^\d{8,15}$/.test(digits) ? digits : "";
+}
+function templateText(value: string, max = 700) {
+  // Meta refuse les retours à la ligne et les longues suites d'espaces dans les variables.
+  const clean = value.replace(/\s*\n\s*/g, " · ").replace(/\s{2,}/g, " ").trim();
+  return (clean.length > max ? clean.slice(0, max - 1) + "…" : clean) || "—";
+}
+function formatDisplayDate(raw: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(raw);
+  if (!m) return "";
+  const date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  const day = date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  return m[4] ? day + " à " + m[4] + ":" + m[5] : day;
+}
+async function sendWhatsAppNotification(to: string, params: string[]) {
+  const token = Deno.env.get("WHATSAPP_TOKEN");
+  const phoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+  if (!token || !phoneNumberId || !to) return false;
+  try {
+    const response = await fetch("https://graph.facebook.com/v21.0/" + phoneNumberId + "/messages", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to,
+        type: "template",
+        template: {
+          name: Deno.env.get("WHATSAPP_TEMPLATE") || "nouvelle_demande",
+          language: { code: Deno.env.get("WHATSAPP_TEMPLATE_LANG") || "fr" },
+          components: [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }],
+        },
+      }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) console.error("WhatsApp notification failed", response.status, await response.text());
+    return response.ok;
+  } catch (error) {
+    console.error("WhatsApp notification error", error);
+    return false;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -52,7 +101,7 @@ Deno.serve(async (req: Request) => {
     if (rateError || allowed !== true) return json({ error: "Trop de demandes ont été envoyées depuis cette connexion. Réessayez plus tard." }, 429);
 
     const { data: card, error: cardError } = await admin.from("cards")
-      .select("id,organization_id,slug,is_published")
+      .select("id,organization_id,slug,is_published,phone,public_fields")
       .eq("slug", cardSlug).eq("is_published", true).maybeSingle();
     if (cardError || !card) return json({ error: "Cette carte n'est pas disponible." }, 404);
 
@@ -141,7 +190,23 @@ Deno.serve(async (req: Request) => {
       console.error("Public workspace request insert failed", insertError);
       return json({ ok: false, error: "La demande n'a pas pu être enregistrée. Réessayez." }, 500);
     }
-    return json({ ok: true, request_id: request.id, created_at: request.created_at, total, currency: "MAD" });
+    const fields = (card.public_fields ?? {}) as Record<string, unknown>;
+    const businessWhatsApp = whatsappNumber(fields.whatsapp || card.phone);
+    const isTable = requestType === "booking" && /^Table pour /.test(message);
+    const label = requestType === "order" ? "Nouvelle commande" : isTable ? "Nouvelle réservation de table" : requestType === "booking" ? "Nouvelle demande de rendez-vous" : "Nouvelle demande de devis";
+    const details = [
+      requestType === "booking" ? "Date : " + (formatDisplayDate(String(body.requested_at ?? "")) || "à préciser") : "",
+      ...snapshots.map((item) => item.quantity + " × " + item.name + " (" + item.line_total + " DH)"),
+      snapshots.length ? "Total : " + total + " DH" : "",
+    ].filter(Boolean).join("\n");
+    const whatsappSent = await sendWhatsAppNotification(businessWhatsApp, [
+      label,
+      templateText(details || "Voir le message"),
+      templateText(customerName, 160),
+      templateText(customerPhone, 40),
+      templateText(message || "Aucune"),
+    ]);
+    return json({ ok: true, request_id: request.id, created_at: request.created_at, total, currency: "MAD", whatsapp_sent: whatsappSent });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Unexpected error" }, 400);
   }
