@@ -2,6 +2,9 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { currentSiteUrl } from "@/lib/site-url";
+import { notifyLatestWorkspaceRequest, notifyNewRequest } from "@/lib/email/new-request";
 import { loadPublicCardConfig } from "@/lib/cards/public-config";
 
 function field(data: FormData, key: string, max = 500) {
@@ -37,6 +40,14 @@ async function getPublishedCard(slug: string, requiredModule: string) {
   if (config.version && !config.modules?.includes(requiredModule)) return null;
   return { supabase, card };
 }
+
+
+/** E-mail « nouvelle demande » au client TouchCard, envoyé après la réponse au visiteur. */
+async function queueOwnerNotice(organizationId: string, kind: string, customerName: string, details: string[], path: string) {
+  const origin = await currentSiteUrl();
+  after(() => notifyNewRequest({ organizationId, kind, customerName, details, path, origin }));
+}
+const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: "Africa/Casablanca", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 export type PublicSubmitResult = { ok: boolean; message?: string };
 const INVALID: PublicSubmitResult = { ok: false, message: "Vérifiez les informations saisies puis réessayez." };
@@ -81,6 +92,7 @@ export async function submitPublicAppointment(data: FormData) {
     message: reason || null, status: "pending", source: "public_card",
   });
   if (error) console.error("Public appointment submission failed", error);
+  else await queueOwnerNotice(ctx.card.organization_id, "Nouveau rendez-vous", name, [`Le ${when(startsAtIso)}`, `Tél. ${phone}`, reason], "/dashboard/modules");
   revalidatePath("/dashboard/modules");
 }
 
@@ -105,6 +117,7 @@ export async function submitPublicGymRegistration(data: FormData): Promise<Publi
     status: "pending",
   });
   if (error) { console.error("Public gym registration failed", error); return submitFailure(error); }
+  await queueOwnerNotice(ctx.card.organization_id, "Nouvelle inscription", fullName, [`Tél. ${phone}`], "/dashboard/modules");
   revalidatePath("/dashboard/modules");
   return { ok: true };
 }
@@ -135,6 +148,13 @@ export async function submitPublicSchoolEnrollment(data: FormData): Promise<Publ
     status: "pending",
   });
   if (error) { console.error("Public school enrollment failed", error); return submitFailure(error); }
+  await queueOwnerNotice(ctx.card.organization_id, "Nouvelle demande d’inscription", studentName, [`Tél. ${guardianPhone}`], "/dashboard/modules");
   revalidatePath("/dashboard/modules");
   return { ok: true };
+}
+
+/** Appelé par le formulaire public après une commande, réservation ou demande de devis réussie. */
+export async function notifyPublicWorkspaceRequest(slug: string) {
+  const origin = await currentSiteUrl();
+  after(() => notifyLatestWorkspaceRequest(String(slug).slice(0, 100), origin));
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { notifyPublicWorkspaceRequest } from "@/app/actions/public-business-modules";
 import { onAccentColor } from "@/components/cards/public-card-ui";
 
 type RequestType = "order" | "booking" | "quote";
@@ -114,6 +115,8 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
         return;
       }
       if (error || !data?.ok) throw new Error(data?.error || error?.message || "La demande n'a pas pu être envoyée.");
+      // Prévient le professionnel par e-mail (n'empêche jamais la confirmation au visiteur).
+      notifyPublicWorkspaceRequest(cardSlug).catch(() => {});
       const chosenService = products.find((item) => item.id === selectedService);
       const orderLines = type === "order" ? selectedItems.map(({ product_id, quantity }) => { const item = products.find((product) => product.id === product_id); return item ? "• " + quantity + " × " + item.name + " — " + formatPrice(item.price * quantity, item.currency) : ""; }).filter(Boolean) : [];
       const whatsappMessage = (type === "order" ? [

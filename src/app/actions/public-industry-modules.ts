@@ -2,6 +2,16 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { currentSiteUrl } from "@/lib/site-url";
+import { notifyNewRequest } from "@/lib/email/new-request";
+/** E-mail « nouvelle demande » au client TouchCard, envoyé après la réponse au visiteur. */
+async function queueOwnerNotice(organizationId: string, kind: string, customerName: string, details: string[], path: string) {
+  const origin = await currentSiteUrl();
+  after(() => notifyNewRequest({ organizationId, kind, customerName, details, path, origin }));
+}
+const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: "Africa/Casablanca", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
 
 function field(data:FormData,key:string,max=500){return String(data.get(key)??"").trim().slice(0,max);}
 type BookingResult = { status: "success" | "conflict" | "invalid" | "error" };
@@ -59,6 +69,8 @@ export async function submitPublicRentalBooking(data:FormData):Promise<BookingRe
   if(error.code==="23P01") return {status:"conflict"};
   return {status:"error"};
  }
+ const day=(d:string)=>new Date(d+"T12:00:00Z").toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
+ await queueOwnerNotice(ctx.card.organization_id,"Nouvelle demande de location",name,[`Du ${day(pickup)} au ${day(returned)}`,`Tél. ${phone}`],"/dashboard/rentals");
  revalidatePath("/dashboard/rentals");
  return {status:"success"};
 }
@@ -130,6 +142,7 @@ export async function submitPublicHealthcareAppointment(data:FormData):Promise<B
   if(error.code==="23P01") return {status:"conflict"};
   return {status:"error"};
  }
+ await queueOwnerNotice(ctx.card.organization_id,"Nouveau rendez-vous",patientName,[`Le ${when(startsAt)}`,`Tél. ${patientPhone}`],"/dashboard/healthcare");
  revalidatePath("/dashboard/healthcare");
  return {status:"success"};
 }

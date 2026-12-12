@@ -1,6 +1,7 @@
 "use server";
 
 import { sanitizeSectionBlocks } from "@/lib/cards/section-blocks";
+import { looksLikeUrl } from "@/lib/cards/address";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -185,6 +186,11 @@ export async function saveClientCardProfile(formData: FormData) {
     })).filter((field) => field.key && field.label);
   } catch {
     redirect("/dashboard/cards?card_error=fields");
+  }
+
+  // Un lien (Instagram, site…) saisi à la place de l'adresse fausse la carte et le plan : on le refuse.
+  if (looksLikeUrl(String(formData.get("location") ?? "")) || looksLikeUrl(String(formData.get("company_address") ?? ""))) {
+    redirect("/dashboard/cards?card_error=address");
   }
 
   const fields = {

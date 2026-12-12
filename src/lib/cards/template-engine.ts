@@ -155,6 +155,8 @@ export function generateTemplateBlueprint(input: {
   }
 
   if (portfolioProfessional) modules.add("gallery");
+  // Immobilier : pas de commande en ligne (le mot « vente » d'un bien ne doit pas activer une boutique).
+  if (isRealEstate && !isCommerce && !explicitlyRequestsCommerce) modules.delete("orders");
 
   // E-Contact is intentionally limited to its standard personal-profile sections.
   // Sector keywords and old saved service choices must never activate business modules on it.

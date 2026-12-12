@@ -388,6 +388,7 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
         workspace: "Aucun espace client n'est associé à cette session.",
         module: "La gestion des cartes NFC n'est pas activée pour cet espace.",
         missing: "La carte à modifier n'a pas été identifiée.",
+        address: "L’adresse doit être une adresse (rue, quartier, ville), pas un lien. Ajoutez Instagram ou votre site dans les liens de la carte.",
         fields: "Les rubriques personnalisées sont invalides. Vérifiez les champs puis réessayez.",
         database: "Supabase a refusé l'enregistrement. Réessayez ; si le problème persiste, consultez les journaux serveur.",
         permission: "Aucune carte de cet espace n'a été modifiée. Vérifiez les droits d'accès à cette carte.",

@@ -19,6 +19,7 @@ import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
 import { PublicIcon, PublicSection, SocialGlyph, onAccentColor, openingStatus, type PublicIconName } from "@/components/cards/public-card-ui";
 import { currentSiteUrl } from "@/lib/site-url";
 import { loadPublicCardContact } from "@/lib/cards/public-contact";
+import { looksLikeUrl, socialFromUrl } from "@/lib/cards/address";
 
 type PublicFields = { nfc_display_code?: string; tagline?: string; location?: string; hours?: string; whatsapp?: string; company_phone?: string; company_email?: string; company_address?: string; industry?: string; custom_fields?: { key: string; label: string; value: string; visible: boolean }[] };
 type PublicLink = { id: string; label: string; url: string; kind: string };
@@ -143,7 +144,8 @@ async function PublicCardContent({
   const showCatalog = !isCreativeProfile && supportsBusinessCatalog && (!workspaceConfig.version ? (["service", "e-business"].includes(template) || isBeauty || isRestaurant || isRealEstate) : (moduleEnabled("service_catalog") || moduleEnabled("room_catalog") || moduleEnabled("product_catalog")));
   const visibilitySettings = (card.public_settings ?? {}) as Record<string, boolean>;
   const galleryEnabled = isCreativeProfile || !workspaceConfig.version || moduleEnabled("gallery");
-  const allowOrders = !isCreativeProfile && template !== "contact" && (workspaceConfig.version ? moduleEnabled("orders") : template === "e-business" && isEcommerce && moduleEnabled("orders")) && visibilitySettings.show_orders !== false;
+  // Immobilier : on ne « commande » pas un bien. Le bouton Commander reste réservé aux vraies boutiques.
+  const allowOrders = !isCreativeProfile && template !== "contact" && !(isRealEstate && !isEcommerce) && (workspaceConfig.version ? moduleEnabled("orders") : template === "e-business" && isEcommerce && moduleEnabled("orders")) && visibilitySettings.show_orders !== false;
   const allowBookings = !isCreativeProfile && template !== "contact" && (moduleEnabled("bookings") || (!workspaceConfig.version && isBeauty)) && visibilitySettings.show_bookings !== false;
   const allowQuotes = !isCreativeProfile && template !== "contact" && moduleEnabled("quote_requests") && visibilitySettings.show_quotes !== false;
   const { data: catalogItems } = showCatalog
@@ -189,7 +191,15 @@ async function PublicCardContent({
     ? await supabase.from("healthcare_availability_rules").select("id,practitioner_id,day_of_week,specific_date,starts_at,ends_at,slot_minutes")
       .eq("organization_id", card.organization_id).eq("is_available", true).order("day_of_week").limit(40)
     : { data: [] as PublicHealthcareAvailability[] };
-  const fields = (card.public_fields ?? {}) as PublicFields & { google_review_url?: string };
+  const rawFields = (card.public_fields ?? {}) as PublicFields & { google_review_url?: string };
+  // Lien saisi à la place de l'adresse : on ne l'affiche pas comme adresse (ni sur le plan) ;
+  // si c'est un réseau social absent des liens de la carte, il rejoint les réseaux sociaux.
+  const misplacedSocial = [rawFields.company_address, rawFields.location].filter(looksLikeUrl).map((v) => socialFromUrl(String(v))).find(Boolean) ?? null;
+  const fields = {
+    ...rawFields,
+    location: looksLikeUrl(rawFields.location) ? "" : rawFields.location,
+    company_address: looksLikeUrl(rawFields.company_address) ? "" : rawFields.company_address,
+  };
   const sections = template === "contact" ? [] : sanitizeSectionBlocks((card.public_fields as Record<string, unknown> | null)?.sections).filter((section) => section.enabled);
   const bookingUi = bookingUiFromSections(sections);
   const settings = (card.public_settings ?? {}) as Record<string, boolean>;
@@ -201,7 +211,8 @@ async function PublicCardContent({
   const exactAddress = (fields.company_address || fields.location || "").trim();
   const mapEmbedUrl = exactAddress ? "https://www.google.com/maps?q=" + encodeURIComponent(exactAddress) + "&output=embed" : null;
   const mapDirectionsUrl = exactAddress ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(exactAddress) : null;
-  const socialLinks = (links ?? []).filter((link) => ["instagram", "facebook", "linkedin", "tiktok", "youtube", "x", "pinterest", "whatsapp", "telegram"].includes(link.kind));
+  const cardLinks = [...(links ?? []), ...(misplacedSocial && !(links ?? []).some((l) => l.kind === misplacedSocial.kind) ? [{ id: "address-social", ...misplacedSocial }] : [])];
+  const socialLinks = cardLinks.filter((link) => ["instagram", "facebook", "linkedin", "tiktok", "youtube", "x", "pinterest", "whatsapp", "telegram"].includes(link.kind));
   const videoLinks = (links ?? []).filter((link) => link.kind === "youtube");
   const featuredLinks = (links ?? []).filter((link) => template === "contact" ? ["website", "other"].includes(link.kind) : ["calendly", "store", "website", "other"].includes(link.kind));
   const faqFields = (fields.custom_fields ?? []).filter((field) => field.visible && /^(faq|question|q\d)/i.test(field.key + " " + field.label) && field.label && field.value);

@@ -6,13 +6,16 @@ import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
 import { adminStatusKey, CARD_LABELS, formatDh, isValidatedKey, setupLabel, type AdminStatusKey } from "@/lib/admin/request-status";
 import { delayLabel, getAdminSettings } from "@/lib/admin/settings";
 import { initialsOf, lookOf } from "@/lib/admin/card-look";
+import { whatsappLink } from "@/lib/requests/format";
+import { WhatsAppIcon } from "@/components/dashboard/request-card";
+import { currentSiteUrl } from "@/lib/site-url";
 import { findMoroccoCity, MOROCCO_PATH, MOROCCO_VIEWBOX } from "@/lib/admin/morocco-map";
 import { AdminTitle, Panel, adminBtnGhost, adminBtnInk, adminField } from "@/components/dashboard/admin-ui";
 
 type Prospect = {
   id: string; full_name: string; city: string | null; status: string; card_type: string; created_at: string; activity_sector: string | null;
   payment_status?: string | null; paid_at?: string | null; client_access_enabled?: boolean | null;
-  password_initialized?: boolean | null; payment_requested_at?: string | null;
+  password_initialized?: boolean | null; payment_requested_at?: string | null; phone?: string | null; email?: string | null;
 };
 
 const PIPELINE: [AdminStatusKey, string, string, string][] = [
@@ -115,16 +118,29 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const remindMs = settings.remindAfterHours * 3600_000;
   const ageDays = (iso: string) => Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000);
   const since = (iso: string) => { const d = ageDays(iso); return d <= 0 ? "aujourd’hui" : d === 1 ? "depuis hier" : `depuis ${d} j`; };
+  const origin = await currentSiteUrl();
+  const first = (p: Prospect) => p.full_name.split(/\s+/)[0] || p.full_name;
+  const ref = (p: Prospect) => `TC-${p.id.slice(0, 8).toUpperCase()}`;
+  const offer = (p: Prospect) => `${CARD_LABELS[p.card_type] ?? p.card_type} : ${formatDh(price(p))}`;
+  // Message WhatsApp prêt à envoyer pour chaque action (le numéro du client est déjà rempli).
+  const waFor = (p: Prospect, k: AdminStatusKey) => {
+    if (!p.phone) return null;
+    const text = k === "new" ? `Bonjour ${first(p)}, merci pour votre demande TouchCard Business (${ref(p)}). Carte ${offer(p)}. Voici les informations pour régler : `
+      : k === "pay" ? `Bonjour ${first(p)}, petit rappel pour le paiement de votre carte ${offer(p)} (${ref(p)}). Dès réception, nous validons votre demande et créons votre espace.`
+      : k === "setup" && !p.password_initialized ? `Bonjour ${first(p)}, votre espace TouchCard Business est prêt. Connectez-vous sur ${origin}/login${p.email ? ` avec ${p.email}` : ""} et votre mot de passe provisoire, puis choisissez votre mot de passe.`
+      : null;
+    return text ? whatsappLink(p.phone, text) : null;
+  };
   const todo = prospects.flatMap((p) => {
     const k = adminStatusKey(p);
     if (k === "paid") return [{ p, rank: 0, action: "Valider et créer l’espace", note: `Payée ${since(p.paid_at ?? p.created_at)}`, ink: true }];
     if (k === "setup" && p.password_initialized) return [{ p, rank: 0, action: "Ouvrir l’accès client", note: "Mot de passe créé", ink: true }];
-    if (k === "new") return [{ p, rank: 1, action: "Envoyer le prix sur WhatsApp", note: `Reçue ${since(p.created_at)}`, ink: false }];
+    if (k === "new") return [{ p, rank: 1, action: "Envoyer le prix", note: `Reçue ${since(p.created_at)}`, ink: false }];
     const sent = p.payment_requested_at;
     if (k === "pay" && remindMs > 0 && sent && now.getTime() - new Date(sent).getTime() > remindMs) return [{ p, rank: 2, action: "Relancer le paiement", note: `Lien envoyé ${since(sent)}`, ink: false }];
     if (k === "setup" && ageDays(p.created_at) >= 2) return [{ p, rank: 3, action: "Relancer : mot de passe à créer", note: "Le client ne s’est pas connecté", ink: false }];
     return [];
-  }).sort((a, b) => a.rank - b.rank || +new Date(a.p.created_at) - +new Date(b.p.created_at));
+  }).map((t) => ({ ...t, wa: waFor(t.p, adminStatusKey(t.p)) })).sort((a, b) => a.rank - b.rank || +new Date(a.p.created_at) - +new Date(b.p.created_at));
   const urgent = todo.filter((t) => t.rank === 0).length;
 
   const qs = (extra: Record<string, string | undefined>) => {
@@ -168,9 +184,9 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
         </div>
         {todo.length > 0 && (
           <ul className="mt-4 grid grid-cols-1 gap-2 lg:grid-cols-2">
-            {todo.slice(0, 6).map(({ p, action, note, ink }) => (
-              <li key={p.id}>
-                <Link href={`/dashboard/prospects?sel=${p.id}`} className="flex min-w-0 items-center gap-3 rounded-[20px] bg-white/[.07] p-3 transition-colors hover:bg-white/[.12]">
+            {todo.slice(0, 6).map(({ p, action, note, ink, wa }) => (
+              <li key={p.id} className="flex min-w-0 items-center gap-2">
+                <Link href={`/dashboard/prospects?sel=${p.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-[20px] bg-white/[.07] p-3 transition-colors hover:bg-white/[.12]">
                   <span className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full bg-white/10 text-xs font-bold">{initialsOf(p.full_name)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold">{p.full_name}</span>
@@ -179,6 +195,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
                   </span>
                   <span className={`hidden flex-none whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold sm:inline-block ${ink ? "bg-[#D7FF08] text-[#0A0703]" : "bg-white/15 text-white"}`}>{action}</span>
                 </Link>
+                {wa && <a href={wa} target="_blank" rel="noopener noreferrer" aria-label={`Écrire à ${p.full_name} sur WhatsApp`} className="inline-flex h-12 w-12 flex-none items-center justify-center rounded-full bg-[#25D366] text-white transition hover:-translate-y-0.5"><WhatsAppIcon /></a>}
               </li>
             ))}
           </ul>
