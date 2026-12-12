@@ -360,7 +360,11 @@ async function PublicCardContent({
           {showRequests && <PublicWorkspaceRequestForms
             cardSlug={card.slug}
             accent={accent}
-            products={(catalogItems ?? []).map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: item.image_url, price: Number(item.price), currency: item.currency }))}
+            products={[
+              ...(catalogItems ?? []).map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: item.image_url, price: Number(item.price), currency: item.currency })),
+              // Restaurants et snacks : les plats du menu se commandent aussi.
+              ...(allowOrders ? (businessModuleCatalog ?? []).filter((item) => item.item_type === "menu").map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: ("image_url" in item ? item.image_url : null) as string | null, price: Number(item.price), currency: item.currency })) : []),
+            ]}
             allowOrders={allowOrders}
             allowBookings={allowBookings}
             allowQuotes={allowQuotes}

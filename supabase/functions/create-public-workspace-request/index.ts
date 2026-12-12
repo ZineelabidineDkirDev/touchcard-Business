@@ -94,9 +94,17 @@ Deno.serve(async (req: Request) => {
         if (!id || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) return json({ error: "Quantité ou article invalide." }, 400);
         quantities.set(id, Math.min(20, (quantities.get(id) ?? 0) + quantity));
       }
-      const { data: products, error: productsError } = await admin.from("products")
-        .select("id,name,price,currency").eq("organization_id", card.organization_id).eq("is_active", true).in("id", [...quantities.keys()]);
-      if (productsError || !products || products.length !== quantities.size) return json({ error: "Un article sélectionné n'est plus disponible." }, 409);
+      const ids = [...quantities.keys()];
+      const { data: catalogProducts, error: productsError } = await admin.from("products")
+        .select("id,name,price,currency").eq("organization_id", card.organization_id).eq("is_active", true).in("id", ids);
+      // Plats du menu (restaurants, snacks) et prestations : enregistrés dans business_catalog_items.
+      const missing = ids.filter((id) => !(catalogProducts ?? []).some((p) => p.id === id));
+      const { data: menuItems, error: menuError } = missing.length
+        ? await admin.from("business_catalog_items").select("id,name,price,currency")
+          .eq("organization_id", card.organization_id).eq("is_active", true).in("item_type", ["menu", "service"]).in("id", missing)
+        : { data: [], error: null };
+      const products = [...(catalogProducts ?? []), ...(menuItems ?? [])];
+      if (productsError || menuError || products.length !== quantities.size) return json({ error: "Un article sélectionné n'est plus disponible." }, 409);
       snapshots = products.map((product) => {
         const quantity = quantities.get(product.id) ?? 1;
         const unitPrice = Number(product.price);
