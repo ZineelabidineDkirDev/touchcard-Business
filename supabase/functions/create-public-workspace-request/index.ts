@@ -18,6 +18,21 @@ function validEmail(value: string) {
   return !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
+// Une date « locale » sans fuseau (champ datetime-local) est l'heure du Maroc, pas l'heure UTC.
+function casablancaLocalToDate(value: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+  if (!m) return new Date(value);
+  const desired = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
+  let guess = new Date(desired);
+  for (let i = 0; i < 3; i++) {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(guess);
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value || 0);
+    const observed = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+    guess = new Date(guess.getTime() + desired - observed);
+  }
+  return guess;
+}
+
 // --- Notification WhatsApp automatique (API WhatsApp Cloud de Meta) ---
 // Inactive tant que les secrets WHATSAPP_TOKEN et WHATSAPP_PHONE_NUMBER_ID ne sont pas définis.
 function whatsappNumber(raw: unknown) {
@@ -124,7 +139,7 @@ Deno.serve(async (req: Request) => {
 
     let requestedAt: string | null = null;
     if (requestType === "booking") {
-      const date = new Date(String(body.requested_at ?? ""));
+      const date = casablancaLocalToDate(String(body.requested_at ?? "").trim());
       if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now() || date.getTime() > Date.now() + 365 * 24 * 60 * 60 * 1000) {
         return json({ error: "Choisissez une date de rendez-vous future valide." }, 400);
       }
