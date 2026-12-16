@@ -7,10 +7,47 @@ import { onAccentColor } from "@/components/cards/public-card-ui";
 
 type RequestType = "order" | "booking" | "quote";
 type CatalogItem = { id: string; name: string; description?: string | null; image_url?: string | null; price: number; currency: string };
+export type AvailabilityRule = { day_of_week: number | null; specific_date: string | null; starts_at: string; ends_at: string; slot_minutes: number; capacity: number; is_available: boolean };
+type SlotDay = { date: string; label: string; slots: { value: string; time: string; left: number; capacity: number }[] };
+
+/** Heure locale du Maroc « AAAA-MM-JJTHH:MM » d'un instant. */
+function casablancaLocal(date: Date) {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date).replace(" ", "T");
+}
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const toTime = (minutes: number) => String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
+
+/** Créneaux libres des 14 prochains jours : horaires du pro moins les créneaux déjà demandés. */
+function buildSlotDays(rules: AvailabilityRule[], booked: { slot: string; taken: number }[], leadHours: number): SlotDay[] {
+  if (!rules.length) return [];
+  const taken = new Map(booked.map((row) => [casablancaLocal(new Date(row.slot)), row.taken]));
+  const earliest = casablancaLocal(new Date(Date.now() + leadHours * 3600000));
+  const days: SlotDay[] = [];
+  for (let offset = 0; offset < 14; offset++) {
+    const date = casablancaLocal(new Date(Date.now() + offset * 86400000)).slice(0, 10);
+    const dow = new Date(date + "T12:00:00Z").getUTCDay();
+    const dated = rules.filter((rule) => rule.specific_date === date);
+    const applicable = (dated.length ? dated : rules.filter((rule) => rule.specific_date === null && rule.day_of_week === dow)).filter((rule) => rule.is_available);
+    const slots: SlotDay["slots"] = [];
+    for (const rule of applicable) {
+      const step = Math.max(5, rule.slot_minutes || 30);
+      for (let m = toMinutes(rule.starts_at); m + step <= toMinutes(rule.ends_at); m += step) {
+        const value = date + "T" + toTime(m);
+        if (value < earliest || slots.some((slot) => slot.value === value)) continue;
+        const capacity = Math.max(1, rule.capacity || 1);
+        slots.push({ value, time: toTime(m), left: capacity - (taken.get(value) ?? 0), capacity });
+      }
+    }
+    slots.sort((a, b) => a.value.localeCompare(b.value));
+    if (slots.length) days.push({ date, label: new Date(date + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }), slots });
+  }
+  return days;
+}
+
 export type CraftFormRules = {
   rules: string[];
   orderLabel?: string; orderHint?: string;
-  orderDateLabel?: string; orderLeadHours?: number; orderReceptionModes?: string[];
+  orderDateLabel?: string; orderLeadHours?: number; orderReceptionModes?: string[]; orderNotePlaceholder?: string;
   bookingLeadHours?: number; bookingPlaceLabel?: string;
   quoteLabel: string; quoteHint: string; quotePlaceholder: string;
 };
@@ -30,6 +67,8 @@ type Props = {
   stayRequiresItem?: boolean;
   serviceMode?: boolean;
   tableMode?: boolean;
+  /** Horaires réservables du pro + créneaux déjà pris : réservation par créneaux (coiffure, beauté…). */
+  availability?: { rules: AvailabilityRule[]; booked: { slot: string; taken: number }[] } | null;
   /** Règles métier (photographe, pâtisserie, artiste, artisanat d'art) : voir lib/cards/sector-rules. */
   craft?: CraftFormRules | null;
   whatsappPhone?: string;
@@ -46,7 +85,7 @@ function RequestIcon({ type }: { type: RequestType }) {
   return <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[type]}</svg>;
 }
 
-export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", products, allowOrders, allowBookings, allowQuotes, shopMode = false, bookingLabel = "Réserver", bookingHint = "Choisir une date", bookingDateMode = "datetime", bookingStartLabel = "Date d'arrivée", bookingEndLabel = "Date de départ", stayRequiresItem = true, serviceMode = false, tableMode = false, craft = null, whatsappPhone = "", rooms = [] }: Props) {
+export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", products, allowOrders, allowBookings, allowQuotes, shopMode = false, bookingLabel = "Réserver", bookingHint = "Choisir une date", bookingDateMode = "datetime", bookingStartLabel = "Date d'arrivée", bookingEndLabel = "Date de départ", stayRequiresItem = true, serviceMode = false, tableMode = false, availability = null, craft = null, whatsappPhone = "", rooms = [] }: Props) {
   const types = useMemo(() => [
     ...(allowOrders ? [{ id: "order" as const, label: craft?.orderLabel ?? "Commander", hint: craft?.orderHint ?? "Passer une commande" }] : []),
     ...(allowBookings ? [{ id: "booking" as const, label: bookingLabel, hint: bookingHint }] : []),
@@ -73,8 +112,9 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
   // Un bouton ailleurs sur la carte (ex. « Demander un devis » sur un projet immobilier) ouvre la fiche déjà remplie.
   useEffect(() => {
     const onRequest = (event: Event) => {
-      const detail = (event as CustomEvent<{ type?: RequestType; message?: string; roomId?: string; addItemId?: string }>).detail ?? {};
+      const detail = (event as CustomEvent<{ type?: RequestType; message?: string; roomId?: string; addItemId?: string; serviceId?: string }>).detail ?? {};
       if (detail.roomId) setSelectedRoom(detail.roomId);
+      if (detail.serviceId) setSelectedService(detail.serviceId);
       if (detail.addItemId) { const id = detail.addItemId; setQuantities((current) => ({ ...current, [id]: Math.min(20, (current[id] ?? 0) + 1) })); }
       const next = types.find((item) => item.id === detail.type)?.id ?? types[0]?.id;
       if (!next) return;
@@ -104,6 +144,8 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
   const minLocalTime = (hours: number) => new Date(Date.now() + hours * 60 * 60 * 1000 - new Date().getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 16);
   const minBookingTime = minLocalTime(craft?.bookingLeadHours ?? 1);
   const minOrderTime = minLocalTime(craft?.orderLeadHours ?? 1);
+  const slotDays = type === "booking" && serviceMode && !tableMode && bookingDateMode === "datetime" && availability ? buildSlotDays(availability.rules, availability.booked, craft?.bookingLeadHours ?? 1) : [];
+  const slotDay = slotDays.find((day) => day.date === requestedAt.slice(0, 10)) ?? slotDays[0];
   const orderNeedsDate = type === "order" && Boolean(craft?.orderDateLabel);
   const cartCount = Object.values(quantities).reduce((sum, quantity) => sum + quantity, 0);
   const cartTotal = products.reduce((sum, item) => sum + item.price * (quantities[item.id] ?? 0), 0);
@@ -235,7 +277,7 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
         <form onSubmit={submit} className="mt-4 space-y-2.5">
           {craft && craft.rules.length > 0 && <ul className="space-y-1 rounded-[16px] bg-[#F7FFD0] px-3.5 py-3 text-[12.5px] leading-[1.45] text-[#3D3A34] shadow-[inset_0_0_0_1.5px_#D7FF08]">{craft.rules.map((rule) => <li key={rule} className="flex gap-2"><span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#0A0703]" />{rule}</li>)}</ul>}
           {type === "order" && products.length > 0 && <div>
-            <div className="grid gap-2.5">{/* Boutique : on revoit son panier. Menu (snack, restaurant) : tous les plats restent visibles pour en ajouter d'autres. */}
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5">{/* Boutique : on revoit son panier. Menu (snack, restaurant) : tous les plats restent visibles pour en ajouter d'autres. */}
             {(shopMode && orderProducts.length ? orderProducts : products).map((product) => { const quantity = quantities[product.id] ?? 0; return <div key={product.id} className={"flex items-center gap-3 rounded-[16px] p-1.5 transition-colors " + (quantity > 0 && !shopMode ? "bg-[#F7FFD0] shadow-[inset_0_0_0_1.5px_#D7FF08]" : "")}>
               {product.image_url ? <img src={product.image_url} alt="" className="h-[52px] w-[52px] shrink-0 rounded-[14px] object-cover" /> : <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] bg-[#E9E7DF] text-[#B9B5AA]">◇</span>}
               <div className="min-w-0 flex-1"><p className="truncate text-[14px] font-semibold">{product.name}</p><div className="mt-1 flex items-center gap-1.5 text-xs text-[#6F6B63]"><button type="button" onClick={() => setQuantity(product.id, quantity - 1)} aria-label={"Retirer un " + product.name} className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F4F3EE] text-[#0A0703]">−</button><span className="min-w-12 text-center">Qté {quantity}</span><button type="button" onClick={() => setQuantity(product.id, quantity + 1)} aria-label={"Ajouter un " + product.name} className="flex h-6 w-6 items-center justify-center rounded-full bg-[#F4F3EE] text-[#0A0703]">+</button></div></div>
@@ -255,14 +297,20 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
             {products.map((product) => serviceMode ? <label key={product.id} className={"flex cursor-pointer items-center gap-3 rounded-[14px] border-2 bg-white p-2 transition " + (selectedService === product.id ? "border-[#0A0703]" : "border-transparent")}><input type="radio" name="selected_service" checked={selectedService === product.id} onChange={() => setSelectedService(product.id)} className="sr-only"/>{product.image_url ? <img src={product.image_url} alt="" className="h-12 w-12 shrink-0 rounded-[10px] object-cover"/> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#F4F3EE] text-[#B9B5AA]">✦</span>}<span className="min-w-0 flex-1"><span className="block text-[13.5px] font-semibold">{product.name}</span>{product.description && <span className="block line-clamp-1 text-xs text-[#6F6B63]">{product.description}</span>}</span><span className="shrink-0 text-[13px] font-semibold">{formatPrice(product.price, product.currency)}</span><span className={"flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 " + (selectedService === product.id ? "border-[#0A0703] bg-[#D7FF08]" : "border-[#E2E0D8]")}>{selectedService === product.id && <span className="h-2 w-2 rounded-full bg-[#0A0703]" />}</span></label> : <div key={product.id} className="flex items-center gap-3 rounded-[14px] bg-white p-2"><div className="min-w-0 flex-1 pl-1"><p className="truncate text-[13.5px] font-semibold">{product.name}</p><p className="text-xs text-[#6F6B63]">{formatPrice(product.price, product.currency)}</p></div>{stepper(product)}</div>)}
             {tableMode && cartCount > 0 && <div className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[13px]"><span className="text-[#6F6B63]">{cartCount} plat{cartCount > 1 ? "s" : ""}</span><strong className="text-[15px] font-semibold">{formatPrice(cartTotal, cartCurrency)}</strong></div>}
           </div>}
-          {type === "booking" && !tableMode && (bookingDateMode === "stay" ? <div className="grid grid-cols-2 gap-2.5"><label className="block text-xs font-medium text-[#6F6B63]">{bookingStartLabel}<input required type="date" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label><label className="block text-xs font-medium text-[#6F6B63]">{bookingEndLabel}<input required type="date" value={checkoutDate} onChange={(event) => setCheckoutDate(event.target.value)} min={requestedAt || new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label></div> : <label className="block text-xs font-medium text-[#6F6B63]">Date et heure souhaitées<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={minBookingTime} className={input + " mt-1"}/></label>)}
+          {type === "booking" && !tableMode && (bookingDateMode === "stay" ? <div className="grid grid-cols-2 gap-2.5"><label className="block text-xs font-medium text-[#6F6B63]">{bookingStartLabel}<input required type="date" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label><label className="block text-xs font-medium text-[#6F6B63]">{bookingEndLabel}<input required type="date" value={checkoutDate} onChange={(event) => setCheckoutDate(event.target.value)} min={requestedAt || new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label></div> : slotDays.length ? <div className="space-y-2 rounded-[18px] bg-[#F4F3EE] p-2.5">
+            <p className="px-0.5 text-xs font-semibold text-[#3D3A34]">Choisissez votre créneau</p>
+            <div className="-mx-0.5 flex gap-1.5 overflow-x-auto px-0.5 pb-0.5">{slotDays.map((day) => <button key={day.date} type="button" onClick={() => setRequestedAt(day.date)} className={"shrink-0 rounded-full px-3.5 py-2 text-[12.5px] font-semibold capitalize transition " + (slotDay?.date === day.date ? "bg-[#0A0703] text-white" : "bg-white text-[#0A0703]")}>{day.label}</button>)}</div>
+            {slotDay && <div className="grid grid-cols-4 gap-1.5">{slotDay.slots.map((slot) => <button key={slot.value} type="button" disabled={slot.left <= 0} onClick={() => setRequestedAt(slot.value)} aria-pressed={requestedAt === slot.value} className={"rounded-[12px] py-2 text-[13px] font-semibold tabular-nums transition disabled:cursor-not-allowed disabled:bg-transparent disabled:text-[#B9B5AA] disabled:line-through " + (requestedAt === slot.value ? "bg-[#D7FF08] text-[#0A0703] shadow-[inset_0_0_0_1.5px_#0A0703]" : "bg-white text-[#0A0703]")}>{slot.time}{slot.capacity > 1 && slot.left > 0 && <span className="block text-[9.5px] font-medium text-[#6F6B63]">{slot.left} place{slot.left > 1 ? "s" : ""}</span>}</button>)}</div>}
+            {requestedAt.length < 16 && <p className="px-0.5 text-[11.5px] text-[#6F6B63]">Touchez une heure pour la sélectionner.</p>}
+          </div>
+          : <label className="block text-xs font-medium text-[#6F6B63]">Date et heure souhaitées<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={minBookingTime} className={input + " mt-1"}/></label>)}
           {type === "booking" && craft?.bookingPlaceLabel && <input maxLength={160} value={place} onChange={(event) => setPlace(event.target.value)} placeholder={craft.bookingPlaceLabel + " (ville, adresse)"} className={input}/>}
           {type === "booking" && roomMode && room && nights > 0 && <div className="flex items-center justify-between rounded-[14px] bg-[#F4F3EE] px-3.5 py-3 text-[13px]"><span className="text-[#6F6B63]">{nights} nuit{nights > 1 ? "s" : ""} × {formatPrice(room.price, room.currency)}</span><strong className="text-[15px] font-semibold">≈ {formatPrice(nights * room.price, room.currency)}</strong></div>}
           <input required minLength={2} maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Votre nom complet" autoComplete="name" className={input}/>
           <input required minLength={6} maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Téléphone" type="tel" autoComplete="tel" className={input}/>
           {type !== "order" && <input type="email" maxLength={254} required={type === "booking" && bookingDateMode === "stay"} value={email} onChange={(event) => setEmail(event.target.value)} placeholder={type === "booking" && bookingDateMode === "stay" ? "E-mail (obligatoire)" : "E-mail (facultatif)"} autoComplete="email" className={input}/>}
-          <textarea maxLength={2000} rows={type === "quote" ? 4 : 2} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={type === "quote" ? (craft?.quotePlaceholder ?? "Décrivez votre besoin pour recevoir un devis…") : type === "order" ? (craft && !/livraison/i.test(reception) ? "Précisions (inscription, parfum, couleur…)" : "Adresse de livraison, précisions…") : "Message ou précision (facultatif)"} className={input + " resize-none"}/>
-          <button type="submit" disabled={loading || (type === "order" && selectedItems.length === 0) || (orderNeedsDate && !requestedAt) || (type === "booking" && bookingDateMode === "stay" && (!requestedAt || !checkoutDate || checkoutDate <= requestedAt || (roomMode ? !selectedRoom : stayRequiresItem && selectedItems.length === 0))) || (serviceMode && type === "booking" && (!selectedService || !requestedAt))} className="flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40" style={{ backgroundColor: accent, color: onAccent }}>{type === "order" && hasWhatsApp && !loading && <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.4L3 21z" /></svg>}{loading ? "Envoi en cours…" : type === "order" ? (cartCount === 0 ? "Ajoutez au moins un article" : hasWhatsApp ? "Commander sur WhatsApp" : "Envoyer la commande") : type === "booking" ? (serviceMode ? "Envoyer ma demande de rendez-vous" : "Envoyer ma demande de réservation") : "Envoyer ma demande de devis"}</button>
+          <textarea maxLength={2000} rows={type === "quote" ? 4 : 2} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={type === "quote" ? (craft?.quotePlaceholder ?? "Décrivez votre besoin pour recevoir un devis…") : type === "order" ? (craft?.orderNotePlaceholder ?? "Adresse de livraison, précisions…") : "Message ou précision (facultatif)"} className={input + " resize-none"}/>
+          <button type="submit" disabled={loading || (type === "order" && selectedItems.length === 0) || (orderNeedsDate && !requestedAt) || (type === "booking" && bookingDateMode === "stay" && (!requestedAt || !checkoutDate || checkoutDate <= requestedAt || (roomMode ? !selectedRoom : stayRequiresItem && selectedItems.length === 0))) || (serviceMode && type === "booking" && (!selectedService || requestedAt.length < 16))} className="flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40" style={{ backgroundColor: accent, color: onAccent }}>{type === "order" && hasWhatsApp && !loading && <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.4L3 21z" /></svg>}{loading ? "Envoi en cours…" : type === "order" ? (cartCount === 0 ? "Ajoutez au moins un article" : hasWhatsApp ? "Commander sur WhatsApp" : "Envoyer la commande") : type === "booking" ? (serviceMode ? "Envoyer ma demande de rendez-vous" : "Envoyer ma demande de réservation") : "Envoyer ma demande de devis"}</button>
         </form>
         {feedback && <div role="status" className={"mt-3 rounded-[16px] p-3.5 text-[13.5px] " + (feedback.ok ? "bg-[#F4F3EE] text-[#0A0703]" : "bg-[#FDECEA] text-[#B42318]")}>{feedback.text}{whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-12 items-center justify-center gap-2 rounded-full bg-[#25D366] text-sm font-semibold text-white">{type === "order" ? "Envoyer le récapitulatif sur WhatsApp" : "Confirmer sur WhatsApp"} ↗</a>}</div>}
         <p className="mt-3 text-center text-[11px] leading-5 text-[#9A968C]">Une commande ou réservation n’est confirmée qu’après validation par l’établissement.</p>

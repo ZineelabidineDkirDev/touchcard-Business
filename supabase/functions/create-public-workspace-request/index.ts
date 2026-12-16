@@ -38,16 +38,19 @@ const CRAFT_PATTERNS: [string, RegExp][] = [
   ["photographer", /photograph|photo ?studio|studio photo|videaste|videograph|cameraman/],
   ["pastry", /patisser|\bpastry\b|gateau|cake ?design|chocolatier|chocolaterie|confiser|boulangerie/],
   ["crafts", /artisanat|artisan d.?art|poterie|ceramiste|ceramique|zellige|tapis|tissage|maroquin|travail du cuir|bijout|bijoux|dinanderie|ebeniste|marqueterie|broderie|vannerie|savon artisanal|caftan|tadelakt|fait main|handmade|\bcrafts\b/],
-  ["artist", /artiste|\bartist\b|musicien|chanteu|\bdj\b|calligraph|sculpt|illustrat|galerie d.?art|art plastique|plasticien|tatoueu/],
+  ["musician", /musicien|chanteu|\bdj\b|groupe de musique|orchestre|rappeu|\brap\b|chorale|\bmusician\b|compositeu|beatmaker|gnawa|chaabi/],
+  ["artist", /artiste|\bartist\b|calligraph|sculpt|illustrat|galerie d.?art|art plastique|plasticien|tatoueu/],
 ];
 const CRAFT_LEAD_HOURS: Record<string, { order?: number; booking?: number }> = {
   photographer: { booking: 48 },
   pastry: { order: 24 },
   artist: { booking: 72 },
+  musician: { booking: 72 },
   crafts: {},
 };
 function detectCraft(text: string, selected: string[]) {
-  const direct = ["photographer", "pastry", "artist", "crafts"].find((id) => selected.includes(id));
+  const direct = ["photographer", "pastry", "artist", "musician", "crafts"].find((id) => selected.includes(id));
+  if (!direct && /artisan & depannage|artisan du batiment/.test(text)) return null;
   return direct ?? CRAFT_PATTERNS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
 }
 
@@ -194,10 +197,31 @@ Deno.serve(async (req: Request) => {
       // Plats du menu (restaurants, snacks) et prestations : enregistrés dans business_catalog_items.
       const missing = ids.filter((id) => !(catalogProducts ?? []).some((p) => p.id === id));
       const { data: menuItems, error: menuError } = missing.length
-        ? await admin.from("business_catalog_items").select("id,name,price,currency")
-          .eq("organization_id", card.organization_id).eq("is_active", true).in("item_type", ["menu", "service"]).in("id", missing)
+        ? await admin.from("business_catalog_items").select("id,name,price,currency,item_type,capacity,metadata")
+          .eq("organization_id", card.organization_id).eq("is_active", true).in("item_type", ["menu", "service", "track", "event"]).in("id", missing)
         : { data: [], error: null };
-      const products = [...(catalogProducts ?? []), ...(menuItems ?? [])];
+      // Musique : un album se commande s'il a un prix ; un billet seulement pour un événement à venir,
+      // dans la limite des places (billets déjà demandés, hors commandes annulées ou refusées).
+      for (const item of menuItems ?? []) {
+        if (item.item_type === "track" && !(Number(item.price) > 0)) return json({ error: "Ce titre n'est pas en vente." }, 409);
+        if (item.item_type !== "event") continue;
+        if (requestType !== "order") return json({ error: "Les billets se prennent avec « Acheter billets ou albums »." }, 400);
+        const startsAt = casablancaLocalToDate(String((item.metadata as Record<string, unknown> | null)?.starts_at ?? ""));
+        if (!Number.isFinite(startsAt.getTime()) || startsAt.getTime() < Date.now()) return json({ error: "Cet événement est passé : la billetterie est fermée." }, 409);
+        if (item.capacity) {
+          const { data: sold } = await admin.from("workspace_requests").select("items")
+            .eq("card_id", card.id).eq("request_type", "order").not("status", "in", "(cancelled,rejected)");
+          const already = (sold ?? []).reduce((sum, row) => sum + (Array.isArray(row.items) ? row.items : [])
+            .filter((line: { product_id?: string }) => line?.product_id === item.id)
+            .reduce((n: number, line: { quantity?: number }) => n + Number(line?.quantity ?? 0), 0), 0);
+          const wanted = quantities.get(item.id) ?? 0;
+          if (already + wanted > item.capacity) {
+            const left = Math.max(0, item.capacity - already);
+            return json({ error: left ? "Il ne reste que " + left + " billet" + (left > 1 ? "s" : "") + " pour « " + item.name + " »." : "« " + item.name + " » est complet." }, 409);
+          }
+        }
+      }
+      const products = [...(catalogProducts ?? []), ...(menuItems ?? []).map(({ id, name, price, currency }) => ({ id, name, price, currency }))];
       if (productsError || menuError || products.length !== quantities.size) return json({ error: "Un article sélectionné n'est plus disponible." }, 409);
       snapshots = products.map((product) => {
         const quantity = quantities.get(product.id) ?? 1;

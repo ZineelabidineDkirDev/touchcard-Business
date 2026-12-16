@@ -3,6 +3,8 @@ export type ProspectInput = {
   city: string;
   sector: string;
   sectorOther: string;
+  /** Métier précis d'un artisan (« Plomberie », « Zellige & tadelakt »…). */
+  trade?: string;
   email: string;
   phone: string;
   cardType: string;
@@ -30,7 +32,7 @@ export function buildProspectRequest(input: ProspectInput, requestId: string):
   const phone = input.phone.trim();
   const isBusinessCard = ["e-business", "service"].includes(input.cardType);
   const isContactOrReviewCard = ["contact", "google-review"].includes(input.cardType);
-  const activitySector = isContactOrReviewCard ? input.sector.trim() || (input.cardType === "contact" ? "Personnel" : "Avis Google") : input.sector === "Autre" ? input.sectorOther.trim() || "Autre" : input.sector.trim();
+  const activitySector = isContactOrReviewCard ? input.sector.trim() || (input.cardType === "contact" ? "Personnel" : "Avis Google") : input.sector === "Autre" ? input.sectorOther.trim() || "Autre" : input.sector.trim() + (input.sector === "Artisan & dépannage" && input.trade?.trim() ? " · " + input.trade.trim() : "");
   const brandName = input.brandName.trim() || (isContactOrReviewCard ? fullName : "");
   const selectedProjectNeeds = isBusinessCard ? (input.projectNeeds ?? []).slice(0, 1) : [];
 

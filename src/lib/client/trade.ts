@@ -37,6 +37,8 @@ export function clientNav(modules: string[], hasWorkspaceConfig: boolean, hidden
       const label = modules.includes("room_catalog") ? "Chambres & tarifs" : mode === "order" && modules.includes("service_catalog") ? "Mon menu" : modules.includes("product_catalog") && !modules.includes("orders") ? "Projets & biens" : modules.includes("product_catalog") ? "Produits & catalogue" : "Prestations & tarifs";
       add({ label, href: modules.includes("product_catalog") && !modules.includes("service_catalog") && !modules.includes("room_catalog") ? "/dashboard/cards" : "/dashboard/modules", key: "catalog", module: true });
     }
+    if (modules.includes("music")) add({ label: "Musique & billetterie", href: "/dashboard/modules#musique", key: "music", module: true });
+    if (modules.includes("gallery")) add({ label: "Portfolio & réalisations", href: "/dashboard/modules#portfolio", key: "gallery", module: true });
     if (modules.some((id) => ["bookings", "availability_calendar", "doctor_appointments", "car_rental"].includes(id))) add({ label: "Calendrier & disponibilités", href: "/dashboard/calendar", key: "calendar", module: true });
   }
 

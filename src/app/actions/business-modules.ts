@@ -236,3 +236,78 @@ export async function updateGymRegistrationStatus(data: FormData) {
 export async function updateSchoolEnrollmentStatus(data: FormData) {
   await updateStatus("school_enrollments", value(data, "id"), value(data, "status"), ["school_registration"]);
 }
+
+/* ---------- Métiers créatifs : projets (portfolio), musique (titres / albums), événements (billetterie) ---------- */
+const CREATIVE_TYPES: Record<string, string> = { project: "gallery", track: "music", event: "music" };
+
+function safeLink(raw: string) {
+  const url = safeImageUrl(raw);
+  return url && url.startsWith("https://") ? url : null;
+}
+
+export async function createCreativeItem(data: FormData) {
+  const itemType = value(data, "item_type");
+  const moduleId = CREATIVE_TYPES[itemType];
+  if (!moduleId) return;
+  const ctx = await getModuleContext([moduleId]);
+  if (!ctx) return;
+  const name = value(data, "name", 140);
+  if (!name) return;
+  const metadata: Record<string, unknown> = {};
+  if (itemType === "project") {
+    let images: string[] = [];
+    try { images = JSON.parse(value(data, "images", 20000) || "[]"); } catch { images = []; }
+    metadata.images = (Array.isArray(images) ? images : []).map((url) => safeImageUrl(String(url))).filter(Boolean).slice(0, 24);
+    metadata.category = value(data, "category", 80) || null;
+    metadata.location = value(data, "location", 120) || null;
+    metadata.date = /^\d{4}-\d{2}(-\d{2})?$/.test(value(data, "date", 10)) ? value(data, "date", 10) : null;
+  }
+  if (itemType === "track") {
+    metadata.kind = value(data, "kind") === "album" ? "album" : "track";
+    metadata.url = safeLink(value(data, "url", 1000));
+    metadata.year = /^\d{4}$/.test(value(data, "year", 4)) ? value(data, "year", 4) : null;
+  }
+  if (itemType === "event") {
+    const startsAt = value(data, "starts_at", 16);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(startsAt)) return;
+    metadata.starts_at = startsAt; // heure locale du Maroc (affichée telle quelle)
+    metadata.venue = value(data, "venue", 140) || null;
+    metadata.city = value(data, "city", 80) || null;
+    metadata.ticket_url = safeLink(value(data, "ticket_url", 1000));
+  }
+  const { error } = await ctx.supabase.from("business_catalog_items").insert({
+    organization_id: ctx.organizationId, item_type: itemType, name,
+    description: value(data, "description"), price: Math.max(0, numeric(data, "price")),
+    currency: "MAD",
+    image_url: safeImageUrl(value(data, "image_url", 1000)) ?? (Array.isArray(metadata.images) ? (metadata.images as string[])[0] ?? null : null),
+    capacity: itemType === "event" ? (numeric(data, "capacity") || null) : null,
+    metadata,
+  });
+  if (error) console.error("Creative item creation failed", error);
+  revalidatePath("/dashboard/modules");
+}
+
+export async function deleteCreativeItem(data: FormData) {
+  const id = value(data, "id", 80);
+  const moduleId = CREATIVE_TYPES[value(data, "item_type")];
+  if (!id || !moduleId) return;
+  const ctx = await getModuleContext([moduleId]);
+  if (!ctx) return;
+  const { error } = await ctx.supabase.from("business_catalog_items").delete()
+    .eq("id", id).eq("organization_id", ctx.organizationId).in("item_type", ["project", "track", "event"]);
+  if (error) console.error("Creative item deletion failed", error);
+  revalidatePath("/dashboard/modules");
+}
+
+export async function setCreativeItemVisibility(data: FormData) {
+  const id = value(data, "id", 80);
+  const moduleId = CREATIVE_TYPES[value(data, "item_type")];
+  if (!id || !moduleId) return;
+  const ctx = await getModuleContext([moduleId]);
+  if (!ctx) return;
+  const { error } = await ctx.supabase.from("business_catalog_items").update({
+    is_active: value(data, "is_active") === "true", updated_at: new Date().toISOString(),
+  }).eq("id", id).eq("organization_id", ctx.organizationId).in("item_type", ["project", "track", "event"]);
+  if (error) console.error("Creative item visibility failed", error);
+  revalidatePath("/dashboard/modules");
+}

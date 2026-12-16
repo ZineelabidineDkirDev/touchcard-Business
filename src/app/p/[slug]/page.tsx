@@ -8,10 +8,12 @@ import { createClient } from "@/lib/supabase/server";
 import { loadPublicCardConfig } from "@/lib/cards/public-config";
 import { getServiceChoice } from "@/lib/cards/service-choice-registry";
 import { PublicCardTracker, TrackedPublicLink } from "@/components/cards/public-card-tracker";
-import { PublicWorkspaceRequestForms } from "@/components/cards/public-workspace-request-forms";
+import { PublicWorkspaceRequestForms, type AvailabilityRule } from "@/components/cards/public-workspace-request-forms";
 import { bookingUiFromSections, sanitizeSectionBlocks } from "@/lib/cards/section-blocks";
 import { PublicBusinessModules } from "@/components/cards/public-business-modules";
+import { PublicCreativeShowcase, type CreativeItem } from "@/components/cards/public-creative-showcase";
 import { CRAFT_RULES, LEAD_HOURS, detectCraftSector, type CraftSector } from "@/lib/cards/sector-rules";
+import { detectArtisanTrade } from "@/lib/cards/artisan-trades";
 import { PublicIndustryModules } from "@/components/cards/public-industry-modules";
 import { PublicRealEstateProjects } from "@/components/cards/public-real-estate";
 import { PublicCardShare } from "@/components/cards/public-card-share";
@@ -118,7 +120,7 @@ async function PublicCardContent({
   const selectedNeed = (workspaceConfig.original_client_choices?.project_needs?.selected ?? []).join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   // Photographe, pâtisserie, artiste, artisanat d'art : règles de gestion dédiées (lib/cards/sector-rules).
   const selectedIds = (workspaceConfig.original_client_choices?.project_needs?.selected ?? []).map(String);
-  const craft: CraftSector | null = (["photographer", "pastry", "artist", "crafts"] as const).find((id) => selectedIds.includes(id))
+  const craft: CraftSector | null = (["photographer", "pastry", "artist", "musician", "crafts"] as const).find((id) => selectedIds.includes(id))
     ?? detectCraftSector(activitySector, card.job_title, card.company_name);
   const craftRules = craft ? CRAFT_RULES[craft] : null;
   // Un photographe qui a choisi sa formule métier (réservations / devis) n'est plus un simple portfolio.
@@ -139,6 +141,8 @@ async function PublicCardContent({
   // Centre de formation (adultes) plutôt qu'école : pas d'élève mineur ni de parent à demander.
   const isAdultTraining = /formation|training|coaching|cours|academy|academie/.test(activitySector + " " + selectedNeed + " " + cardIdentity) && !/ecole|scolaire|primaire|college|lycee|creche|maternelle|school/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
   const isArtisan = /artisan & depannage|artisan du batiment|menuis|plomb|electric|peintre|peinture|macon|carrel|serrur|climatis|renovation|batiment|travaux|depannage|vitrier|aluminium|bricol|\bartisan\b/.test(activitySector + " " + selectedNeed + " " + cardIdentity) && !craft;
+  // Artisan : son métier (plomberie, zellige, menuiserie…) adapte la carte.
+  const artisanTrade = isArtisan ? detectArtisanTrade(activitySector, card.job_title, card.company_name) : null;
   const isRestaurant = supportsBusinessCatalog && /restaurant|restauration|cafe|coffee shop|snack|cafeteria|fast.?food|tacos|sandwich|creperie|glacier|salon de the|traiteur|pizzeria|boulangerie|patisserie/.test(activitySector + " " + selectedNeed) && !craft;
   const hasRoomCatalog = modules.includes("room_catalog");
   const profileDraft = workspaceConfig.ai_suggestions?.profile_draft;
@@ -168,6 +172,29 @@ async function PublicCardContent({
     ? await supabase.from("business_catalog_items").select("id,item_type,name,description,price,currency,duration_minutes,capacity,image_url")
       .eq("organization_id", card.organization_id).eq("is_active", true).order("display_order").limit(40)
     : { data: [] as { id: string; item_type: string; name: string; description: string | null; price: number; currency: string; duration_minutes: number | null; capacity: number | null }[] };
+  // Portfolio (projets) et musique (titres, albums, événements) : éléments « project / track / event » du catalogue.
+  const creativeTypes = [...(moduleEnabled("gallery") ? ["project"] : []), ...(moduleEnabled("music") ? ["track", "event"] : [])];
+  const { data: creativeRows } = creativeTypes.length
+    ? await supabase.from("business_catalog_items").select("id,item_type,name,description,price,currency,capacity,image_url,metadata")
+      .eq("organization_id", card.organization_id).eq("is_active", true).in("item_type", creativeTypes).order("display_order").order("created_at", { ascending: false }).limit(60)
+    : { data: [] as CreativeItem[] };
+  const { data: ticketsSold } = moduleEnabled("music")
+    ? await supabase.rpc("touchcard_public_tickets_sold", { p_slug: card.slug })
+    : { data: [] as { item_id: string; sold: number }[] };
+  const nowLocal = new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()).replace(" ", "T");
+  const creativeItems: CreativeItem[] = ((creativeRows ?? []) as CreativeItem[])
+    .filter((item) => item.item_type !== "event" || String(item.metadata?.starts_at ?? "") >= nowLocal)
+    .map((item) => ({ ...item, price: Number(item.price), sold: (Array.isArray(ticketsSold) ? ticketsSold : []).find((row: { item_id: string }) => row.item_id === item.id)?.sold ?? 0 }))
+    .sort((a, b) => a.item_type === "event" && b.item_type === "event" ? String(a.metadata?.starts_at).localeCompare(String(b.metadata?.starts_at)) : 0);
+  // Réservation par créneaux (coiffure, beauté, séances) : horaires du pro et créneaux déjà demandés.
+  const slotBooking = (isBeauty || Boolean(craftRules?.bookingRequiresItem)) && moduleEnabled("bookings") && moduleEnabled("availability_calendar");
+  const { data: availabilityRules } = slotBooking
+    ? await supabase.from("business_availability_rules").select("day_of_week,specific_date,starts_at,ends_at,slot_minutes,capacity,is_available")
+      .eq("organization_id", card.organization_id).limit(80)
+    : { data: [] as AvailabilityRule[] };
+  const { data: bookedSlots } = slotBooking && (availabilityRules ?? []).length
+    ? await supabase.rpc("touchcard_public_booked_slots", { p_slug: card.slug, p_from: new Date().toISOString(), p_to: new Date(Date.now() + 15 * 86400000).toISOString() })
+    : { data: [] as { slot: string; taken: number }[] };
   const { data: gymPlans } = moduleEnabled("gym_registration")
     ? await supabase.from("gym_membership_plans").select("id,name,description,price,currency,duration_days,benefits")
       .eq("organization_id", card.organization_id).eq("is_active", true).order("display_order").limit(20)
@@ -262,6 +289,10 @@ async function PublicCardContent({
     ? { href: "#menu", label: "Voir le menu & commander", icon: "bag" as const, external: false }
     : isHospitality && hasRooms && showRequests && allowBookings
     ? { href: "#chambres", label: "Voir les chambres & réserver", icon: "calendar" as const, external: false }
+    : artisanTrade?.emergency && (showPhone || whatsapp)
+    ? showPhone
+      ? { href: "tel:" + card.phone, label: "Dépannage urgent · Appeler", icon: "phone" as const, external: true }
+      : { href: "https://wa.me/" + whatsapp + "?text=" + encodeURIComponent("Bonjour, j’ai besoin d’un dépannage urgent (" + artisanTrade.label.toLowerCase() + ")."), label: "Dépannage urgent · WhatsApp", icon: "whatsapp" as const, external: true }
     : isArtisan && showRequests && allowQuotes
     ? { href: "#devis", label: "Demander un devis gratuit", icon: "file" as const, external: false }
     : realEstateProjects.length > 0
@@ -367,6 +398,9 @@ async function PublicCardContent({
             allowBookings={showRequests && allowBookings}
           />}
 
+          <PublicCreativeShowcase items={creativeItems} mark={onAccent === "#0A0703" ? accent : "#D7FF08"} allowOrders={showRequests && allowOrders}
+            projectsTitle={craft === "photographer" ? "Portfolio · nos projets" : isArtisan ? "Nos réalisations" : craft === "crafts" ? "Réalisations sur mesure" : "Portfolio"} />
+
           {showRequests && <PublicWorkspaceRequestForms
             cardSlug={card.slug}
             tableMode={isRestaurant}
@@ -375,7 +409,10 @@ async function PublicCardContent({
               ...(catalogItems ?? []).map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: item.image_url, price: Number(item.price), currency: item.currency })),
               // Restaurants et snacks : les plats du menu se commandent aussi.
               // Photographe / artiste : les formules et prestations se choisissent à la réservation.
-              ...(craftRules && !allowOrders && allowBookings ? (businessModuleCatalog ?? []).filter((item) => item.item_type === "service").map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: ("image_url" in item ? item.image_url : null) as string | null, price: Number(item.price), currency: item.currency })) : []),
+              // Coiffure, beauté : les prestations du catalogue se choisissent à la réservation.
+              ...(allowBookings && (isBeauty || (craftRules && !allowOrders)) ? (businessModuleCatalog ?? []).filter((item) => item.item_type === "service").map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: ("image_url" in item ? item.image_url : null) as string | null, price: Number(item.price), currency: item.currency })) : []),
+              // Musicien : albums en vente et billets des événements à venir (places restantes contrôlées par le serveur).
+              ...(allowOrders ? creativeItems.filter((item) => item.price > 0 && (item.item_type === "event" ? !item.metadata?.ticket_url && !(item.capacity && (item.sold ?? 0) >= item.capacity) : item.item_type === "track")).map((item) => ({ id: item.id, name: item.item_type === "event" ? "Billet · " + item.name : item.name, description: item.description, image_url: item.image_url, price: item.price, currency: item.currency })) : []),
               ...(allowOrders ? (businessModuleCatalog ?? []).filter((item) => item.item_type === "menu").map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: ("image_url" in item ? item.image_url : null) as string | null, price: Number(item.price), currency: item.currency })) : []),
             ]}
             allowOrders={allowOrders}
@@ -389,10 +426,14 @@ async function PublicCardContent({
             bookingEndLabel={bookingUi?.endLabel}
             stayRequiresItem={!(bookingUi?.dateMode === "stay" && !hasRoomCatalog)}
             serviceMode={isBeauty || Boolean(craftRules?.bookingRequiresItem)}
-            craft={craftRules ? {
+            availability={slotBooking && (availabilityRules ?? []).length ? { rules: (availabilityRules ?? []) as AvailabilityRule[], booked: (Array.isArray(bookedSlots) ? bookedSlots : []) as { slot: string; taken: number }[] } : null}
+            craft={!craftRules && artisanTrade ? {
+              rules: artisanTrade.rules,
+              quoteLabel: "Demander un devis gratuit", quoteHint: artisanTrade.label, quotePlaceholder: artisanTrade.quotePlaceholder,
+            } : craftRules ? {
               rules: craftRules.rules,
               orderLabel: craftRules.orderLabel, orderHint: craftRules.orderHint,
-              orderDateLabel: craftRules.orderDateLabel, orderLeadHours: LEAD_HOURS[craft as CraftSector].order, orderReceptionModes: craftRules.orderReceptionModes,
+              orderDateLabel: craftRules.orderDateLabel, orderNotePlaceholder: craftRules.orderNotePlaceholder, orderLeadHours: LEAD_HOURS[craft as CraftSector].order, orderReceptionModes: craftRules.orderReceptionModes,
               bookingLeadHours: LEAD_HOURS[craft as CraftSector].booking, bookingPlaceLabel: craftRules.bookingPlaceLabel,
               quoteLabel: craftRules.quoteLabel, quoteHint: craftRules.quoteHint, quotePlaceholder: craftRules.quotePlaceholder,
             } : null}
@@ -460,7 +501,7 @@ async function PublicCardContent({
             programs={(schoolPrograms ?? []) as any[]}
             adultTraining={isAdultTraining}
             quoteMode={isArtisan && allowQuotes}
-            catalogLabels={craftRules ? { title: craftRules.catalog.title.replace(/^Vos /, "Nos "), one: craftRules.catalog.kind.toLowerCase(), many: craftRules.catalog.kindPlural, food: craft === "pastry" } : undefined}
+            catalogLabels={artisanTrade ? { title: artisanTrade.catalogTitle, one: artisanTrade.kind.toLowerCase(), many: artisanTrade.kind.toLowerCase() + "s", food: false } : isBeauty && !craftRules ? { title: /coiffure|coiffeu|barber|barbier|hair/.test(activitySector + " " + cardIdentity) ? "Nos coupes & tarifs" : "Nos soins & tarifs", one: "prestation", many: "prestations", food: false } : craftRules ? { title: craftRules.catalog.title.replace(/^Vos /, "Nos "), one: craftRules.catalog.kind.toLowerCase(), many: craftRules.catalog.kindPlural, food: craft === "pastry" } : undefined}
             tradeHint={[card.job_title, activitySector, card.company_name].filter(Boolean).join(" ")}
             accent={moduleAccent}
             whatsappPhone={fields.whatsapp || card.phone || ""}

@@ -95,6 +95,7 @@ export const CARD_MODULES: CardModuleDefinition[] = [
     { key: "section_title", label: "Titre public", type: "text", defaultValue: "Portfolio & réalisations" },
     { key: "layout", label: "Présentation", type: "select", defaultValue: "grid", options: [{ label: "Grille", value: "grid" }, { label: "Liste", value: "list" }] },
   ] },
+  { id: "music", label: "Musique & billetterie", description: "Titres, albums à acheter et billets des concerts à venir", group: "Vitrine", templates: businessTemplates, configurationFields: [] },
   { id: "whatsapp", label: "Contact WhatsApp", description: "Accès direct à WhatsApp", group: "Relation client", templates: businessTemplates, configurationFields: [] },
   { id: "analytics", label: "Statistiques", description: "Vues, scans, clics et performances", group: "Pilotage", templates: allTemplates, configurationFields: [] },
 ];

@@ -10,11 +10,12 @@ import { createClient } from "@/lib/supabase/client";
 import { buildProspectRequest, readFunctionFailure, type ProspectInput } from "@/lib/prospects/request-payload";
 import { getServiceChoices, getServiceChoice, recommendedServiceIds } from "@/lib/cards/service-choice-registry";
 import { EASE } from "@/components/ui/motion";
+import { ARTISAN_TRADES } from "@/lib/cards/artisan-trades";
 import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
 
 /* Les secteurs restent en français : ce sont les valeurs enregistrées et lues par l'admin. */
-const SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "Consulting", "Artisanat", "Services", "E-commerce", "Marketing", "Autre"];
-const BUSINESS_SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "E-commerce", "Artisanat", "Services"];
+const SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "Musicien & DJ", "Consulting", "Artisanat", "Services", "E-commerce", "Marketing", "Autre"];
+const BUSINESS_SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "Musicien & DJ", "E-commerce", "Artisanat", "Services"];
 const CARD_IDS = ["service", "google-review", "contact", "e-business"] as const;
 const PRICES: Record<string, string> = { contact: "149 DH", "google-review": "199 DH", "e-business": "399 DH", service: "499 DH" };
 const PLATFORMS = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube", "WhatsApp", "Site web", "CV / Portfolio", "Autre"];
@@ -32,7 +33,7 @@ const DRAFT_KEY = "touchcard-prospect-draft-v3";
 const LEGACY_DRAFT_KEY = "touchcard-prospect-draft-v2";
 
 const empty: ProspectInput = {
-  fullName: "", city: "", sector: "", sectorOther: "", email: "", phone: "",
+  fullName: "", city: "", sector: "", sectorOther: "", trade: "", email: "", phone: "",
   cardType: "", reason: "", customRequested: false, brandName: "", logoUrl: "",
   businessAddress: "", businessPhone: "", socialLinks: [{ platform: "Instagram", url: "" }],
   projectNeeds: [], reservationMode: "", reservationChannels: [], managementNeeds: [],
@@ -181,6 +182,7 @@ export function ProspectIntake() {
     if (step === 2 && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) || !form.phone.trim())) return c.errors.contact;
     if (step === 3 && !form.cardType) return c.errors.card;
     if (step === 4 && svc && (!form.sector || form.sector.includes("|") || (form.sector === "Autre" && !form.sectorOther.trim()))) return c.errors.sector;
+    if (step === 4 && svc && form.sector === "Artisan & dépannage" && !form.trade?.trim()) return "Choisissez votre métier d’artisan.";
     if (step === 4 && svc && !form.brandName.trim()) return c.errors.brand;
     if (step === 5 && svc && !form.projectNeeds[0]) return c.errors.formula;
     if (step === 5 && !svc && !form.businessAddress.trim()) return c.errors.address;
@@ -264,7 +266,7 @@ export function ProspectIntake() {
   const pct = done ? 100 : Math.round(((active + 1) / visible.length) * 100);
   const question = step <= 4 ? c.q[step] : step === 5 ? (svc ? c.q[5] : c.q[6]) : c.q[step + 1];
   const chosen = form.cardType ? c.cards[form.cardType] : null;
-  const sectorShown = form.sector === "Autre" ? form.sectorOther || "Autre" : form.sector || "—";
+  const sectorShown = form.sector === "Autre" ? form.sectorOther || "Autre" : form.sector === "Artisan & dépannage" && form.trade ? form.sector + " · " + form.trade : form.sector || "—";
   const shortRef = submittedRequestId ? `TC-${submittedRequestId.slice(0, 8).toUpperCase()}` : "";
   const waNumber = WHATSAPP_NUMBER;
   const waText = c.sent.waMsg(`${shortRef} (${submittedRequestId})`, chosen ? `${c.sent.card} ${chosen.title}, ${PRICES[form.cardType]}` : "", form.fullName.trim());
@@ -459,6 +461,14 @@ export function ProspectIntake() {
                           );
                         })}
                       </div>
+                      {form.sector === "Artisan & dépannage" && <div className="space-y-2.5 rounded-2xl bg-[#F4F3EE] p-4">
+                        <p className="text-[15px] font-semibold text-[#0A0703]">Votre métier</p>
+                        <p className="text-[13px] text-[#5E5A52]">Votre carte s’adapte à votre activité : interventions, tarifs, urgences et devis.</p>
+                        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Votre métier">{ARTISAN_TRADES.map((trade) => {
+                          const on = form.trade === trade.label;
+                          return <button key={trade.id} type="button" role="radio" aria-checked={on} onClick={() => update("trade", trade.label)} className={"rounded-full px-3.5 py-2 text-[13.5px] font-semibold transition " + (on ? "bg-[#0A0703] text-[#D7FF08]" : "bg-white text-[#0A0703] shadow-[inset_0_0_0_1px_#E2E0D8]")}>{trade.label}</button>;
+                        })}</div>
+                      </div>}
                       {form.sector === "Autre" && <Field id="f-other" label={c.sectorOther} value={form.sectorOther} onChange={(e) => update("sectorOther", e.target.value)} placeholder={c.sectorOtherPh} />}
                     </div>
                   )}

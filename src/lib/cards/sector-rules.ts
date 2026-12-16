@@ -8,13 +8,14 @@
  *  - la fonction serveur create-public-workspace-request, qui applique les mêmes délais
  *    (copie de LEAD_HOURS côté Deno : garder les deux en phase).
  */
-export type CraftSector = "photographer" | "pastry" | "artist" | "crafts";
+export type CraftSector = "photographer" | "pastry" | "artist" | "musician" | "crafts";
 
 const PATTERNS: [CraftSector, RegExp][] = [
   ["photographer", /photograph|photo ?studio|studio photo|videaste|videograph|cameraman/],
   ["pastry", /patisser|gateau|\bpastry\b|cake ?design|chocolatier|chocolaterie|confiser|boulangerie/],
   ["crafts", /artisanat|artisan d.?art|poterie|ceramiste|ceramique|zellige|tapis|tissage|maroquin|travail du cuir|bijout|bijoux|dinanderie|ebeniste|marqueterie|broderie|vannerie|savon artisanal|caftan|tadelakt|fait main|handmade|\bcrafts\b/],
-  ["artist", /artiste|\bartist\b|musicien|chanteu|\bdj\b|calligraph|sculpt|illustrat|galerie d.?art|art plastique|plasticien|tatoueu/],
+  ["musician", /musicien|chanteu|\bdj\b|groupe de musique|orchestre|rappeu|\brap\b|chorale|\bmusician\b|compositeu|beatmaker|gnawa|chaabi/],
+  ["artist", /artiste|\bartist\b|calligraph|sculpt|illustrat|galerie d.?art|art plastique|plasticien|tatoueu/],
 ];
 
 function normalize(value: string) {
@@ -24,6 +25,8 @@ function normalize(value: string) {
 /** Métier créatif déduit du secteur / du besoin / de l'identité de la carte (null sinon). */
 export function detectCraftSector(...texts: (string | null | undefined)[]): CraftSector | null {
   const text = normalize(texts.filter(Boolean).join(" "));
+  // Artisan du bâtiment (ex. « Artisan & dépannage · Zellige & tadelakt ») : règles des artisans, pas de l'artisanat d'art.
+  if (/artisan & depannage|artisan du batiment/.test(text)) return null;
   return PATTERNS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
 }
 
@@ -32,6 +35,7 @@ export const LEAD_HOURS: Record<CraftSector, { order?: number; booking?: number 
   photographer: { booking: 48 },
   pastry: { order: 24 },
   artist: { booking: 72 },
+  musician: { booking: 72 },
   crafts: {},
 };
 
@@ -50,6 +54,8 @@ export type CraftRules = {
   orderDateLabel?: string;
   /** Commande : mode de réception proposé (retrait / livraison). */
   orderReceptionModes?: string[];
+  /** Commande : aide du champ « précisions ». */
+  orderNotePlaceholder?: string;
   bookingLabel?: string;
   bookingHint?: string;
   /** Réservation : il faut choisir une formule. */
@@ -104,6 +110,7 @@ export const CRAFT_RULES: Record<CraftSector, CraftRules> = {
     orderHint: "Retrait ou livraison",
     orderDateLabel: "Retrait ou livraison le",
     orderReceptionModes: ["Retrait en boutique", "Livraison"],
+    orderNotePlaceholder: "Précisions : inscription sur le gâteau, parfum, allergies… (adresse si livraison)",
     quoteLabel: "Gâteau personnalisé",
     quoteHint: "Anniversaire, mariage, événement",
     quotePlaceholder: "Occasion, date souhaitée, nombre de parts, parfums, thème ou inscription…",
@@ -139,6 +146,35 @@ export const CRAFT_RULES: Record<CraftSector, CraftRules> = {
       orderable: false, showDuration: true, durationPlaceholder: "Durée prestation (min)", zeroPrice: "Prix sur demande",
     },
   },
+  musician: {
+    label: "Musicien, chanteur & DJ",
+    rules: [
+      "Billets : vendus jusqu’à épuisement des places, confirmés par l’artiste.",
+      "Albums : commande confirmée par l’artiste (livraison ou remise en main propre).",
+      "Prestation privée (mariage, soirée) au moins 72 h à l’avance ; un acompte peut être demandé.",
+    ],
+    primaryLabel: "Billets, albums & réservations",
+    primaryTarget: "demandes",
+    allowOrders: true,
+    allowBookings: true,
+    orderLabel: "Acheter billets ou albums",
+    orderHint: "Concerts à venir, albums",
+    orderReceptionModes: ["Billet électronique (WhatsApp)", "Retrait sur place"],
+    orderNotePlaceholder: "Précisions : noms sur les billets, adresse pour un album…",
+    bookingLabel: "Réserver pour un événement privé",
+    bookingHint: "Mariage, soirée, entreprise",
+    bookingRequiresItem: false,
+    bookingPlaceLabel: "Lieu de l’événement",
+    quoteLabel: "Devis prestation",
+    quoteHint: "Durée, matériel, formation",
+    quotePlaceholder: "Type d’événement, date, lieu, durée, nombre d’invités, sonorisation…",
+    catalog: {
+      title: "Vos prestations", intro: "Vos formules de prestation (mariage, soirée, DJ set…). Vos titres, albums et concerts se gèrent dans « Musique » et « Billetterie » plus bas.",
+      itemLabel: "Prestation", kind: "Prestation", kindPlural: "prestations", namePlaceholder: "Ex. DJ set 4 h – mariage", descriptionPlaceholder: "Durée, matériel inclus, nombre de musiciens…",
+      photoLabel: "Photo", addLabel: "Ajouter la prestation", empty: "Aucune prestation pour l’instant.",
+      orderable: false, showDuration: true, durationPlaceholder: "Durée (min)", zeroPrice: "Sur devis",
+    },
+  },
   crafts: {
     label: "Artisanat d’art",
     rules: [
@@ -153,6 +189,7 @@ export const CRAFT_RULES: Record<CraftSector, CraftRules> = {
     orderLabel: "Commander",
     orderHint: "Pièces disponibles",
     orderReceptionModes: ["Livraison", "Retrait à l’atelier"],
+    orderNotePlaceholder: "Adresse de livraison, couleur, taille…",
     quoteLabel: "Commande sur mesure",
     quoteHint: "Dimensions, couleurs, motifs",
     quotePlaceholder: "Pièce souhaitée, dimensions, couleurs, matières, quantité, délai, ville de livraison…",

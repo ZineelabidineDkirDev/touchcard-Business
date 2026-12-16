@@ -5,6 +5,8 @@ import { MediaImagePicker } from "@/components/dashboard/media-image-picker";
 import { RequestCard } from "@/components/dashboard/request-card";
 import { dateTimeLabel, dayLabel, greeting, whatsappLink, type RequestAction } from "@/lib/requests/format";
 import { CRAFT_RULES, detectCraftSector } from "@/lib/cards/sector-rules";
+import { CreativeItemsSection } from "@/components/dashboard/creative-items-section";
+import { detectArtisanTrade } from "@/lib/cards/artisan-trades";
 import {
   createAvailabilityRule, createBusinessCatalogItem, updateBusinessCatalogItem, deleteBusinessCatalogItem, setBusinessCatalogItemVisibility, createGymPlan, updateGymPlan, setGymPlanVisibility, createSchoolProgram, updateSchoolProgram, setSchoolProgramVisibility,
   updateAppointmentStatus, updateGymRegistrationStatus, updateSchoolEnrollmentStatus,
@@ -48,16 +50,22 @@ export default async function BusinessModulesPage() {
   const selectedNeeds = (config.original_client_choices?.project_needs?.selected ?? []).join(" ");
   const trade = catalogTrade(`${sector} ${businessName} ${selectedNeeds}`, modules);
   const orgName = String(organization?.name ?? "");
-  if (!canCatalog && !canAppointments && !canGym && !canSchool && !canAvailability) notFound();
+  // Portfolio (projets) : module « gallery » ; musique & billetterie : module « music ».
+  const canProjects = config.version ? modules.includes("gallery") : false;
+  const canMusic = config.version ? modules.includes("music") : false;
+  if (!canCatalog && !canAppointments && !canGym && !canSchool && !canAvailability && !canProjects && !canMusic) notFound();
+  const craftForProjects = detectCraftSector(`${sector} ${businessName} ${selectedNeeds}`);
+  const isTradesman = trade.key === "artisan";
 
-  const [catalog, rules, appointments, plans, gymRegistrations, programs, enrollments] = await Promise.all([
-    canCatalog ? supabase.from("business_catalog_items").select("*").eq("organization_id", organizationId).order("display_order").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+  const [catalog, rules, appointments, plans, gymRegistrations, programs, enrollments, creative] = await Promise.all([
+    canCatalog ? supabase.from("business_catalog_items").select("*").eq("organization_id", organizationId).in("item_type", ["service", "menu", "room"]).order("display_order").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
     canAvailability ? supabase.from("business_availability_rules").select("*").eq("organization_id", organizationId).order("day_of_week").order("starts_at") : Promise.resolve({ data: [] }),
     canAppointments ? supabase.from("business_appointments").select("*").eq("organization_id", organizationId).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
     canGym ? supabase.from("gym_membership_plans").select("*").eq("organization_id", organizationId).order("display_order").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
     canGym ? supabase.from("gym_registrations").select("*").eq("organization_id", organizationId).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
     canSchool ? supabase.from("school_programs").select("*").eq("organization_id", organizationId).order("display_order").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
     canSchool ? supabase.from("school_enrollments").select("*").eq("organization_id", organizationId).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
+    canProjects || canMusic ? supabase.from("business_catalog_items").select("*").eq("organization_id", organizationId).in("item_type", ["project", "track", "event"]).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
   ]);
   const dayNames = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 
@@ -82,6 +90,11 @@ export default async function BusinessModulesPage() {
       {!canManage && <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">Votre rôle permet de consulter cette liste. Un administrateur ou gestionnaire peut la modifier.</p>}
       <div className="grid gap-3 md:grid-cols-2">{(catalog.data ?? []).map((item: any) => <CatalogCard key={item.id} item={item} trade={trade} canManage={canManage} organizationId={organizationId}/>)}{!(catalog.data?.length) && <Empty text={trade.empty}/>}</div>
     </section>}
+
+    {(canProjects || canMusic) && <CreativeItemsSection organizationId={organizationId} canManage={canManage} items={(creative.data ?? []) as any[]} showProjects={canProjects} showMusic={canMusic}
+      projectsTitle={craftForProjects === "photographer" ? "Portfolio · vos projets photo" : isTradesman ? "Vos réalisations · chantiers" : craftForProjects === "crafts" ? "Vos réalisations sur mesure" : "Portfolio · vos projets"}
+      projectsIntro={isTradesman ? "Montrez vos chantiers terminés (avant / après, photos du travail fini) : c’est ce qui rassure le plus avant une demande de devis." : undefined}
+      categoryPlaceholder={craftForProjects === "photographer" ? "Ex. Mariage, portrait, produit" : isTradesman ? "Ex. Salle de bain, cuisine, façade" : "Ex. Catégorie"} />}
 
     {canAvailability && <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <SectionTitle title="Calendrier de disponibilités" description="Définissez les plages horaires et la capacité de réservation."/>
@@ -222,10 +235,11 @@ function catalogTrade(sector: string, modules: string[]): CatalogTrade {
       showDuration: true, durationPlaceholder: "Durée (min)",
     };
   }
+  const artisan = detectArtisanTrade(sector);
   if (/artisan|menuis|plomb|electric|peintre|peinture|macon|carrel|serrur|climatis|renovation|batiment|travaux|depannage|vitrier|aluminium|bricol/.test(sector)) return {
-    ...base, key: "artisan", title: "Vos interventions", intro: "Listez vos interventions courantes avec un prix de départ. Pour le reste, vos clients vous demandent un devis depuis la carte.",
-    types: [{ value: "service", label: "Intervention" }],
-    namePlaceholder: "Ex. Débouchage canalisation", pricePlaceholder: "À partir de", descriptionPlaceholder: "Ce qui est inclus, zone d’intervention, délai…",
+    ...base, key: "artisan", title: artisan ? "Vos " + artisan.catalogTitle.replace(/^Nos /, "").toLowerCase() + " · " + artisan.label : "Vos interventions", intro: "Listez vos " + (artisan ? artisan.kind.toLowerCase() + "s" : "interventions") + " courantes avec un prix de départ. Pour le reste, vos clients vous demandent un devis gratuit depuis la carte." + (artisan ? " Exemples : " + artisan.examples + "." : ""),
+    types: [{ value: "service", label: artisan?.kind ?? "Intervention" }],
+    namePlaceholder: artisan?.namePlaceholder ?? "Ex. Débouchage canalisation", pricePlaceholder: "À partir de", descriptionPlaceholder: "Ce qui est inclus, zone d’intervention, délai…",
     photoLabel: "Photo d’une réalisation", addLabel: "Ajouter l’intervention", empty: "Aucune intervention pour l’instant. Ajoutez la première ci-dessus.",
     showDuration: true, durationPlaceholder: "Durée estimée (min)", zeroPrice: "Sur devis", pricePrefix: "dès",
   };

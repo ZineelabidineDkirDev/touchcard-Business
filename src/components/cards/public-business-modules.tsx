@@ -65,7 +65,9 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
               {item.description && <p className="mt-0.5 truncate text-xs text-[#6F6B63]">{item.description}</p>}
               <p className="mt-1 flex items-center gap-2 text-xs"><strong className="text-[13.5px] font-semibold">{price(item)}</strong>{item.duration_minutes ? <span className="rounded-full bg-[#F4F3EE] px-2 py-0.5 font-medium text-[#5E5A52]">{item.duration_minutes} min</span> : null}</p>
             </div>
-            {showRequests && href && <a href={href} {...(href.startsWith("#") ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#0A0703] px-3.5 text-xs font-semibold transition active:scale-95" style={{ color: mark }}>Réserver</a>}
+            {/* Réservation sur la carte : « Réserver » ouvre la fiche avec cette prestation déjà choisie. */}
+            {showRequests && href === "#demandes" ? <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("touchcard:request", { detail: { type: "booking", serviceId: item.id } }))} className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#0A0703] px-3.5 text-xs font-semibold transition active:scale-95" style={{ color: mark }}>Réserver</button>
+              : showRequests && href && <a href={href} {...(href.startsWith("#") ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#0A0703] px-3.5 text-xs font-semibold transition active:scale-95" style={{ color: mark }}>Réserver</a>}
           </article>;
         })}</div>}
     </section>}
