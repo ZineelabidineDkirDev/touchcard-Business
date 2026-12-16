@@ -460,7 +460,7 @@ async function PublicCardContent({
             programs={(schoolPrograms ?? []) as any[]}
             adultTraining={isAdultTraining}
             quoteMode={isArtisan && allowQuotes}
-            catalogLabels={craftRules ? { title: craftRules.catalog.title.replace(/^Vos /, "Nos "), one: craftRules.catalog.kind.toLowerCase(), many: craftRules.catalog.kindPlural } : undefined}
+            catalogLabels={craftRules ? { title: craftRules.catalog.title.replace(/^Vos /, "Nos "), one: craftRules.catalog.kind.toLowerCase(), many: craftRules.catalog.kindPlural, food: craft === "pastry" } : undefined}
             tradeHint={[card.job_title, activitySector, card.company_name].filter(Boolean).join(" ")}
             accent={moduleAccent}
             whatsappPhone={fields.whatsapp || card.phone || ""}

@@ -18,7 +18,7 @@ function isDark(hex: string) {
 }
 
 export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, adultTraining = false, quoteMode = false, catalogLabels, tradeHint = "", showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
-  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; adultTraining?: boolean; quoteMode?: boolean; catalogLabels?: { title: string; one: string; many: string }; tradeHint?: string; showCatalog?: boolean; showRequests?: boolean;
+  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; adultTraining?: boolean; quoteMode?: boolean; catalogLabels?: { title: string; one: string; many: string; food?: boolean }; tradeHint?: string; showCatalog?: boolean; showRequests?: boolean;
 }) {
   const enabled = (id: string) => modules.includes(id);
   const services = catalog.filter((item) => item.item_type !== "room");
@@ -43,7 +43,7 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
           // Pâtisserie, artisanat d'art : « + » ajoute l'article à la fiche de commande (délai, retrait/livraison).
           const plus = showRequests && catalogLabels ? <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("touchcard:request", { detail: { type: "order", addItemId: item.id } }))} aria-label={`Ajouter ${item.name} à ma commande`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0703] text-lg font-semibold leading-none transition active:scale-90" style={{ color: mark }}>+</button> : showRequests && order ? <a href={order} target="_blank" rel="noopener noreferrer" aria-label={`Commander ${item.name} sur WhatsApp`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0703] text-lg font-semibold leading-none transition active:scale-90" style={{ color: mark }}>+</a> : null;
           return <article key={item.id} className="flex flex-col overflow-hidden rounded-[18px] bg-[#F4F3EE]">
-            {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[1/0.9] w-full object-cover" /> : <FoodIllustration name={item.name} description={item.description} />}
+            {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[1/0.9] w-full object-cover" /> : (catalogLabels && !catalogLabels.food ? <div className="flex aspect-[1/0.9] w-full items-center justify-center bg-[#E9E7DF] text-3xl text-[#B9B5AA]" aria-hidden="true">◇</div> : <FoodIllustration name={item.name} description={item.description} />)}
             <div className="flex flex-1 flex-col p-3">
               <h3 className="text-[13.5px] font-semibold leading-snug">{item.name}</h3>
               {item.description && <p className="mt-1 line-clamp-2 text-[11.5px] leading-[1.45] text-[#6F6B63]">{item.description}</p>}
