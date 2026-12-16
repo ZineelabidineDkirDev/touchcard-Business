@@ -17,8 +17,8 @@ function isDark(hex: string) {
   return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 90;
 }
 
-export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, adultTraining = false, quoteMode = false, tradeHint = "", showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
-  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; adultTraining?: boolean; quoteMode?: boolean; tradeHint?: string; showCatalog?: boolean; showRequests?: boolean;
+export function PublicBusinessModules({ slug, modules, catalog, plans, programs, accent, whatsappPhone, bookHref, adultTraining = false, quoteMode = false, catalogLabels, tradeHint = "", showCatalog: showCatalogEnabled = true, showRequests: showRequestsEnabled = true }: {
+  slug: string; modules: string[]; catalog: CatalogItem[]; plans: GymPlan[]; programs: SchoolProgram[]; accent: string; whatsappPhone?: string; bookHref?: string; adultTraining?: boolean; quoteMode?: boolean; catalogLabels?: { title: string; one: string; many: string }; tradeHint?: string; showCatalog?: boolean; showRequests?: boolean;
 }) {
   const enabled = (id: string) => modules.includes(id);
   const services = catalog.filter((item) => item.item_type !== "room");
@@ -35,12 +35,13 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
 
   return <div className="space-y-3">
     {(showCatalog && enabled("service_catalog") && services.length > 0) && <section id={hasMenu ? "menu" : "prestations"} className="scroll-mt-4 rounded-[24px] border border-[#ECEBE6] bg-white p-[18px] text-[#0A0703]">
-      <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{hasMenu ? "Notre menu" : quoteMode ? "Nos interventions" : "Nos prestations"}</h2><span className="text-xs text-[#6F6B63]">{services.length} {hasMenu ? (services.length > 1 ? "plats" : "plat") : quoteMode ? (services.length > 1 ? "interventions" : "intervention") : (services.length > 1 ? "prestations" : "prestation")}</span></div>
+      <div className="flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-semibold tracking-[-0.02em]">{catalogLabels ? catalogLabels.title : hasMenu ? "Notre menu" : quoteMode ? "Nos interventions" : "Nos prestations"}</h2><span className="text-xs text-[#6F6B63]">{services.length} {catalogLabels ? (services.length > 1 ? catalogLabels.many : catalogLabels.one) : hasMenu ? (services.length > 1 ? "plats" : "plat") : quoteMode ? (services.length > 1 ? "interventions" : "intervention") : (services.length > 1 ? "prestations" : "prestation")}</span></div>
       {quoteMode && !hasMenu && <p className="mt-1 text-[13px] text-[#6F6B63]">Tarifs indicatifs. Le prix exact est fixé après le devis gratuit.</p>}
       {hasMenu
         ? <MenuGrid items={services} mark={mark} renderItem={(item) => {
           const order = whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Bonjour, je souhaite commander : ${item.name} (${price(item)}).`)}` : "";
-          const plus = showRequests && order ? <a href={order} target="_blank" rel="noopener noreferrer" aria-label={`Commander ${item.name} sur WhatsApp`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0703] text-lg font-semibold leading-none transition active:scale-90" style={{ color: mark }}>+</a> : null;
+          // Pâtisserie, artisanat d'art : « + » ajoute l'article à la fiche de commande (délai, retrait/livraison).
+          const plus = showRequests && catalogLabels ? <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("touchcard:request", { detail: { type: "order", addItemId: item.id } }))} aria-label={`Ajouter ${item.name} à ma commande`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0703] text-lg font-semibold leading-none transition active:scale-90" style={{ color: mark }}>+</button> : showRequests && order ? <a href={order} target="_blank" rel="noopener noreferrer" aria-label={`Commander ${item.name} sur WhatsApp`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0703] text-lg font-semibold leading-none transition active:scale-90" style={{ color: mark }}>+</a> : null;
           return <article key={item.id} className="flex flex-col overflow-hidden rounded-[18px] bg-[#F4F3EE]">
             {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="aspect-[1/0.9] w-full object-cover" /> : <FoodIllustration name={item.name} description={item.description} />}
             <div className="flex flex-1 flex-col p-3">

@@ -1,5 +1,6 @@
 import { BASE_MODULES_BY_TEMPLATE } from "@/lib/cards/module-registry";
 import { buildSectionBlocks, mergeSectionBlocks, type SectionBlock } from "@/lib/cards/section-blocks";
+import { detectCraftSector } from "./sector-rules";
 import { getServiceFields, getServiceModules } from "@/lib/cards/service-choice-registry";
 
 export type CardTemplate = "contact" | "service" | "e-business" | "google-review";
@@ -152,6 +153,9 @@ export function generateTemplateBlueprint(input: {
     if (/prospect|client|contact/.test(text) || isRealEstate) modules.add("crm_contacts");
     if (/service|tarif|prestation/.test(text) || template === "service" || isBeauty || isRestaurant) modules.add("service_catalog");
     if (template === "google-review") { modules.add("google_reviews"); modules.add("company_profile"); modules.add("qr_nfc"); }
+    // Photographe, pâtisserie, artiste, artisanat d'art : modules de la formule métier (règles dans sector-rules).
+    const craft = detectCraftSector(sectorText, selectedServiceId);
+    if (craft && template !== "google-review") for (const id of getServiceModules(craft)) modules.add(id);
   }
 
   if (portfolioProfessional) modules.add("gallery");

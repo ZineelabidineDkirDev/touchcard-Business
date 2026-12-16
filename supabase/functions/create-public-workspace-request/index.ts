@@ -33,6 +33,24 @@ function casablancaLocalToDate(value: string) {
   return guess;
 }
 
+// Règles de gestion des métiers créatifs : copie de src/lib/cards/sector-rules.ts (garder en phase).
+const CRAFT_PATTERNS: [string, RegExp][] = [
+  ["photographer", /photograph|photo ?studio|studio photo|videaste|videograph|cameraman/],
+  ["pastry", /patisser|\bpastry\b|gateau|cake ?design|chocolatier|chocolaterie|confiser|boulangerie/],
+  ["crafts", /artisanat|artisan d.?art|poterie|ceramiste|ceramique|zellige|tapis|tissage|maroquin|travail du cuir|bijout|bijoux|dinanderie|ebeniste|marqueterie|broderie|vannerie|savon artisanal|caftan|tadelakt|fait main|handmade|\bcrafts\b/],
+  ["artist", /artiste|\bartist\b|musicien|chanteu|\bdj\b|calligraph|sculpt|illustrat|galerie d.?art|art plastique|plasticien|tatoueu/],
+];
+const CRAFT_LEAD_HOURS: Record<string, { order?: number; booking?: number }> = {
+  photographer: { booking: 48 },
+  pastry: { order: 24 },
+  artist: { booking: 72 },
+  crafts: {},
+};
+function detectCraft(text: string, selected: string[]) {
+  const direct = ["photographer", "pastry", "artist", "crafts"].find((id) => selected.includes(id));
+  return direct ?? CRAFT_PATTERNS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+}
+
 // --- Notification WhatsApp automatique (API WhatsApp Cloud de Meta) ---
 // Inactive tant que les secrets WHATSAPP_TOKEN et WHATSAPP_PHONE_NUMBER_ID ne sont pas définis.
 function whatsappNumber(raw: unknown) {
@@ -137,11 +155,23 @@ Deno.serve(async (req: Request) => {
     const sectorBookingAllowed = requestType === "booking" && isBeauty;
     if (config.version && !modules.includes(requiredModule) && !sectorBookingAllowed) return json({ error: "Cette fonctionnalité n'est pas activée pour cette carte." }, 403);
 
+    const industry = String(((card.public_fields ?? {}) as Record<string, unknown>).industry ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const craft = detectCraft(sectorIntent + " " + industry, selectedNeeds.map(String));
+    const leadHours = craft ? CRAFT_LEAD_HOURS[craft]?.[requestType === "order" ? "order" : "booking"] : undefined;
+    // Pâtisserie : la date de retrait / livraison est obligatoire pour une commande.
+    const orderNeedsDate = requestType === "order" && craft === "pastry";
+
     let requestedAt: string | null = null;
-    if (requestType === "booking") {
+    if (requestType === "booking" || (requestType === "order" && (orderNeedsDate || body.requested_at))) {
       const date = casablancaLocalToDate(String(body.requested_at ?? "").trim());
       if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now() || date.getTime() > Date.now() + 365 * 24 * 60 * 60 * 1000) {
-        return json({ error: "Choisissez une date de rendez-vous future valide." }, 400);
+        return json({ error: requestType === "order" ? "Choisissez une date de retrait ou de livraison future valide." : "Choisissez une date de rendez-vous future valide." }, 400);
+      }
+      // Délai minimum du métier (15 min de tolérance pour le temps passé à remplir la fiche).
+      if (leadHours && date.getTime() < Date.now() + (leadHours - 0.25) * 60 * 60 * 1000) {
+        return json({ error: requestType === "order"
+          ? "Les commandes se passent au moins " + leadHours + " h à l’avance. Choisissez une date plus tardive."
+          : "Les réservations se font au moins " + leadHours + " h à l’avance. Choisissez une date plus tardive." }, 400);
       }
       requestedAt = date.toISOString();
     }
@@ -210,7 +240,7 @@ Deno.serve(async (req: Request) => {
     const isTable = requestType === "booking" && /^Table pour /.test(message);
     const label = requestType === "order" ? "Nouvelle commande" : isTable ? "Nouvelle réservation de table" : requestType === "booking" ? "Nouvelle demande de rendez-vous" : "Nouvelle demande de devis";
     const details = [
-      requestType === "booking" ? "Date : " + (formatDisplayDate(String(body.requested_at ?? "")) || "à préciser") : "",
+      requestType === "booking" || requestedAt ? (requestType === "order" ? "Retrait / livraison : " : "Date : ") + (formatDisplayDate(String(body.requested_at ?? "")) || "à préciser") : "",
       ...snapshots.map((item) => item.quantity + " × " + item.name + " (" + item.line_total + " DH)"),
       snapshots.length ? "Total : " + total + " DH" : "",
     ].filter(Boolean).join("\n");

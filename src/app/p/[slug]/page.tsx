@@ -11,6 +11,7 @@ import { PublicCardTracker, TrackedPublicLink } from "@/components/cards/public-
 import { PublicWorkspaceRequestForms } from "@/components/cards/public-workspace-request-forms";
 import { bookingUiFromSections, sanitizeSectionBlocks } from "@/lib/cards/section-blocks";
 import { PublicBusinessModules } from "@/components/cards/public-business-modules";
+import { CRAFT_RULES, LEAD_HOURS, detectCraftSector, type CraftSector } from "@/lib/cards/sector-rules";
 import { PublicIndustryModules } from "@/components/cards/public-industry-modules";
 import { PublicRealEstateProjects } from "@/components/cards/public-real-estate";
 import { PublicCardShare } from "@/components/cards/public-card-share";
@@ -115,7 +116,14 @@ async function PublicCardContent({
   const moduleEnabled = (id: string) => modules.includes(id);
   const activitySector = String(workspaceConfig.original_client_choices?.activity_sector ?? (card.public_fields as { industry?: string } | null)?.industry ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const selectedNeed = (workspaceConfig.original_client_choices?.project_needs?.selected ?? []).join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const isCreativeProfile = /designer|design graphique|graphiste|photographe|photography/.test(activitySector);
+  // Photographe, pâtisserie, artiste, artisanat d'art : règles de gestion dédiées (lib/cards/sector-rules).
+  const selectedIds = (workspaceConfig.original_client_choices?.project_needs?.selected ?? []).map(String);
+  const craft: CraftSector | null = (["photographer", "pastry", "artist", "crafts"] as const).find((id) => selectedIds.includes(id))
+    ?? detectCraftSector(activitySector, card.job_title, card.company_name);
+  const craftRules = craft ? CRAFT_RULES[craft] : null;
+  // Un photographe qui a choisi sa formule métier (réservations / devis) n'est plus un simple portfolio.
+  const isCreativeProfile = /designer|design graphique|graphiste|photographe|photography/.test(activitySector)
+    && !(craft === "photographer" && (modules.includes("bookings") || modules.includes("quote_requests")));
   const isEcommerce = template === "e-business" && (
     /e.?commerce|commerce en ligne|boutique en ligne|vente en ligne/.test(activitySector)
     || /boutique en ligne|vente en ligne|e.?commerce|commerce en ligne|catalogue de produits|commande de produits/.test(selectedNeed)
@@ -130,8 +138,8 @@ async function PublicCardContent({
   const isBarber = /barber|barbier|barbershop/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
   // Centre de formation (adultes) plutôt qu'école : pas d'élève mineur ni de parent à demander.
   const isAdultTraining = /formation|training|coaching|cours|academy|academie/.test(activitySector + " " + selectedNeed + " " + cardIdentity) && !/ecole|scolaire|primaire|college|lycee|creche|maternelle|school/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
-  const isArtisan = /artisan & depannage|artisan du batiment|menuis|plomb|electric|peintre|peinture|macon|carrel|serrur|climatis|renovation|batiment|travaux|depannage|vitrier|aluminium|bricol|\bartisan\b/.test(activitySector + " " + selectedNeed + " " + cardIdentity);
-  const isRestaurant = supportsBusinessCatalog && /restaurant|restauration|cafe|coffee shop|snack|cafeteria|fast.?food|tacos|sandwich|creperie|glacier|salon de the|traiteur|pizzeria|boulangerie|patisserie/.test(activitySector + " " + selectedNeed);
+  const isArtisan = /artisan & depannage|artisan du batiment|menuis|plomb|electric|peintre|peinture|macon|carrel|serrur|climatis|renovation|batiment|travaux|depannage|vitrier|aluminium|bricol|\bartisan\b/.test(activitySector + " " + selectedNeed + " " + cardIdentity) && !craft;
+  const isRestaurant = supportsBusinessCatalog && /restaurant|restauration|cafe|coffee shop|snack|cafeteria|fast.?food|tacos|sandwich|creperie|glacier|salon de the|traiteur|pizzeria|boulangerie|patisserie/.test(activitySector + " " + selectedNeed) && !craft;
   const hasRoomCatalog = modules.includes("room_catalog");
   const profileDraft = workspaceConfig.ai_suggestions?.profile_draft;
   const originalNeeds = workspaceConfig.original_client_choices?.project_needs;
@@ -145,8 +153,8 @@ async function PublicCardContent({
   const visibilitySettings = (card.public_settings ?? {}) as Record<string, boolean>;
   const galleryEnabled = isCreativeProfile || !workspaceConfig.version || moduleEnabled("gallery");
   // Immobilier : on ne « commande » pas un bien. Le bouton Commander reste réservé aux vraies boutiques.
-  const allowOrders = !isCreativeProfile && template !== "contact" && !(isRealEstate && !isEcommerce) && (workspaceConfig.version ? moduleEnabled("orders") : template === "e-business" && isEcommerce && moduleEnabled("orders")) && visibilitySettings.show_orders !== false;
-  const allowBookings = !isCreativeProfile && template !== "contact" && (moduleEnabled("bookings") || (!workspaceConfig.version && isBeauty)) && visibilitySettings.show_bookings !== false;
+  const allowOrders = !isCreativeProfile && template !== "contact" && !(isRealEstate && !isEcommerce) && (workspaceConfig.version ? moduleEnabled("orders") : template === "e-business" && isEcommerce && moduleEnabled("orders")) && visibilitySettings.show_orders !== false && (craftRules ? craftRules.allowOrders : true);
+  const allowBookings = !isCreativeProfile && template !== "contact" && (moduleEnabled("bookings") || (!workspaceConfig.version && isBeauty)) && visibilitySettings.show_bookings !== false && (craftRules ? craftRules.allowBookings : true);
   const allowQuotes = !isCreativeProfile && template !== "contact" && moduleEnabled("quote_requests") && visibilitySettings.show_quotes !== false;
   const { data: catalogItems } = showCatalog
     ? await supabase.from("products").select("id,name,description,price,currency,image_url")
@@ -242,13 +250,15 @@ async function PublicCardContent({
   const showEmail = settings.show_email !== false && Boolean(card.email);
   const showWebsite = settings.show_website !== false && Boolean(card.website);
   const showRequests = !isCreativeProfile && settings.show_request_forms !== false && (allowOrders || allowBookings || allowQuotes || (isEcommerce && showCatalog) || (hasRoomCatalog && allowBookings));
-  const bookingLabel = String(bookingUi?.label || moduleSettings.bookings?.section_title || (isRealEstate ? "Planifier une visite" : isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : isRestaurant ? "Réserver une table" : isBeauty || isBarber ? "Prendre rendez-vous" : "Réserver"));
+  const bookingLabel = String(bookingUi?.label || craftRules?.bookingLabel || moduleSettings.bookings?.section_title || (isRealEstate ? "Planifier une visite" : isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : isRestaurant ? "Réserver une table" : isBeauty || isBarber ? "Prendre rendez-vous" : "Réserver"));
   const realEstateProjects = isRealEstate && settings.show_catalog !== false && showCatalog ? (catalogItems ?? []) : [];
   const hasRooms = (businessModuleCatalog ?? []).some((item) => item.item_type === "room");
   // Snack, café, fast-food : on vient pour commander, pas pour réserver une table.
   const isSnack = isRestaurant && /snack|cafeteria|fast.?food|tacos|sandwich|creperie|glacier|coffee|\bcafe\b|salon de the/.test(activitySector + " " + cardIdentity);
   const hasMenu = (businessModuleCatalog ?? []).some((item) => item.item_type === "menu");
-  const primary = isSnack && hasMenu
+  const primary = craftRules && showRequests && (allowOrders || allowBookings || allowQuotes)
+    ? { href: allowOrders || allowBookings ? "#demandes" : "#devis", label: allowOrders || allowBookings ? craftRules.primaryLabel : craftRules.quoteLabel, icon: (allowOrders ? "bag" : "calendar") as "bag" | "calendar", external: false }
+    : isSnack && hasMenu
     ? { href: "#menu", label: "Voir le menu & commander", icon: "bag" as const, external: false }
     : isHospitality && hasRooms && showRequests && allowBookings
     ? { href: "#chambres", label: "Voir les chambres & réserver", icon: "calendar" as const, external: false }
@@ -364,6 +374,8 @@ async function PublicCardContent({
             products={[
               ...(catalogItems ?? []).map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: item.image_url, price: Number(item.price), currency: item.currency })),
               // Restaurants et snacks : les plats du menu se commandent aussi.
+              // Photographe / artiste : les formules et prestations se choisissent à la réservation.
+              ...(craftRules && !allowOrders && allowBookings ? (businessModuleCatalog ?? []).filter((item) => item.item_type === "service").map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: ("image_url" in item ? item.image_url : null) as string | null, price: Number(item.price), currency: item.currency })) : []),
               ...(allowOrders ? (businessModuleCatalog ?? []).filter((item) => item.item_type === "menu").map((item) => ({ id: item.id, name: item.name, description: item.description, image_url: ("image_url" in item ? item.image_url : null) as string | null, price: Number(item.price), currency: item.currency })) : []),
             ]}
             allowOrders={allowOrders}
@@ -371,12 +383,19 @@ async function PublicCardContent({
             allowQuotes={allowQuotes}
             shopMode={isEcommerce}
             bookingLabel={bookingLabel}
-            bookingHint={String(bookingUi?.hint || moduleSettings.bookings?.confirmation_message || (isRealEstate ? "Choisir une date de visite" : isTraining ? "Demander une inscription à une formation" : isHealth ? "Choisir une date de consultation" : isHospitality ? "Choisir les dates de votre séjour" : "Choisir une date"))}
+            bookingHint={String(bookingUi?.hint || craftRules?.bookingHint || moduleSettings.bookings?.confirmation_message || (isRealEstate ? "Choisir une date de visite" : isTraining ? "Demander une inscription à une formation" : isHealth ? "Choisir une date de consultation" : isHospitality ? "Choisir les dates de votre séjour" : "Choisir une date"))}
             bookingDateMode={bookingUi?.dateMode ?? (isHospitality ? "stay" : "datetime")}
             bookingStartLabel={bookingUi?.startLabel}
             bookingEndLabel={bookingUi?.endLabel}
             stayRequiresItem={!(bookingUi?.dateMode === "stay" && !hasRoomCatalog)}
-            serviceMode={isBeauty}
+            serviceMode={isBeauty || Boolean(craftRules?.bookingRequiresItem)}
+            craft={craftRules ? {
+              rules: craftRules.rules,
+              orderLabel: craftRules.orderLabel, orderHint: craftRules.orderHint,
+              orderDateLabel: craftRules.orderDateLabel, orderLeadHours: LEAD_HOURS[craft as CraftSector].order, orderReceptionModes: craftRules.orderReceptionModes,
+              bookingLeadHours: LEAD_HOURS[craft as CraftSector].booking, bookingPlaceLabel: craftRules.bookingPlaceLabel,
+              quoteLabel: craftRules.quoteLabel, quoteHint: craftRules.quoteHint, quotePlaceholder: craftRules.quotePlaceholder,
+            } : null}
             rooms={(businessModuleCatalog ?? []).filter((item) => item.item_type === "room").map((item) => ({ id: item.id, name: item.name, price: Number(item.price), currency: item.currency, capacity: item.capacity }))}
             whatsappPhone={fields.whatsapp || card.phone || ""}
           />}
@@ -441,6 +460,7 @@ async function PublicCardContent({
             programs={(schoolPrograms ?? []) as any[]}
             adultTraining={isAdultTraining}
             quoteMode={isArtisan && allowQuotes}
+            catalogLabels={craftRules ? { title: craftRules.catalog.title.replace(/^Vos /, "Nos "), one: craftRules.catalog.kind.toLowerCase(), many: craftRules.catalog.kindPlural } : undefined}
             tradeHint={[card.job_title, activitySector, card.company_name].filter(Boolean).join(" ")}
             accent={moduleAccent}
             whatsappPhone={fields.whatsapp || card.phone || ""}

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { MediaImagePicker } from "@/components/dashboard/media-image-picker";
 import { RequestCard } from "@/components/dashboard/request-card";
 import { dateTimeLabel, dayLabel, greeting, whatsappLink, type RequestAction } from "@/lib/requests/format";
+import { CRAFT_RULES, detectCraftSector } from "@/lib/cards/sector-rules";
 import {
   createAvailabilityRule, createBusinessCatalogItem, updateBusinessCatalogItem, deleteBusinessCatalogItem, setBusinessCatalogItemVisibility, createGymPlan, updateGymPlan, setGymPlanVisibility, createSchoolProgram, updateSchoolProgram, setSchoolProgramVisibility,
   updateAppointmentStatus, updateGymRegistrationStatus, updateSchoolEnrollmentStatus,
@@ -34,7 +35,7 @@ export default async function BusinessModulesPage() {
   const canManage = ["organization_admin", "manager", "super_admin"].includes(String(membership.role));
   const { data: organization } = await supabase.from("organizations")
     .select("name,workspace_config").eq("id", organizationId).maybeSingle();
-  const config = (organization?.workspace_config ?? {}) as { version?: number; modules?: string[]; original_client_choices?: { activity_sector?: string } };
+  const config = (organization?.workspace_config ?? {}) as { version?: number; modules?: string[]; original_client_choices?: { activity_sector?: string; project_needs?: { selected?: string[] } } };
   const modules = Array.isArray(config.modules) ? config.modules : [];
   const enabled = (id: string) => !config.version || modules.includes(id);
   const canCatalog = enabled("service_catalog") || enabled("room_catalog");
@@ -44,7 +45,8 @@ export default async function BusinessModulesPage() {
   const canAvailability = enabled("availability_calendar");
   const sector = String(config.original_client_choices?.activity_sector ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
   const businessName = String(organization?.name ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-  const trade = catalogTrade(`${sector} ${businessName}`, modules);
+  const selectedNeeds = (config.original_client_choices?.project_needs?.selected ?? []).join(" ");
+  const trade = catalogTrade(`${sector} ${businessName} ${selectedNeeds}`, modules);
   const orgName = String(organization?.name ?? "");
   if (!canCatalog && !canAppointments && !canGym && !canSchool && !canAvailability) notFound();
 
@@ -175,11 +177,25 @@ type CatalogTrade = {
   showDuration: boolean; durationPlaceholder: string;
   showCapacity: boolean; capacityPlaceholder: string;
   zeroPrice: string; pricePrefix?: string;
+  /** Nom d'un élément du catalogue (Formule, Gâteau, Œuvre…). */
+  kindLabel?: string;
 };
 
 /** Vocabulaire et champs du catalogue selon le métier du client (mêmes règles que la carte publique). */
 function catalogTrade(sector: string, modules: string[]): CatalogTrade {
   const base = { showDuration: false, durationPlaceholder: "Durée (min)", showCapacity: false, capacityPlaceholder: "Capacité", zeroPrice: "Prix sur demande" };
+  // Photographe, pâtisserie, artiste, artisanat d'art : vocabulaire et règles de lib/cards/sector-rules.
+  const craft = detectCraftSector(sector);
+  if (craft) {
+    const c = CRAFT_RULES[craft].catalog;
+    return {
+      ...base, key: craft === "pastry" ? "food" : "generic", title: c.title, intro: c.intro,
+      types: [{ value: c.orderable ? "menu" : "service", label: c.itemLabel }],
+      namePlaceholder: c.namePlaceholder, pricePlaceholder: c.pricePrefix ? "À partir de" : "Prix", descriptionPlaceholder: c.descriptionPlaceholder,
+      photoLabel: c.photoLabel, addLabel: c.addLabel, empty: c.empty,
+      showDuration: c.showDuration, durationPlaceholder: c.durationPlaceholder, zeroPrice: c.zeroPrice, pricePrefix: c.pricePrefix, kindLabel: c.kind,
+    };
+  }
   if (/hotel|riad|ryad|dar diafa|dar d.?hotes|maison d.?hotes|chambres? d.?hotes|gite|hebergement|residence touristique|auberge|kasbah/.test(sector) || modules.includes("room_catalog")) return {
     ...base, key: "hospitality", title: "Vos chambres", intro: "Présentez chaque chambre ou suite avec sa photo, sa capacité et son prix par nuit. Vos clients les voient sur votre carte et peuvent réserver.",
     types: [{ value: "room", label: "Chambre / suite" }, { value: "service", label: "Service (hammam, dîner, transfert…)" }],
@@ -229,7 +245,7 @@ function catalogTrade(sector: string, modules: string[]): CatalogTrade {
 }
 
 function CatalogCard({ item, trade, canManage, organizationId }: { item: any; trade: CatalogTrade; canManage: boolean; organizationId: string }) {
-  const kind = item.item_type === "room" ? "Chambre" : item.item_type === "menu" ? "Plat" : trade.types.find((t) => t.value === "service")?.label.split(" (")[0] ?? "Prestation";
+  const kind = trade.kindLabel ?? (item.item_type === "room" ? "Chambre" : item.item_type === "menu" ? "Plat" : trade.types.find((t) => t.value === "service")?.label.split(" (")[0] ?? "Prestation");
   const price = Number(item.price) > 0 ? `${trade.pricePrefix ? trade.pricePrefix + " " : ""}${formatDH(item.price)}${item.item_type === "room" ? " / nuit" : ""}` : trade.zeroPrice;
   const meta = [kind, item.duration_minutes ? `${item.duration_minutes} min` : "", item.capacity ? `${item.capacity} pers.` : ""].filter(Boolean).join(" · ");
   return <article className={"flex gap-3 rounded-2xl border p-3 sm:p-4 " + (item.is_active ? "border-slate-200 bg-white" : "border-dashed border-slate-300 bg-slate-50")}>

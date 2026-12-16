@@ -7,6 +7,13 @@ import { onAccentColor } from "@/components/cards/public-card-ui";
 
 type RequestType = "order" | "booking" | "quote";
 type CatalogItem = { id: string; name: string; description?: string | null; image_url?: string | null; price: number; currency: string };
+export type CraftFormRules = {
+  rules: string[];
+  orderLabel?: string; orderHint?: string;
+  orderDateLabel?: string; orderLeadHours?: number; orderReceptionModes?: string[];
+  bookingLeadHours?: number; bookingPlaceLabel?: string;
+  quoteLabel: string; quoteHint: string; quotePlaceholder: string;
+};
 type Props = {
   cardSlug: string;
   accent?: string;
@@ -23,6 +30,8 @@ type Props = {
   stayRequiresItem?: boolean;
   serviceMode?: boolean;
   tableMode?: boolean;
+  /** Règles métier (photographe, pâtisserie, artiste, artisanat d'art) : voir lib/cards/sector-rules. */
+  craft?: CraftFormRules | null;
   whatsappPhone?: string;
   /** Chambres de l'établissement (catalogue des chambres) : choisies dans la fiche de séjour. */
   rooms?: { id: string; name: string; price: number; currency: string; capacity: number | null }[];
@@ -37,12 +46,12 @@ function RequestIcon({ type }: { type: RequestType }) {
   return <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[type]}</svg>;
 }
 
-export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", products, allowOrders, allowBookings, allowQuotes, shopMode = false, bookingLabel = "Réserver", bookingHint = "Choisir une date", bookingDateMode = "datetime", bookingStartLabel = "Date d'arrivée", bookingEndLabel = "Date de départ", stayRequiresItem = true, serviceMode = false, tableMode = false, whatsappPhone = "", rooms = [] }: Props) {
+export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", products, allowOrders, allowBookings, allowQuotes, shopMode = false, bookingLabel = "Réserver", bookingHint = "Choisir une date", bookingDateMode = "datetime", bookingStartLabel = "Date d'arrivée", bookingEndLabel = "Date de départ", stayRequiresItem = true, serviceMode = false, tableMode = false, craft = null, whatsappPhone = "", rooms = [] }: Props) {
   const types = useMemo(() => [
-    ...(allowOrders ? [{ id: "order" as const, label: "Commander", hint: "Passer une commande" }] : []),
+    ...(allowOrders ? [{ id: "order" as const, label: craft?.orderLabel ?? "Commander", hint: craft?.orderHint ?? "Passer une commande" }] : []),
     ...(allowBookings ? [{ id: "booking" as const, label: bookingLabel, hint: bookingHint }] : []),
-    ...(allowQuotes ? [{ id: "quote" as const, label: "Demander un devis", hint: "Décrire votre besoin" }] : []),
-  ], [allowOrders, allowBookings, allowQuotes]);
+    ...(allowQuotes ? [{ id: "quote" as const, label: craft?.quoteLabel ?? "Demander un devis", hint: craft?.quoteHint ?? "Décrire votre besoin" }] : []),
+  ], [allowOrders, allowBookings, allowQuotes, bookingLabel, bookingHint, craft]);
   const [type, setType] = useState<RequestType>(types[0]?.id ?? "quote");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -54,6 +63,8 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [selectedService, setSelectedService] = useState("");
   const [guests, setGuests] = useState("2");
+  const [reception, setReception] = useState(craft?.orderReceptionModes?.[0] ?? "");
+  const [place, setPlace] = useState("");
   const [selectedRoom, setSelectedRoom] = useState("");
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -62,11 +73,12 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
   // Un bouton ailleurs sur la carte (ex. « Demander un devis » sur un projet immobilier) ouvre la fiche déjà remplie.
   useEffect(() => {
     const onRequest = (event: Event) => {
-      const detail = (event as CustomEvent<{ type?: RequestType; message?: string; roomId?: string }>).detail ?? {};
+      const detail = (event as CustomEvent<{ type?: RequestType; message?: string; roomId?: string; addItemId?: string }>).detail ?? {};
       if (detail.roomId) setSelectedRoom(detail.roomId);
+      if (detail.addItemId) { const id = detail.addItemId; setQuantities((current) => ({ ...current, [id]: Math.min(20, (current[id] ?? 0) + 1) })); }
       const next = types.find((item) => item.id === detail.type)?.id ?? types[0]?.id;
       if (!next) return;
-      setType(next); setFeedback(null); setWhatsappUrl(""); setMessage(detail.message ?? ""); setOpen(true);
+      setType(next); setFeedback(null); setWhatsappUrl(""); if (!detail.addItemId) setMessage(detail.message ?? ""); setOpen(true);
     };
     // Lien « #devis » (bouton principal de la carte) : ouvre directement la demande de devis.
     const onHash = () => {
@@ -89,7 +101,10 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
   const selectedItems = roomMode && type === "booking" ? [] : serviceMode && type === "booking" ? (selectedService ? [{ product_id: selectedService, quantity: 1 }] : []) : Object.entries(quantities).filter(([, quantity]) => quantity > 0).map(([product_id, quantity]) => ({ product_id, quantity }));
 
   // Heure locale du visiteur (le champ datetime-local ne connaît pas l'UTC), au plus tôt dans 1 h.
-  const minBookingTime = new Date(Date.now() + 60 * 60 * 1000 - new Date().getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 16);
+  const minLocalTime = (hours: number) => new Date(Date.now() + hours * 60 * 60 * 1000 - new Date().getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 16);
+  const minBookingTime = minLocalTime(craft?.bookingLeadHours ?? 1);
+  const minOrderTime = minLocalTime(craft?.orderLeadHours ?? 1);
+  const orderNeedsDate = type === "order" && Boolean(craft?.orderDateLabel);
   const cartCount = Object.values(quantities).reduce((sum, quantity) => sum + quantity, 0);
   const cartTotal = products.reduce((sum, item) => sum + item.price * (quantities[item.id] ?? 0), 0);
   const cartCurrency = products.find((item) => (quantities[item.id] ?? 0) > 0)?.currency ?? products[0]?.currency ?? "MAD";
@@ -109,8 +124,8 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
           customer_name: name,
           customer_phone: phone,
           customer_email: email,
-          message: type === "booking" && bookingDateMode === "stay" ? [room ? "Chambre : " + room.name + (nights > 0 ? " (" + nights + " nuit" + (nights > 1 ? "s" : "") + ", ≈ " + formatPrice(nights * room.price, room.currency) + ")" : "") : "", message, bookingStartLabel + " : " + requestedAt, bookingEndLabel + " : " + checkoutDate].filter(Boolean).join("\n") : type === "booking" && tableMode ? ["Table pour " + guests + " personne" + (Number(guests) > 1 ? "s" : ""), message].filter(Boolean).join("\n") : message,
-          requested_at: type === "booking" ? (bookingDateMode === "stay" ? new Date(requestedAt + "T15:00:00").toISOString() : requestedAt) : null,
+          message: type === "booking" && bookingDateMode === "stay" ? [room ? "Chambre : " + room.name + (nights > 0 ? " (" + nights + " nuit" + (nights > 1 ? "s" : "") + ", ≈ " + formatPrice(nights * room.price, room.currency) + ")" : "") : "", message, bookingStartLabel + " : " + requestedAt, bookingEndLabel + " : " + checkoutDate].filter(Boolean).join("\n") : craft && type === "order" ? [reception ? "Réception : " + reception : "", message].filter(Boolean).join("\n") : craft && type === "booking" && place.trim() ? [(craft.bookingPlaceLabel ?? "Lieu") + " : " + place.trim(), message].filter(Boolean).join("\n") : type === "booking" && tableMode ? ["Table pour " + guests + " personne" + (Number(guests) > 1 ? "s" : ""), message].filter(Boolean).join("\n") : message,
+          requested_at: type === "booking" ? (bookingDateMode === "stay" ? new Date(requestedAt + "T15:00:00").toISOString() : requestedAt) : orderNeedsDate ? requestedAt : null,
           items: type === "quote" ? [] : selectedItems,
         },
       });
@@ -138,6 +153,8 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
       ] : type === "order" ? [
         "Bonjour, je viens de passer une commande depuis votre carte TouchCard.",
         ...orderLines,
+        orderNeedsDate && prettyDate ? (craft?.orderDateLabel ?? "Pour le") + " : " + prettyDate : "",
+        craft && reception ? "Réception : " + reception : "",
         cartCount > 0 ? "Total : " + formatPrice(cartTotal, cartCurrency) : "",
         "Nom : " + name,
         "Téléphone : " + phone,
@@ -145,20 +162,21 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
       ] : [
         "Bonjour, je souhaite confirmer une demande de rendez-vous.",
         chosenService ? "Prestation : " + chosenService.name + " (" + formatPrice(chosenService.price, chosenService.currency) + ")" : "",
-        requestedAt ? "Date et heure souhaitées : " + requestedAt.replace("T", " à ") : "",
+        requestedAt ? "Date et heure souhaitées : " + (prettyDate || requestedAt.replace("T", " à ")) : "",
+        craft && place.trim() ? (craft.bookingPlaceLabel ?? "Lieu") + " : " + place.trim() : "",
         "Nom : " + name,
         "Téléphone : " + phone,
         email ? "E-mail : " + email : "",
         message ? "Précisions : " + message : "",
       ]).filter(Boolean).join("\n");
-      const cleanWhatsApp = serviceMode || isTable || type === "order" ? whatsappPhone.replace(/[^+\d]/g, "").replace(/^\+/, "") : "";
+      const cleanWhatsApp = serviceMode || isTable || type === "order" || (Boolean(craft) && type === "booking") ? whatsappPhone.replace(/[^+\d]/g, "").replace(/^\+/, "") : "";
       const autoSent = data?.whatsapp_sent === true;
       const nextWhatsappUrl = cleanWhatsApp && !autoSent ? "https://wa.me/" + cleanWhatsApp + "?text=" + encodeURIComponent(whatsappMessage) : "";
       setWhatsappUrl(nextWhatsappUrl);
       // La commande est enregistrée ; on ouvre WhatsApp avec le récapitulatif (le bouton reste affiché en secours).
       if ((type === "order" || isTable) && nextWhatsappUrl) window.location.href = nextWhatsappUrl;
       setFeedback({ ok: true, text: autoSent ? (isTable ? "Réservation envoyée ✓ L’établissement l’a reçue sur WhatsApp et vous contactera pour la confirmer." : type === "order" ? "Commande envoyée ✓ L’établissement l’a reçue sur WhatsApp et vous contactera pour la confirmer." : "Demande envoyée ✓ L’établissement l’a reçue sur WhatsApp et vous contactera.") : isTable ? (cleanWhatsApp ? "Réservation enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Réservation envoyée ✓ L’établissement vous contactera pour la confirmer.") : type === "order" ? (cleanWhatsApp ? "Commande enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Commande envoyée ✓ L’établissement vous contactera pour la confirmer.") : cleanWhatsApp ? "Votre demande a été enregistrée. Terminez la confirmation avec WhatsApp." : "Votre demande a été enregistrée. Contactez directement l’établissement pour confirmer le rendez-vous." });
-      setName(""); setPhone(""); setEmail(""); setMessage(""); setRequestedAt(""); setCheckoutDate(""); setQuantities({}); setSelectedService(""); setSelectedRoom(""); setGuests("2");
+      setName(""); setPhone(""); setEmail(""); setMessage(""); setRequestedAt(""); setCheckoutDate(""); setQuantities({}); setSelectedService(""); setSelectedRoom(""); setGuests("2"); setPlace(""); setReception(craft?.orderReceptionModes?.[0] ?? "");
     } catch (error) {
       setFeedback({ ok: false, text: error instanceof Error ? error.message : "Une erreur est survenue." });
     } finally {
@@ -215,6 +233,7 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
         <div className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-[#E2E0D8] sm:hidden" />
         <div className="flex items-start justify-between gap-4"><div><h2 id="public-request-title" className="text-[19px] font-semibold tracking-[-0.02em]">{type === "order" ? "Ma commande" : activeLabel}</h2>{type !== "order" && <p className="mt-0.5 text-[13px] text-[#6F6B63]">Remplissez ces informations pour contacter l’établissement.</p>}</div><button type="button" onClick={() => setOpen(false)} disabled={loading} aria-label="Fermer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F4F3EE] text-lg">×</button></div>
         <form onSubmit={submit} className="mt-4 space-y-2.5">
+          {craft && craft.rules.length > 0 && <ul className="space-y-1 rounded-[16px] bg-[#F7FFD0] px-3.5 py-3 text-[12.5px] leading-[1.45] text-[#3D3A34] shadow-[inset_0_0_0_1.5px_#D7FF08]">{craft.rules.map((rule) => <li key={rule} className="flex gap-2"><span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#0A0703]" />{rule}</li>)}</ul>}
           {type === "order" && products.length > 0 && <div>
             <div className="grid gap-2.5">{/* Boutique : on revoit son panier. Menu (snack, restaurant) : tous les plats restent visibles pour en ajouter d'autres. */}
             {(shopMode && orderProducts.length ? orderProducts : products).map((product) => { const quantity = quantities[product.id] ?? 0; return <div key={product.id} className={"flex items-center gap-3 rounded-[16px] p-1.5 transition-colors " + (quantity > 0 && !shopMode ? "bg-[#F7FFD0] shadow-[inset_0_0_0_1.5px_#D7FF08]" : "")}>
@@ -224,21 +243,26 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
             </div>; })}</div>
             <div className="mt-4 flex justify-between border-t border-[#ECEBE6] pt-3.5 text-[18px] font-bold"><span>Total</span><span>{formatPrice(cartTotal, cartCurrency)}</span></div>
           </div>}
+          {type === "order" && craft && (craft.orderReceptionModes?.length || craft.orderDateLabel) && <div className="grid gap-2.5">
+            {craft.orderReceptionModes && craft.orderReceptionModes.length > 1 && <div role="radiogroup" aria-label="Mode de réception" className="grid grid-cols-2 gap-2">{craft.orderReceptionModes.map((mode) => <button key={mode} type="button" role="radio" aria-checked={reception === mode} onClick={() => setReception(mode)} className={"h-11 rounded-full text-[13px] font-semibold transition " + (reception === mode ? "bg-[#0A0703] text-white" : "bg-[#F4F3EE] text-[#0A0703]")}>{mode}</button>)}</div>}
+            {craft.orderDateLabel && <label className="block text-xs font-medium text-[#6F6B63]">{craft.orderDateLabel}<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={minOrderTime} className={input + " mt-1"}/></label>}
+          </div>}
           {type === "booking" && roomMode && <div className="space-y-1.5 rounded-[18px] bg-[#F4F3EE] p-2"><p className="px-1.5 pt-1 text-xs font-semibold text-[#3D3A34]">Choisissez votre chambre</p>
             {rooms.map((item) => <label key={item.id} className={"flex cursor-pointer items-center gap-3 rounded-[14px] border-2 bg-white p-2.5 transition " + (selectedRoom === item.id ? "border-[#0A0703]" : "border-transparent")}><input type="radio" name="selected_room" checked={selectedRoom === item.id} onChange={() => setSelectedRoom(item.id)} className="sr-only"/><span className="min-w-0 flex-1"><span className="block text-[13.5px] font-semibold">{item.name}</span>{item.capacity ? <span className="block text-xs text-[#6F6B63]">{item.capacity} personne{item.capacity > 1 ? "s" : ""}</span> : null}</span><span className="shrink-0 text-[13px] font-semibold">{formatPrice(item.price, item.currency)}<span className="font-normal text-[#6F6B63]"> / nuit</span></span><span className={"flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 " + (selectedRoom === item.id ? "border-[#0A0703] bg-[#D7FF08]" : "border-[#E2E0D8]")}>{selectedRoom === item.id && <span className="h-2 w-2 rounded-full bg-[#0A0703]" />}</span></label>)}
           </div>}
           {type === "booking" && tableMode && <div className="space-y-2.5"><label className="block text-xs font-medium text-[#6F6B63]">Date et heure souhaitées<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={minBookingTime} className={input + " mt-1"}/></label><label className="block text-xs font-medium text-[#6F6B63]">Nombre de personnes<select required value={guests} onChange={(event) => setGuests(event.target.value)} className={input + " mt-1"}>{Array.from({ length: 20 }, (_, i) => String(i + 1)).map((n) => <option key={n} value={n}>{n} personne{n === "1" ? "" : "s"}</option>)}</select></label></div>}
-          {type === "booking" && !roomMode && products.length > 0 && <div className="space-y-1.5 rounded-[18px] bg-[#F4F3EE] p-2"><p className="px-1.5 pt-1 text-xs font-semibold text-[#3D3A34]">{serviceMode ? "Choisissez votre prestation" : tableMode ? "Pré-commander des plats (facultatif)" : bookingDateMode === "stay" ? "Choisissez votre chambre" : "Choisissez une prestation (facultatif)"}</p>
+          {type === "booking" && !roomMode && products.length > 0 && <div className="space-y-1.5 rounded-[18px] bg-[#F4F3EE] p-2"><p className="px-1.5 pt-1 text-xs font-semibold text-[#3D3A34]">{serviceMode ? (craft ? "Choisissez votre formule" : "Choisissez votre prestation") : tableMode ? "Pré-commander des plats (facultatif)" : bookingDateMode === "stay" ? "Choisissez votre chambre" : "Choisissez une prestation (facultatif)"}</p>
             {products.map((product) => serviceMode ? <label key={product.id} className={"flex cursor-pointer items-center gap-3 rounded-[14px] border-2 bg-white p-2 transition " + (selectedService === product.id ? "border-[#0A0703]" : "border-transparent")}><input type="radio" name="selected_service" checked={selectedService === product.id} onChange={() => setSelectedService(product.id)} className="sr-only"/>{product.image_url ? <img src={product.image_url} alt="" className="h-12 w-12 shrink-0 rounded-[10px] object-cover"/> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#F4F3EE] text-[#B9B5AA]">✦</span>}<span className="min-w-0 flex-1"><span className="block text-[13.5px] font-semibold">{product.name}</span>{product.description && <span className="block line-clamp-1 text-xs text-[#6F6B63]">{product.description}</span>}</span><span className="shrink-0 text-[13px] font-semibold">{formatPrice(product.price, product.currency)}</span><span className={"flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 " + (selectedService === product.id ? "border-[#0A0703] bg-[#D7FF08]" : "border-[#E2E0D8]")}>{selectedService === product.id && <span className="h-2 w-2 rounded-full bg-[#0A0703]" />}</span></label> : <div key={product.id} className="flex items-center gap-3 rounded-[14px] bg-white p-2"><div className="min-w-0 flex-1 pl-1"><p className="truncate text-[13.5px] font-semibold">{product.name}</p><p className="text-xs text-[#6F6B63]">{formatPrice(product.price, product.currency)}</p></div>{stepper(product)}</div>)}
             {tableMode && cartCount > 0 && <div className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[13px]"><span className="text-[#6F6B63]">{cartCount} plat{cartCount > 1 ? "s" : ""}</span><strong className="text-[15px] font-semibold">{formatPrice(cartTotal, cartCurrency)}</strong></div>}
           </div>}
           {type === "booking" && !tableMode && (bookingDateMode === "stay" ? <div className="grid grid-cols-2 gap-2.5"><label className="block text-xs font-medium text-[#6F6B63]">{bookingStartLabel}<input required type="date" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label><label className="block text-xs font-medium text-[#6F6B63]">{bookingEndLabel}<input required type="date" value={checkoutDate} onChange={(event) => setCheckoutDate(event.target.value)} min={requestedAt || new Date().toISOString().slice(0, 10)} className={input + " mt-1"}/></label></div> : <label className="block text-xs font-medium text-[#6F6B63]">Date et heure souhaitées<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={minBookingTime} className={input + " mt-1"}/></label>)}
+          {type === "booking" && craft?.bookingPlaceLabel && <input maxLength={160} value={place} onChange={(event) => setPlace(event.target.value)} placeholder={craft.bookingPlaceLabel + " (ville, adresse)"} className={input}/>}
           {type === "booking" && roomMode && room && nights > 0 && <div className="flex items-center justify-between rounded-[14px] bg-[#F4F3EE] px-3.5 py-3 text-[13px]"><span className="text-[#6F6B63]">{nights} nuit{nights > 1 ? "s" : ""} × {formatPrice(room.price, room.currency)}</span><strong className="text-[15px] font-semibold">≈ {formatPrice(nights * room.price, room.currency)}</strong></div>}
           <input required minLength={2} maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Votre nom complet" autoComplete="name" className={input}/>
           <input required minLength={6} maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Téléphone" type="tel" autoComplete="tel" className={input}/>
           {type !== "order" && <input type="email" maxLength={254} required={type === "booking" && bookingDateMode === "stay"} value={email} onChange={(event) => setEmail(event.target.value)} placeholder={type === "booking" && bookingDateMode === "stay" ? "E-mail (obligatoire)" : "E-mail (facultatif)"} autoComplete="email" className={input}/>}
-          <textarea maxLength={2000} rows={type === "quote" ? 4 : 2} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={type === "quote" ? "Décrivez votre besoin pour recevoir un devis…" : type === "order" ? "Adresse de livraison, précisions…" : "Message ou précision (facultatif)"} className={input + " resize-none"}/>
-          <button type="submit" disabled={loading || (type === "order" && selectedItems.length === 0) || (type === "booking" && bookingDateMode === "stay" && (!requestedAt || !checkoutDate || checkoutDate <= requestedAt || (roomMode ? !selectedRoom : stayRequiresItem && selectedItems.length === 0))) || (serviceMode && type === "booking" && (!selectedService || !requestedAt))} className="flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40" style={{ backgroundColor: accent, color: onAccent }}>{type === "order" && hasWhatsApp && !loading && <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.4L3 21z" /></svg>}{loading ? "Envoi en cours…" : type === "order" ? (cartCount === 0 ? "Ajoutez au moins un article" : hasWhatsApp ? "Commander sur WhatsApp" : "Envoyer la commande") : type === "booking" ? (serviceMode ? "Envoyer ma demande de rendez-vous" : "Envoyer ma demande de réservation") : "Envoyer ma demande de devis"}</button>
+          <textarea maxLength={2000} rows={type === "quote" ? 4 : 2} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={type === "quote" ? (craft?.quotePlaceholder ?? "Décrivez votre besoin pour recevoir un devis…") : type === "order" ? (craft && !/livraison/i.test(reception) ? "Précisions (inscription, parfum, couleur…)" : "Adresse de livraison, précisions…") : "Message ou précision (facultatif)"} className={input + " resize-none"}/>
+          <button type="submit" disabled={loading || (type === "order" && selectedItems.length === 0) || (orderNeedsDate && !requestedAt) || (type === "booking" && bookingDateMode === "stay" && (!requestedAt || !checkoutDate || checkoutDate <= requestedAt || (roomMode ? !selectedRoom : stayRequiresItem && selectedItems.length === 0))) || (serviceMode && type === "booking" && (!selectedService || !requestedAt))} className="flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40" style={{ backgroundColor: accent, color: onAccent }}>{type === "order" && hasWhatsApp && !loading && <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.4L3 21z" /></svg>}{loading ? "Envoi en cours…" : type === "order" ? (cartCount === 0 ? "Ajoutez au moins un article" : hasWhatsApp ? "Commander sur WhatsApp" : "Envoyer la commande") : type === "booking" ? (serviceMode ? "Envoyer ma demande de rendez-vous" : "Envoyer ma demande de réservation") : "Envoyer ma demande de devis"}</button>
         </form>
         {feedback && <div role="status" className={"mt-3 rounded-[16px] p-3.5 text-[13.5px] " + (feedback.ok ? "bg-[#F4F3EE] text-[#0A0703]" : "bg-[#FDECEA] text-[#B42318]")}>{feedback.text}{whatsappUrl && <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-12 items-center justify-center gap-2 rounded-full bg-[#25D366] text-sm font-semibold text-white">{type === "order" ? "Envoyer le récapitulatif sur WhatsApp" : "Confirmer sur WhatsApp"} ↗</a>}</div>}
         <p className="mt-3 text-center text-[11px] leading-5 text-[#9A968C]">Une commande ou réservation n’est confirmée qu’après validation par l’établissement.</p>
