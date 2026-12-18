@@ -7,6 +7,8 @@ import { clientDestination } from "@/lib/auth/client-flow";
 import { AdminShell } from "@/components/dashboard/admin-shell";
 import { adminStatusKey, formatDh } from "@/lib/admin/request-status";
 import { getAdminSettings } from "@/lib/admin/settings";
+import { DEFAULT_RENEWAL_PRICE, subscriptionState } from "@/lib/subscription";
+import { SubscriptionBanner } from "@/components/dashboard/subscription-banner";
 import { ClientDashboardShell } from "@/components/dashboard/client-dashboard-shell";
 
 function DashboardLoading() {
@@ -61,6 +63,17 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
       orgId ? supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", orgId).then((r: { count: number | null }) => ({ count: r.count ?? 0 }), () => ({ count: 0 })) : zero,
       supabase.from("prospect_requests").select("card_type").eq("user_id", user.id).maybeSingle(),
     ]);
+    const { data: subscription } = orgId
+      ? await supabase.from("subscriptions").select("current_period_end").eq("organization_id", orgId).eq("plan_code", "espace").maybeSingle()
+        .then((r: { data: { current_period_end: string | null } | null }) => r, () => ({ data: null }))
+      : { data: null };
+    const subscriptionState_ = subscription?.current_period_end ? subscriptionState(subscription.current_period_end, null) : null;
+    let subscriptionBanner: React.ReactNode = null;
+    if (subscriptionState_ && subscriptionState_.key !== "ok") {
+      const { data: renewal } = await supabase.rpc("touchcard_renewal_price").then((r: { data: unknown }) => r, () => ({ data: null }));
+      const price = Number(renewal) > 0 ? Number(renewal) : DEFAULT_RENEWAL_PRICE;
+      subscriptionBanner = <SubscriptionBanner state={subscriptionState_} price={formatDh(price)} name={clientDisplayName} />;
+    }
     const badges = { orders: orders.count, quotes: quotes.count, appointments: appointments.count, health: health.count, rental: rental.count, gym: gym.count, school: school.count, contacts: contacts.count };
     const showBadges = preferences.notifications_enabled ?? true;
     return (
@@ -73,6 +86,7 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
         hasWorkspaceConfig={hasWorkspaceConfig}
         hiddenModules={hiddenModules}
         badges={showBadges ? badges : {}}
+        banner={subscriptionBanner}
         offer={String((offerRow as { data?: { card_type?: string } | null }).data?.card_type ?? "")}
       >
         {children}
@@ -80,10 +94,11 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
     );
   }
 
-  const [{ data: adminRequests }, { count: pendingDesigns }, settings] = await Promise.all([
+  const [{ data: adminRequests }, { count: pendingDesigns }, settings, { data: subscriptions }] = await Promise.all([
     supabase.from("prospect_requests").select("*"),
     supabase.from("card_design_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
     getAdminSettings(supabase),
+    supabase.from("subscriptions").select("current_period_end,reminders").eq("plan_code", "espace"),
   ]);
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
   const requests = (adminRequests ?? []) as { status: string; payment_status?: string | null; paid_at?: string | null; card_type: string; client_access_enabled?: boolean | null }[];
@@ -94,6 +109,8 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
     pendingDesigns: pendingDesigns ?? 0,
     monthRevenue: formatDh(paidThisMonth.reduce((sum, r) => sum + (settings.prices[r.card_type] ?? 0), 0)),
     monthPayments: paidThisMonth.length,
+    subscriptionReminders: ((subscriptions ?? []) as { current_period_end: string | null; reminders: Record<string, string> | null }[])
+      .filter((s) => s.current_period_end && subscriptionState(s.current_period_end, s.reminders).reminder).length,
   };
 
   return <AdminShell counts={counts} name={String(user.user_metadata.full_name || user.email || "")}>{children}</AdminShell>;

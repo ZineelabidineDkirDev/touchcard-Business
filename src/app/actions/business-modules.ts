@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { subscriptionState } from "@/lib/subscription";
 
 type ModuleContext = { supabase: Awaited<ReturnType<typeof createClient>>; organizationId: string; modules: string[] };
 
@@ -17,6 +18,10 @@ async function getModuleContext(required: string[], match: "all" | "any" = "all"
   const config = (organization?.workspace_config ?? {}) as { version?: number; modules?: string[] };
   const modules = Array.isArray(config.modules) ? config.modules : [];
   if (config.version && required.length && !(match === "any" ? required.some((id) => modules.includes(id)) : required.every((id) => modules.includes(id)))) return null;
+  // Abonnement expiré (après la grâce) : l'espace passe en lecture seule.
+  const { data: subscription } = await supabase.from("subscriptions").select("current_period_end")
+    .eq("organization_id", membership.organization_id).eq("plan_code", "espace").maybeSingle();
+  if (subscription?.current_period_end && subscriptionState(subscription.current_period_end, null).key === "expired") return null;
   return { supabase, organizationId: membership.organization_id, modules };
 }
 

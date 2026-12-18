@@ -19,7 +19,11 @@ async function publishedCard(slug:string){
  if(!/^[a-z0-9-]{2,100}$/i.test(slug)) return null;
  const supabase=await createClient();
  const {data:card}=await supabase.from("cards").select("id,organization_id,slug").eq("slug",slug).eq("is_published",true).maybeSingle();
- return card?{supabase,card}:null;
+ if(!card) return null;
+ // Abonnement annuel expiré après la grâce : plus de nouvelles demandes en ligne.
+ const {data:open}=await supabase.rpc("touchcard_public_business_open",{p_slug:slug});
+ if(open===false) return null;
+ return {supabase,card};
 }
 function casablancaLocalToIso(value:string){
  const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);

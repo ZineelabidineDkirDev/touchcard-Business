@@ -101,6 +101,16 @@ export function AdminPreferences({ settings, email, name, lastSignIn, notice }: 
                 );
               })}
             </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#ECEBE6] p-3.5">
+              <div className="min-w-0 flex-[1_1_220px]">
+                <div className="text-[15px] font-semibold">Renouvellement annuel de l’espace</div>
+                <p className="mt-0.5 text-[13px] text-[#6F6B63]">Cartes E-Business et Personnalisée, à partir de la 2e année.</p>
+              </div>
+              <label className="flex h-[46px] w-[150px] items-center gap-2 rounded-[14px] border-[1.5px] border-[#E2E0D8] px-3.5 focus-within:border-[#0A0703]">
+                <input name="renewal_price" type="number" min={1} step={1} required defaultValue={settings.renewalPrice} aria-label="Prix du renouvellement annuel" className="w-full min-w-0 flex-1 bg-transparent text-base font-semibold outline-none" />
+                <span className="whitespace-nowrap text-[13px] font-semibold text-[#6F6B63]">DH / an</span>
+              </label>
+            </div>
           </section>
         </div>
 

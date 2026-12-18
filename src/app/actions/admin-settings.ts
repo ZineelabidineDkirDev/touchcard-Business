@@ -26,6 +26,7 @@ export async function saveAdminPreferences(formData: FormData) {
     messageTemplate: String(formData.get("message_template") ?? "").trim().slice(0, 1000),
     prices,
     creationDelayHours: Number(formData.get("creation_delay")),
+    renewalPrice: Number(String(formData.get("renewal_price") ?? "").replace(/[^0-9]/g, "")),
   });
 
   const { error } = await supabase.from("platform_settings")

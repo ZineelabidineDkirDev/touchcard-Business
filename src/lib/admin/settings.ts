@@ -1,4 +1,5 @@
 import { CARD_PRICES } from "@/lib/admin/request-status";
+import { DEFAULT_RENEWAL_PRICE } from "@/lib/subscription";
 
 /** Réglages de l'espace admin (maquette « Préférences »), stockés dans public.platform_settings. */
 export type AdminSettings = {
@@ -8,6 +9,8 @@ export type AdminSettings = {
   messageTemplate: string;
   prices: Record<string, number>;
   creationDelayHours: number;
+  /** Renouvellement annuel de l'espace business (E-Business, Personnalisée), en DH. */
+  renewalPrice: number;
 };
 
 export const DEFAULT_MESSAGE =
@@ -20,6 +23,7 @@ export const DEFAULT_SETTINGS: AdminSettings = {
   messageTemplate: DEFAULT_MESSAGE,
   prices: { ...CARD_PRICES },
   creationDelayHours: 48,
+  renewalPrice: DEFAULT_RENEWAL_PRICE,
 };
 
 export const REMIND_OPTIONS = [24, 48, 72, 0];
@@ -41,6 +45,7 @@ export function normalizeSettings(raw: unknown): AdminSettings {
     messageTemplate: typeof s.messageTemplate === "string" && s.messageTemplate.trim() ? s.messageTemplate : DEFAULT_MESSAGE,
     prices,
     creationDelayHours: DELAY_OPTIONS.includes(Number(s.creationDelayHours)) ? Number(s.creationDelayHours) : DEFAULT_SETTINGS.creationDelayHours,
+    renewalPrice: Number(s.renewalPrice) > 0 && Number(s.renewalPrice) < 100_000 ? Math.round(Number(s.renewalPrice)) : DEFAULT_RENEWAL_PRICE,
   };
 }
 

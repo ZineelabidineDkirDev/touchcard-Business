@@ -123,6 +123,9 @@ async function PublicCardContent({
   const craft: CraftSector | null = (["photographer", "pastry", "artist", "musician", "crafts"] as const).find((id) => selectedIds.includes(id))
     ?? detectCraftSector(activitySector, card.job_title, card.company_name);
   const craftRules = craft ? CRAFT_RULES[craft] : null;
+  // Abonnement annuel expiré (après 15 jours de grâce) : la carte reste visible, mais plus de commandes / réservations / devis.
+  const { data: businessOpenRaw } = await supabase.rpc("touchcard_public_business_open", { p_slug: card.slug });
+  const businessOpen = businessOpenRaw !== false;
   // Un photographe qui a choisi sa formule métier (réservations / devis) n'est plus un simple portfolio.
   const isCreativeProfile = /designer|design graphique|graphiste|photographe|photography/.test(activitySector)
     && !(craft === "photographer" && (modules.includes("bookings") || modules.includes("quote_requests")));
@@ -157,9 +160,9 @@ async function PublicCardContent({
   const visibilitySettings = (card.public_settings ?? {}) as Record<string, boolean>;
   const galleryEnabled = isCreativeProfile || !workspaceConfig.version || moduleEnabled("gallery");
   // Immobilier : on ne « commande » pas un bien. Le bouton Commander reste réservé aux vraies boutiques.
-  const allowOrders = !isCreativeProfile && template !== "contact" && !(isRealEstate && !isEcommerce) && (workspaceConfig.version ? moduleEnabled("orders") : template === "e-business" && isEcommerce && moduleEnabled("orders")) && visibilitySettings.show_orders !== false && (craftRules ? craftRules.allowOrders : true);
-  const allowBookings = !isCreativeProfile && template !== "contact" && (moduleEnabled("bookings") || (!workspaceConfig.version && isBeauty)) && visibilitySettings.show_bookings !== false && (craftRules ? craftRules.allowBookings : true);
-  const allowQuotes = !isCreativeProfile && template !== "contact" && moduleEnabled("quote_requests") && visibilitySettings.show_quotes !== false;
+  const allowOrders = businessOpen && !isCreativeProfile && template !== "contact" && !(isRealEstate && !isEcommerce) && (workspaceConfig.version ? moduleEnabled("orders") : template === "e-business" && isEcommerce && moduleEnabled("orders")) && visibilitySettings.show_orders !== false && (craftRules ? craftRules.allowOrders : true);
+  const allowBookings = businessOpen && !isCreativeProfile && template !== "contact" && (moduleEnabled("bookings") || (!workspaceConfig.version && isBeauty)) && visibilitySettings.show_bookings !== false && (craftRules ? craftRules.allowBookings : true);
+  const allowQuotes = businessOpen && !isCreativeProfile && template !== "contact" && moduleEnabled("quote_requests") && visibilitySettings.show_quotes !== false;
   const { data: catalogItems } = showCatalog
     ? await supabase.from("products").select("id,name,description,price,currency,image_url")
       .eq("organization_id", card.organization_id).eq("is_active", true).order("created_at", { ascending: false }).limit(24)
@@ -276,7 +279,7 @@ async function PublicCardContent({
   const showPhone = settings.show_phone !== false && Boolean(card.phone);
   const showEmail = settings.show_email !== false && Boolean(card.email);
   const showWebsite = settings.show_website !== false && Boolean(card.website);
-  const showRequests = !isCreativeProfile && settings.show_request_forms !== false && (allowOrders || allowBookings || allowQuotes || (isEcommerce && showCatalog) || (hasRoomCatalog && allowBookings));
+  const showRequests = businessOpen && !isCreativeProfile && settings.show_request_forms !== false && (allowOrders || allowBookings || allowQuotes || (isEcommerce && showCatalog) || (hasRoomCatalog && allowBookings));
   const bookingLabel = String(bookingUi?.label || craftRules?.bookingLabel || moduleSettings.bookings?.section_title || (isRealEstate ? "Planifier une visite" : isTraining ? "S'inscrire" : isHealth ? "Prendre rendez-vous" : isHospitality ? "Réserver une chambre" : isRestaurant ? "Réserver une table" : isBeauty || isBarber ? "Prendre rendez-vous" : "Réserver"));
   const realEstateProjects = isRealEstate && settings.show_catalog !== false && showCatalog ? (catalogItems ?? []) : [];
   const hasRooms = (businessModuleCatalog ?? []).some((item) => item.item_type === "room");

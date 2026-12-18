@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { MenuToggle } from "@/components/dashboard/menu-toggle";
 import { signOut } from "@/app/actions/auth";
 
-export type AdminShellCounts = { newRequests: number; pendingPayments: number; pendingDesigns: number; monthRevenue: string; monthPayments: number };
+export type AdminShellCounts = { newRequests: number; pendingPayments: number; pendingDesigns: number; monthRevenue: string; monthPayments: number; subscriptionReminders?: number };
 
 const LOGO = "/brand/touchcard-mark-dark.svg";
 
@@ -20,6 +20,7 @@ export function AdminShell({ counts, name, children }: { counts: AdminShellCount
     { label: "Statistiques", href: "/dashboard/admin", on: pathname === "/dashboard/admin" },
     { label: "Demandes clients", href: "/dashboard/prospects", badge: counts.newRequests, on: pathname.startsWith("/dashboard/prospects") },
     { label: "Paiements", href: "/dashboard/payments", badge: counts.pendingPayments, on: pathname.startsWith("/dashboard/payments") },
+    { label: "Abonnements", href: "/dashboard/subscriptions", badge: counts.subscriptionReminders, on: pathname.startsWith("/dashboard/subscriptions") },
     { label: "Portefeuille clients", href: "/dashboard/cards", on: pathname.startsWith("/dashboard/cards") },
     { label: "Validation des designs", href: "/dashboard/designs", badge: counts.pendingDesigns, on: pathname.startsWith("/dashboard/designs") },
     { label: "Préférences", href: "/dashboard/settings", on: pathname.startsWith("/dashboard/settings") },

@@ -50,7 +50,7 @@ const fr = {
   },
   pricing: {
     title: "Choisissez la carte qui vous ressemble.",
-    intro: "Un paiement unique par carte. Le profil digital et l’espace client sont inclus.",
+    intro: "La carte se paie une fois, profil digital inclus. Pour E-Business et Personnalisée, l’espace business est inclus la 1re année, puis 299 DH par an.",
     compare: "Comparer les offres", ttc: "Prix TTC, hors livraison.", popular: "Populaire", choose: "Choisir",
     included: "Inclus", notIncluded: "Non inclus",
     plans: [
@@ -71,7 +71,7 @@ const fr = {
       ["Puis-je gérer plusieurs collaborateurs ?", "Oui. L’espace entreprise centralise les profils et les accès des membres de votre organisation."],
       ["Puis-je modifier mes informations après création ?", "Oui. Vos informations se gèrent depuis votre espace et se mettent à jour sans changer de carte."],
       ["Les cartes NFC sont-elles incluses ?", "Chaque offre comprend le modèle de carte et les fonctionnalités indiquées dans les tarifs. Les options et la livraison sont confirmées avant la commande."],
-      ["Quels sont les tarifs ?", "149 DH pour Contact, 199 DH pour Avis Google, 399 DH pour E-Business et 499 DH pour Personnalisée, hors livraison et options."],
+      ["Quels sont les tarifs ?", "149 DH pour Contact, 199 DH pour Avis Google, 399 DH pour E-Business et 499 DH pour Personnalisée, hors livraison et options. Pour E-Business et Personnalisée, l’espace business est inclus la 1re année, puis 299 DH par an."],
     ] as [string, string][],
   },
   cta: { title: "Votre prochain contact commence ici.", desc: "Une identité qui vous ressemble. Un partage sans friction. Des relations professionnelles qui durent.", pricing: "Voir les tarifs" },
@@ -133,7 +133,7 @@ const en: LandingCopy = {
   },
   pricing: {
     title: "Choose the card that fits you.",
-    intro: "One payment per card. The digital profile and client workspace are included.",
+    intro: "Each card is paid once, digital profile included. For E-Business and Custom, the business space is included the first year, then 299 DH per year.",
     compare: "Compare plans", ttc: "Prices incl. tax, excluding delivery.", popular: "Popular", choose: "Choose",
     included: "Included", notIncluded: "Not included",
     plans: [
@@ -154,7 +154,7 @@ const en: LandingCopy = {
       ["Can I manage several colleagues?", "Yes. The company workspace centralizes your members’ profiles and access."],
       ["Can I edit my information later?", "Yes. You manage your information from your workspace and it updates without changing cards."],
       ["Are NFC cards included?", "Each plan includes the card model and the features shown in the pricing. Options and delivery are confirmed before ordering."],
-      ["How much does it cost?", "149 DH for Contact, 199 DH for Google Review, 399 DH for E-Business and 499 DH for Custom, excluding delivery and options."],
+      ["How much does it cost?", "149 DH for Contact, 199 DH for Google Review, 399 DH for E-Business and 499 DH for Custom, excluding delivery and options. For E-Business and Custom, the business space is included the first year, then 299 DH per year."],
     ],
   },
   cta: { title: "Your next contact starts here.", desc: "An identity that looks like you. Effortless sharing. Professional relationships that last.", pricing: "See pricing" },

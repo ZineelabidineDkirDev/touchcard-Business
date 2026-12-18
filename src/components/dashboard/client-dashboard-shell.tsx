@@ -21,9 +21,10 @@ type Props = {
   hiddenModules: string[];
   badges: Partial<Record<string, number>>;
   offer: string;
+  banner?: ReactNode;
 };
 
-export function ClientDashboardShell({ children, clientDisplayName, fullName, email, notificationsEnabled, enabledModules, hasWorkspaceConfig, hiddenModules, badges, offer }: Props) {
+export function ClientDashboardShell({ children, clientDisplayName, fullName, email, notificationsEnabled, enabledModules, hasWorkspaceConfig, hiddenModules, badges, offer, banner }: Props) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const nav = clientNav(enabledModules, hasWorkspaceConfig, hiddenModules);
@@ -77,7 +78,7 @@ export function ClientDashboardShell({ children, clientDisplayName, fullName, em
             <UserMenu initials={initials} name={name} email={email} />
           </div>
         </header>
-        <main className="min-w-0 px-4 pb-12 pt-2 sm:px-[clamp(16px,3vw,36px)]">{children}</main>
+        <main className="min-w-0 px-4 pb-12 pt-2 sm:px-[clamp(16px,3vw,36px)]">{banner}{children}</main>
       </div>
     </div>
   );

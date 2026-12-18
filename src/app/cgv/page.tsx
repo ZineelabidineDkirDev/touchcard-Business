@@ -3,6 +3,9 @@ import { A, Bullets, Callout, InfoRows, LegalPage } from "@/components/legal/leg
 import { CARD_LABELS, CARD_PRICES, formatDh } from "@/lib/admin/request-status";
 import { DEFAULT_SETTINGS, delayLabel } from "@/lib/admin/settings";
 import { LEGAL, whatsappDisplay } from "@/lib/legal";
+import { DEFAULT_RENEWAL_PRICE, GRACE_DAYS } from "@/lib/subscription";
+
+const renewal = formatDh(DEFAULT_RENEWAL_PRICE);
 
 export const metadata: Metadata = {
   title: "Conditions générales de vente",
@@ -27,7 +30,8 @@ export default function CgvPage() {
       title="Conditions générales de vente"
       intro="Ce que vous achetez, à quel prix, comment se passent le paiement, la création de votre espace, la livraison de la carte et le remboursement."
       summary={[
-        "Paiement unique par carte, prix TTC, livraison en plus selon la ville.",
+        "Carte payée une fois, prix TTC, livraison en plus selon la ville.",
+        `Espace business (E-Business, Personnalisée) : 1re année incluse, puis ${renewal} TTC par an.`,
         `Votre espace est créé sous ${creation} après réception du paiement.`,
         `La carte NFC est fabriquée et livrée en ${LEGAL.deliveryDelay} en moyenne.`,
         "Remboursement intégral tant que la fabrication n’a pas commencé ; carte défectueuse remplacée gratuitement.",
@@ -51,7 +55,8 @@ export default function CgvPage() {
               "Les prix sont indiqués en dirhams, toutes taxes comprises, pour une carte.",
               "Les frais de livraison et les options (cartes supplémentaires, finition particulière, design sur mesure avancé) s’ajoutent et vous sont indiqués avant le paiement.",
               "Le prix applicable est celui confirmé dans le récapitulatif envoyé avec votre numéro de demande (TC-…).",
-              "Le profil digital et l’espace client sont inclus dans le prix, sans abonnement.",
+              "Cartes E-Contact et Avis Google : le profil digital est inclus dans le prix, sans abonnement.",
+              `Cartes E-Business et Personnalisée : l’espace business (catalogue, commandes, réservations, devis) est inclus la première année, puis renouvelable chaque année au prix de ${renewal} TTC.`,
             ]} />
           </>,
         },
@@ -102,7 +107,16 @@ export default function CgvPage() {
         {
           id: "service", title: "Durée et disponibilité du service",
           body: <>
-            <p>Le profil digital et l’espace client restent accessibles sans abonnement tant que le service TouchCard Business est exploité. En cas d’arrêt du service, vous êtes prévenu au moins 3 mois à l’avance et pouvez récupérer vos informations.</p>
+            <p>Cartes E-Contact et Avis Google : le profil digital reste accessible sans abonnement tant que le service TouchCard Business est exploité.</p>
+            <p>Cartes E-Business et Personnalisée : l’espace business fonctionne par abonnement annuel ({renewal} TTC par an, première année incluse dans le prix de la carte).</p>
+            <Bullets items={[
+              "Nous vous prévenons par WhatsApp 30 jours, 7 jours avant et le jour de l’échéance.",
+              `Sans renouvellement, vous disposez de ${GRACE_DAYS} jours de grâce. Ensuite, les commandes, réservations et demandes de devis en ligne sont suspendues et l’espace passe en lecture seule.`,
+              "Votre carte de contact (coordonnées, WhatsApp, enregistrement du contact) reste toujours visible, et vos données sont conservées.",
+              "Tout est réactivé dès réception du paiement du renouvellement.",
+              "Clients ayant acheté leur carte avant le 18 décembre 2026 : première échéance un an après la date de leur paiement.",
+            ]} />
+            <p>En cas d’arrêt du service, vous êtes prévenu au moins 3 mois à l’avance et pouvez récupérer vos informations.</p>
             <p>Nous pouvons faire évoluer les fonctionnalités. Une fonctionnalité incluse dans l’offre achetée n’est pas retirée sans solution équivalente.</p>
           </>,
         },

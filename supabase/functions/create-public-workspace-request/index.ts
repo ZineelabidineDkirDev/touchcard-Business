@@ -141,6 +141,13 @@ Deno.serve(async (req: Request) => {
       .eq("slug", cardSlug).eq("is_published", true).maybeSingle();
     if (cardError || !card) return json({ error: "Cette carte n'est pas disponible." }, 404);
 
+    // Abonnement annuel de l'espace expiré depuis plus de 15 jours : plus de commandes / réservations / devis.
+    const { data: subscription } = await admin.from("subscriptions").select("current_period_end")
+      .eq("organization_id", card.organization_id).eq("plan_code", "espace").maybeSingle();
+    if (subscription?.current_period_end && new Date(subscription.current_period_end).getTime() + 15 * 86_400_000 < Date.now()) {
+      return json({ error: "Les demandes en ligne de cet établissement sont momentanément suspendues. Contactez-le directement par téléphone ou WhatsApp." }, 403);
+    }
+
     const { data: organization, error: organizationError } = await admin.from("organizations")
       .select("workspace_config").eq("id", card.organization_id).maybeSingle();
     if (organizationError || !organization) return json({ error: "Espace client introuvable." }, 404);

@@ -25,7 +25,7 @@ export const LEGAL = {
   database: { name: "Supabase Inc.", detail: "base de données et authentification", site: "https://supabase.com" },
   /** Délai indicatif de fabrication et de livraison de la carte physique, après paiement. */
   deliveryDelay: "3 à 5 jours ouvrés",
-  updatedAt: "12 décembre 2026",
+  updatedAt: "18 décembre 2026",
 };
 
 export const LEGAL_PAGES = [
