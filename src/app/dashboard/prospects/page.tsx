@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
 import { getServiceChoice, getServiceChoices } from "@/lib/cards/service-choice-registry";
-import { adminStatusKey, CARD_LABELS, formatDh } from "@/lib/admin/request-status";
+import { adminStatusKey, CARD_LABELS, cardQuantity, formatDh, orderAmount } from "@/lib/admin/request-status";
 import { getAdminSettings } from "@/lib/admin/settings";
 import { AdminRequests, type AdminRequestRow } from "@/components/dashboard/admin-requests";
 
@@ -16,7 +16,7 @@ type ProspectRecord = {
   id: string; user_id: string | null; full_name: string; city: string | null; email: string; phone: string; card_type: string;
   activity_sector: string | null; project_needs: { selected?: string[] } | null; customization_requested: boolean | null; brand_name: string | null;
   status: string; admin_notes: string | null; password_initialized: boolean | null; client_access_enabled: boolean | null; created_at: string;
-  payment_status?: string | null;
+  payment_status?: string | null; quantity?: number | null;
 };
 
 function relativeDate(iso: string, now: Date) {
@@ -64,11 +64,12 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
   const rows: AdminRequestRow[] = ((prospects ?? []) as ProspectRecord[]).map((p) => {
     const selected = Array.isArray(p.project_needs?.selected) ? p.project_needs.selected : [];
     const choice = selected[0] ? getServiceChoice(selected[0]) : null;
+    const qty = cardQuantity(p);
     const card = CARD_LABELS[p.card_type] ?? p.card_type;
     const hasModule = p.card_type === "e-business" || p.card_type === "service";
     return {
       id: p.id, ref: `TC-${p.id.slice(0, 8).toUpperCase()}`, name: p.full_name, brand: p.brand_name ?? "", city: p.city ?? "",
-      cardType: p.card_type, card, price: settings.prices[p.card_type] ? formatDh(settings.prices[p.card_type]) : "—", sector: p.activity_sector ?? "—",
+      cardType: p.card_type, card: qty > 1 ? `${card} × ${qty}` : card, price: settings.prices[p.card_type] ? formatDh(orderAmount(settings.prices[p.card_type], qty)) : "—", sector: p.activity_sector ?? "—",
       key: adminStatusKey(p), when: relativeDate(p.created_at, now), email: p.email, phone: p.phone, custom: Boolean(p.customization_requested),
       formula: hasModule ? choice?.label ?? "À définir" : `Non applicable — ${card}`,
       module: hasModule ? (choice ? choice.description.replace(/\.$/, "") : "Prestations et demandes de devis") : `Aucun (offre ${card})`,

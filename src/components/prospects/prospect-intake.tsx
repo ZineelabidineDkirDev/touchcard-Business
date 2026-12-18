@@ -12,12 +12,12 @@ import { getServiceChoices, getServiceChoice, recommendedServiceIds } from "@/li
 import { EASE } from "@/components/ui/motion";
 import { ARTISAN_TRADES } from "@/lib/cards/artisan-trades";
 import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
+import { CARD_PRICES, EXTRA_CARD_PRICE, MAX_CARDS, formatDh, orderAmount } from "@/lib/admin/request-status";
 
 /* Les secteurs restent en français : ce sont les valeurs enregistrées et lues par l'admin. */
 const SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "Musicien & DJ", "Consulting", "Artisanat", "Services", "E-commerce", "Marketing", "Autre"];
 const BUSINESS_SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "Musicien & DJ", "E-commerce", "Artisanat", "Services"];
 const CARD_IDS = ["service", "google-review", "contact", "e-business"] as const;
-const PRICES: Record<string, string> = { contact: "149 DH", "google-review": "199 DH", "e-business": "399 DH", service: "499 DH" };
 const PLATFORMS = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube", "WhatsApp", "Site web", "CV / Portfolio", "Autre"];
 const LOGO = "/brand/touchcard-mark.svg";
 const LOGO_DARK = "/brand/touchcard-mark-dark.svg";
@@ -34,7 +34,7 @@ const LEGACY_DRAFT_KEY = "touchcard-prospect-draft-v2";
 
 const empty: ProspectInput = {
   fullName: "", city: "", sector: "", sectorOther: "", trade: "", email: "", phone: "",
-  cardType: "", reason: "", customRequested: false, brandName: "", logoUrl: "",
+  cardType: "", quantity: 1, reason: "", customRequested: false, brandName: "", logoUrl: "",
   businessAddress: "", businessPhone: "", socialLinks: [{ platform: "Instagram", url: "" }],
   projectNeeds: [], reservationMode: "", reservationChannels: [], managementNeeds: [],
 };
@@ -266,10 +266,13 @@ export function ProspectIntake() {
   const pct = done ? 100 : Math.round(((active + 1) / visible.length) * 100);
   const question = step <= 4 ? c.q[step] : step === 5 ? (svc ? c.q[5] : c.q[6]) : c.q[step + 1];
   const chosen = form.cardType ? c.cards[form.cardType] : null;
+  const qty = Math.min(MAX_CARDS, Math.max(1, Math.round(Number(form.quantity ?? 1)) || 1));
+  const priceOf = (id: string) => (CARD_PRICES[id] ? formatDh(CARD_PRICES[id]) : "");
+  const totalPrice = CARD_PRICES[form.cardType] ? formatDh(orderAmount(CARD_PRICES[form.cardType], qty)) : "";
   const sectorShown = form.sector === "Autre" ? form.sectorOther || "Autre" : form.sector === "Artisan & dépannage" && form.trade ? form.sector + " · " + form.trade : form.sector || "—";
   const shortRef = submittedRequestId ? `TC-${submittedRequestId.slice(0, 8).toUpperCase()}` : "";
   const waNumber = WHATSAPP_NUMBER;
-  const waText = c.sent.waMsg(`${shortRef} (${submittedRequestId})`, chosen ? `${c.sent.card} ${chosen.title}, ${PRICES[form.cardType]}` : "", form.fullName.trim());
+  const waText = c.sent.waMsg(`${shortRef} (${submittedRequestId})`, chosen ? `${c.sent.card} ${chosen.title}${qty > 1 ? ` × ${qty}` : ""}, ${totalPrice}` : "", form.fullName.trim());
   const waHref = `https://wa.me/${waNumber}?text=${encodeURIComponent(waText)}`;
   const nextLocale = (locale === "fr" ? "en" : locale === "en" ? "ar" : "fr") as DemandeLocale;
   const dir = locale === "ar" ? "rtl" : "ltr";
@@ -282,8 +285,9 @@ export function ProspectIntake() {
     [c.review.links, form.socialLinks.filter((k) => k.url.trim()).map((k) => `${k.platform} : ${k.url}`).join(" · ") || c.review.none],
     [c.review.brand, form.brandName || (form.cardType === "contact" ? form.fullName : "")],
     [c.review.card, chosen?.title ?? ""],
+    [c.qty.review, String(qty)],
     ...(!svc ? [[c.review.address, form.businessAddress] as [string, string]] : []),
-    [c.review.price, PRICES[form.cardType] ?? c.toConfirm],
+    [c.review.price, totalPrice || c.toConfirm],
     [c.review.formula, getServiceChoice(form.projectNeeds[0])?.label || form.projectNeeds[0] || (form.cardType === "contact" ? c.review.naContact : form.cardType === "google-review" ? c.review.naGoogle : c.review.notSelected)],
     [c.review.custom, form.customRequested ? c.review.yes : c.review.no],
     ...(form.customRequested ? [[c.review.logo, logoName || c.review.noLogo] as [string, string], ...(form.cardType !== "contact" ? [[c.review.proPhone, form.businessPhone] as [string, string]] : [])] : []),
@@ -384,7 +388,7 @@ export function ProspectIntake() {
                   </div>
                 </motion.div>
               </motion.div>
-              <div className="mt-5 flex items-baseline justify-between border-t border-white/12 pt-4"><span className="text-sm text-white/60">{c.indicative}</span><span className="text-[26px] font-semibold tracking-[-0.02em]">{PRICES[form.cardType] ?? c.toConfirm}</span></div>
+              <div className="mt-5 flex items-baseline justify-between border-t border-white/12 pt-4"><span className="text-sm text-white/60">{c.indicative}</span><span className="text-[26px] font-semibold tracking-[-0.02em]">{totalPrice || c.toConfirm}</span></div>
             </div>
           </aside>
 
@@ -430,7 +434,7 @@ export function ProspectIntake() {
                             <motion.button key={id} type="button" role="radio" aria-checked={on} onClick={() => selectCard(id)} whileHover={reduce ? undefined : { y: -3 }}
                               className={`relative rounded-[22px] p-3.5 text-start transition-[border-color,box-shadow] hover:shadow-[0_18px_36px_-24px_rgba(10,7,3,.4)] ${on ? "border-2 border-[#0A0703] bg-[#FBFFE6]" : "border-[1.5px] border-[#ECEBE6] bg-white"}`}>
                               <MiniCard id={id} title={meta.title} finish={meta.finish} stars={c.stars} />
-                              <div className="mt-3.5 flex items-baseline justify-between gap-2"><span className="text-lg font-semibold">{meta.title}</span><span className="whitespace-nowrap text-[15px] font-semibold">{PRICES[id]}</span></div>
+                              <div className="mt-3.5 flex items-baseline justify-between gap-2"><span className="text-lg font-semibold">{meta.title}</span><span className="whitespace-nowrap text-[15px] font-semibold">{priceOf(id)}</span></div>
                               <div className="mt-1 text-sm leading-[1.5] text-[#5E5A52]">{meta.desc}</div>
                               <AnimatePresence>
                                 {on && <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} aria-label={c.selected} className="absolute -end-2 -top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-white bg-[#0A0703] text-[#D7FF08]"><I d={CHECK} className="h-[15px] w-[15px]" /></motion.span>}
@@ -439,6 +443,23 @@ export function ProspectIntake() {
                           );
                         })}
                       </div>
+                      {form.cardType && (
+                        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border-[1.5px] border-[#ECEBE6] bg-white p-4">
+                          <div className="min-w-0 flex-[1_1_220px]">
+                            <div id="f-qty-label" className="text-[15px] font-semibold">{c.qty.label}</div>
+                            <p className="mt-1 text-sm leading-[1.5] text-[#5E5A52]">{c.qty.hint(EXTRA_CARD_PRICE)}</p>
+                            {qty >= MAX_CARDS && <p className="mt-1 text-sm leading-[1.5] text-[#0135B4]">{c.qty.more}</p>}
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div role="group" aria-labelledby="f-qty-label" className="flex items-center rounded-full border-[1.5px] border-[#E2E0D8] p-1" dir="ltr">
+                              <button type="button" onClick={() => update("quantity", Math.max(1, qty - 1))} disabled={qty <= 1} aria-label={c.qty.less} className="inline-flex h-10 w-10 items-center justify-center rounded-full text-xl font-semibold transition hover:bg-[#F4F3EE] disabled:opacity-30">−</button>
+                              <output aria-live="polite" className="w-9 text-center text-lg font-semibold tabular-nums">{qty}</output>
+                              <button type="button" onClick={() => update("quantity", Math.min(MAX_CARDS, qty + 1))} disabled={qty >= MAX_CARDS} aria-label={c.qty.plus} className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#0A0703] text-xl font-semibold text-white transition hover:bg-[#2A241C] disabled:opacity-30">+</button>
+                            </div>
+                            <div className="min-w-[92px] text-end"><div className="whitespace-nowrap text-lg font-semibold">{totalPrice}</div>{qty > 1 && <div className="text-xs text-[#6F6B63]">{c.qty.cards(qty)}</div>}</div>
+                          </div>
+                        </div>
+                      )}
                       <div>
                         <label htmlFor="f-why" className="mb-2 block text-[15px] font-semibold">{c.why}</label>
                         <textarea id="f-why" rows={3} value={form.reason} onChange={(e) => update("reason", e.target.value)} placeholder={c.whyPh} className={`${field} h-auto resize-y py-3.5`} />
@@ -605,7 +626,7 @@ export function ProspectIntake() {
                   <div className="relative mt-4 overflow-hidden rounded-3xl bg-[#0A0703] p-5 text-white sm:p-6">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div><div className="text-xs font-semibold tracking-[.16em] text-[#D7FF08]">{c.sent.payKicker}</div><h3 className="mt-2 text-[22px] font-semibold tracking-[-0.02em]">{c.sent.payTitle}</h3></div>
-                      <div className="text-end"><div className="text-[13px] text-white/60">{chosen ? `${c.sent.card} ${chosen.title}` : c.sent.yourCard}</div><div className="whitespace-nowrap text-[30px] font-semibold tracking-[-0.03em]">{PRICES[form.cardType] ?? c.toConfirm}</div><div className="text-xs text-white/50">{c.sent.excl}</div></div>
+                      <div className="text-end"><div className="text-[13px] text-white/60">{chosen ? `${c.sent.card} ${chosen.title}${qty > 1 ? ` × ${qty}` : ""}` : c.sent.yourCard}</div><div className="whitespace-nowrap text-[30px] font-semibold tracking-[-0.03em]">{totalPrice || c.toConfirm}</div><div className="text-xs text-white/50">{c.sent.excl}</div></div>
                     </div>
                     <p className="mt-3.5 max-w-[520px] text-[15px] leading-[1.6] text-white/75">{c.sent.payText}</p>
                     <a href={waHref} target="_blank" rel="noopener noreferrer" className={`${btnBase} mt-[18px] h-[54px] w-full bg-[#25D366] px-[26px] text-base text-white hover:bg-[#1EBE5D] sm:w-auto`}><WhatsAppIcon />{c.sent.pay}</a>

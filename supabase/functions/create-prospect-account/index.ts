@@ -157,7 +157,8 @@ Deno.serve(async (req: Request) => {
         }
       : { selected: [], reservation_mode: null, reservation_channels: [], management_needs: [] };
 
-    const { error: insertError } = await admin.from("prospect_requests").insert({
+    const quantity = Math.min(10, Math.max(1, Math.round(Number(prospect.quantity ?? 1)) || 1));
+    const row: Record<string, unknown> = {
       id: requestId,
       user_id: linkedUserId,
       full_name: fullName.slice(0, 160),
@@ -177,7 +178,14 @@ Deno.serve(async (req: Request) => {
       status: "new",
       password_initialized: false,
       client_access_enabled: false,
-    });
+      quantity,
+    };
+    let { error: insertError } = await admin.from("prospect_requests").insert(row);
+    // Colonne « quantity » absente (migration pas encore appliquée) : on enregistre sans elle.
+    if (insertError && /quantity/i.test(insertError.message ?? "")) {
+      delete row.quantity;
+      ({ error: insertError } = await admin.from("prospect_requests").insert(row));
+    }
 
     if (insertError) {
       if (createdUserId) await admin.auth.admin.deleteUser(createdUserId);

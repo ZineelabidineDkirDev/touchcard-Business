@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
-import { adminStatusKey, CARD_LABELS, formatDh } from "@/lib/admin/request-status";
+import { adminStatusKey, CARD_LABELS, cardQuantity, formatDh, orderAmount } from "@/lib/admin/request-status";
 import { delayLabel, fillTemplate, getAdminSettings } from "@/lib/admin/settings";
 import { durationLabel, relativeDate } from "@/lib/admin/card-look";
 import { AdminPayments, type PaymentRow } from "@/components/dashboard/admin-payments";
@@ -10,7 +10,7 @@ import { currentSiteUrl } from "@/lib/site-url";
 
 type Prospect = {
   id: string; user_id: string | null; full_name: string; phone: string; email: string; card_type: string; status: string; created_at: string;
-  payment_status?: string | null; payment_requested_at?: string | null; paid_at?: string | null; client_access_enabled?: boolean | null;
+  payment_status?: string | null; payment_requested_at?: string | null; paid_at?: string | null; client_access_enabled?: boolean | null; quantity?: number | null;
 };
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ sel?: string; filter?: string; payment_error?: string }> }) {
@@ -35,9 +35,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const rows: PaymentRow[] = prospects.map((p) => {
     const key = adminStatusKey(p);
     const ref = `TC-${p.id.slice(0, 8).toUpperCase()}`;
-    const amount = settings.prices[p.card_type] ?? 0;
+    const qty = cardQuantity(p);
+    const amount = orderAmount(settings.prices[p.card_type], qty);
     const price = amount ? formatDh(amount) : "—";
-    const card = CARD_LABELS[p.card_type] ?? p.card_type;
+    const card = (CARD_LABELS[p.card_type] ?? p.card_type) + (qty > 1 ? ` × ${qty}` : "");
     const first = p.full_name.split(/\s+/)[0] || p.full_name;
     const requestedAt = p.payment_requested_at ?? null;
     const late = key === "pay" && remindMs > 0 && requestedAt != null && now.getTime() - new Date(requestedAt).getTime() > remindMs;

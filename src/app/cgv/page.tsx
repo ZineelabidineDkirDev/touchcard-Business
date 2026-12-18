@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { A, Bullets, Callout, InfoRows, LegalPage } from "@/components/legal/legal-page";
-import { CARD_LABELS, CARD_PRICES, formatDh } from "@/lib/admin/request-status";
+import { CARD_LABELS, CARD_PRICES, EXTRA_CARD_PRICE, MAX_CARDS, formatDh } from "@/lib/admin/request-status";
 import { DEFAULT_SETTINGS, delayLabel } from "@/lib/admin/settings";
 import { LEGAL, whatsappDisplay } from "@/lib/legal";
 import { DEFAULT_RENEWAL_PRICE, GRACE_DAYS } from "@/lib/subscription";
@@ -53,7 +53,8 @@ export default function CgvPage() {
             ])} />
             <Bullets items={[
               "Les prix sont indiqués en dirhams, toutes taxes comprises, pour une carte.",
-              "Les frais de livraison et les options (cartes supplémentaires, finition particulière, design sur mesure avancé) s’ajoutent et vous sont indiqués avant le paiement.",
+              `Cartes supplémentaires : vous pouvez commander jusqu’à ${MAX_CARDS} cartes du même modèle avec le même profil, à ${formatDh(EXTRA_CARD_PRICE)} chacune en plus de la première.`,
+              "Les frais de livraison et les options (finition particulière, design sur mesure avancé) s’ajoutent et vous sont indiqués avant le paiement.",
               "Le prix applicable est celui confirmé dans le récapitulatif envoyé avec votre numéro de demande (TC-…).",
               "Cartes E-Contact et Avis Google : le profil digital est inclus dans le prix, sans abonnement.",
               `Cartes E-Business et Personnalisée : l’espace business (catalogue, commandes, réservations, devis) est inclus la première année, puis renouvelable chaque année au prix de ${renewal} TTC.`,

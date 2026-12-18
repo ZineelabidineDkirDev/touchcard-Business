@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
 import { clientDestination } from "@/lib/auth/client-flow";
 import { AdminShell } from "@/components/dashboard/admin-shell";
-import { adminStatusKey, formatDh } from "@/lib/admin/request-status";
+import { adminStatusKey, cardQuantity, formatDh, orderAmount } from "@/lib/admin/request-status";
 import { getAdminSettings } from "@/lib/admin/settings";
 import { DEFAULT_RENEWAL_PRICE, subscriptionState } from "@/lib/subscription";
 import { SubscriptionBanner } from "@/components/dashboard/subscription-banner";
@@ -101,13 +101,13 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
     supabase.from("subscriptions").select("current_period_end,reminders").eq("plan_code", "espace"),
   ]);
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
-  const requests = (adminRequests ?? []) as { status: string; payment_status?: string | null; paid_at?: string | null; card_type: string; client_access_enabled?: boolean | null }[];
+  const requests = (adminRequests ?? []) as { status: string; payment_status?: string | null; paid_at?: string | null; card_type: string; client_access_enabled?: boolean | null; quantity?: number | null }[];
   const paidThisMonth = requests.filter((r) => r.paid_at && new Date(r.paid_at) >= monthStart);
   const counts = {
     newRequests: requests.filter((r) => adminStatusKey(r) === "new").length,
     pendingPayments: requests.filter((r) => ["new", "pay"].includes(adminStatusKey(r))).length,
     pendingDesigns: pendingDesigns ?? 0,
-    monthRevenue: formatDh(paidThisMonth.reduce((sum, r) => sum + (settings.prices[r.card_type] ?? 0), 0)),
+    monthRevenue: formatDh(paidThisMonth.reduce((sum, r) => sum + orderAmount(settings.prices[r.card_type], cardQuantity(r)), 0)),
     monthPayments: paidThisMonth.length,
     subscriptionReminders: ((subscriptions ?? []) as { current_period_end: string | null; reminders: Record<string, string> | null }[])
       .filter((s) => s.current_period_end && subscriptionState(s.current_period_end, s.reminders).reminder).length,

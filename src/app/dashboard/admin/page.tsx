@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
-import { adminStatusKey, CARD_LABELS, formatDh, isValidatedKey, setupLabel, type AdminStatusKey } from "@/lib/admin/request-status";
+import { adminStatusKey, CARD_LABELS, cardQuantity, formatDh, orderAmount, isValidatedKey, setupLabel, type AdminStatusKey } from "@/lib/admin/request-status";
 import { delayLabel, getAdminSettings } from "@/lib/admin/settings";
 import { initialsOf, lookOf } from "@/lib/admin/card-look";
 import { whatsappLink } from "@/lib/requests/format";
@@ -15,7 +15,7 @@ import { AdminTitle, Panel, adminBtnGhost, adminBtnInk, adminField } from "@/com
 type Prospect = {
   id: string; full_name: string; city: string | null; status: string; card_type: string; created_at: string; activity_sector: string | null;
   payment_status?: string | null; paid_at?: string | null; client_access_enabled?: boolean | null;
-  password_initialized?: boolean | null; payment_requested_at?: string | null; phone?: string | null; email?: string | null;
+  password_initialized?: boolean | null; payment_requested_at?: string | null; phone?: string | null; email?: string | null; quantity?: number | null;
 };
 
 const PIPELINE: [AdminStatusKey, string, string, string][] = [
@@ -73,7 +73,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const inPeriod = scoped.filter((p) => new Date(p.created_at) >= periodStart);
   const isPaid = (p: Prospect) => p.payment_status === "paid" || isValidatedKey(adminStatusKey(p));
   const paidDate = (p: Prospect) => new Date(p.paid_at ?? p.created_at);
-  const price = (p: Prospect) => settings.prices[p.card_type] ?? 0;
+  const price = (p: Prospect) => orderAmount(settings.prices[p.card_type], cardQuantity(p));
   const paidInPeriod = scoped.filter((p) => isPaid(p) && paidDate(p) >= periodStart);
   const cash = paidInPeriod.reduce((t, p) => t + price(p), 0);
   const key = (k: AdminStatusKey, list = scoped) => list.filter((p) => adminStatusKey(p) === k).length;
@@ -94,7 +94,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const sectors = countBy(inPeriod.flatMap(sectorsOf)).slice(0, 5);
   const sales = Object.keys(CARD_LABELS).map((type) => {
     const list = paidInPeriod.filter((p) => p.card_type === type);
-    return { type, label: CARD_LABELS[type], n: list.length, cash: list.length * (settings.prices[type] ?? 0) };
+    return { type, label: CARD_LABELS[type], n: list.length, cash: list.reduce((t, p) => t + price(p), 0) };
   });
   const maxSales = Math.max(1, ...sales.map((s) => s.n));
   const pendingList = scoped.filter((p) => adminStatusKey(p) === "pay");

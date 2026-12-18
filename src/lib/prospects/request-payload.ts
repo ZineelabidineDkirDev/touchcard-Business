@@ -8,6 +8,8 @@ export type ProspectInput = {
   email: string;
   phone: string;
   cardType: string;
+  /** Nombre de cartes commandées (1 à 10). */
+  quantity?: number;
   reason: string;
   customRequested: boolean;
   brandName: string;
@@ -58,6 +60,7 @@ export function buildProspectRequest(input: ProspectInput, requestId: string):
         email,
         phone,
         card_type: input.cardType,
+        quantity: Math.min(10, Math.max(1, Math.round(Number(input.quantity ?? 1)) || 1)),
         reason: input.reason.trim() || null,
         customization_requested: input.customRequested,
         brand_name: brandName || null,
