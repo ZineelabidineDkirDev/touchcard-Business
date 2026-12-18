@@ -17,6 +17,7 @@ export default function robots(): MetadataRoute.Robots {
         "/setup-password",
         "/account-pending",
         "/auth/",
+        "/rapport-mensuel",
       ],
     },
     sitemap: `${siteUrl}/sitemap.xml`,
