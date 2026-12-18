@@ -24,7 +24,7 @@ export const LEGAL = {
   host: { name: "Vercel Inc.", detail: "440 N Barranca Ave #4133, Covina, CA 91723, États-Unis", site: "https://vercel.com" },
   database: { name: "Supabase Inc.", detail: "base de données et authentification", site: "https://supabase.com" },
   /** Délai indicatif de fabrication et de livraison de la carte physique, après paiement. */
-  deliveryDelay: "5 à 10 jours ouvrés",
+  deliveryDelay: "3 à 5 jours ouvrés",
   updatedAt: "12 décembre 2026",
 };
 
