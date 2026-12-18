@@ -114,6 +114,9 @@ async function PublicCardContent({
     if ((health.count ?? 0) > 0 || (availability.count ?? 0) > 0) modules.push("doctor_appointments");
     if ((rental.count ?? 0) > 0) modules.push("car_rental");
   }
+  // Carte E-Contact : uniquement les coordonnées. Les modules métier de l'entreprise
+  // (prestations, réservations, catalogue, portfolio…) restent sur ses cartes business.
+  if (template === "contact") modules.length = 0;
   const moduleSettings = workspaceConfig.module_settings ?? {};
   const moduleEnabled = (id: string) => modules.includes(id);
   const activitySector = String(workspaceConfig.original_client_choices?.activity_sector ?? (card.public_fields as { industry?: string } | null)?.industry ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -158,7 +161,7 @@ async function PublicCardContent({
     : [];
   const showCatalog = !isCreativeProfile && supportsBusinessCatalog && (!workspaceConfig.version ? (["service", "e-business"].includes(template) || isBeauty || isRestaurant || isRealEstate) : (moduleEnabled("service_catalog") || moduleEnabled("room_catalog") || moduleEnabled("product_catalog")));
   const visibilitySettings = (card.public_settings ?? {}) as Record<string, boolean>;
-  const galleryEnabled = isCreativeProfile || !workspaceConfig.version || moduleEnabled("gallery");
+  const galleryEnabled = template !== "contact" && (isCreativeProfile || !workspaceConfig.version || moduleEnabled("gallery"));
   // Immobilier : on ne « commande » pas un bien. Le bouton Commander reste réservé aux vraies boutiques.
   const allowOrders = businessOpen && !isCreativeProfile && template !== "contact" && !(isRealEstate && !isEcommerce) && (workspaceConfig.version ? moduleEnabled("orders") : template === "e-business" && isEcommerce && moduleEnabled("orders")) && visibilitySettings.show_orders !== false && (craftRules ? craftRules.allowOrders : true);
   const allowBookings = businessOpen && !isCreativeProfile && template !== "contact" && (moduleEnabled("bookings") || (!workspaceConfig.version && isBeauty)) && visibilitySettings.show_bookings !== false && (craftRules ? craftRules.allowBookings : true);
