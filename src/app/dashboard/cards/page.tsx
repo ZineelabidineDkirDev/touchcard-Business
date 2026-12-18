@@ -168,7 +168,7 @@ export default async function ClientCardsPage({ searchParams }: { searchParams: 
     : { data: [] as CatalogItem[] };
   const { data: businessCatalogItems } = catalogEnabled && organizationId
     ? await supabase.from("business_catalog_items").select("id,name,description,price,currency,image_url,is_active,item_type")
-      .eq("organization_id", organizationId).order("display_order").order("created_at", { ascending: false })
+      .eq("organization_id", organizationId).in("item_type", ["service", "menu", "room"]).order("display_order").order("created_at", { ascending: false })
     : { data: [] as { id: string; name: string; description: string | null; price: number; currency: string; image_url: string | null; is_active: boolean; item_type: string }[] };
   const { data: catalogDocument } = catalogEnabled && organizationId
     ? await supabase.from("organization_catalog_documents").select("file_url,file_name")

@@ -77,7 +77,7 @@ export default async function DashboardPage() {
     orgId && mode === "gym" ? safe(q("gym_membership_plans", "id,name,price,duration_days,is_active").limit(20)) : none,
     orgId && mode === "school" ? safe(q("school_enrollments", "id,student_name,guardian_phone,program_id,status,created_at").order("created_at", { ascending: false }).limit(20)) : none,
     orgId && mode === "school" ? safe(q("school_programs", "id,name,price,duration_label,is_active").limit(20)) : none,
-    orgId && (has("service_catalog") || has("room_catalog")) ? safe(q("business_catalog_items", "id,name,price,item_type,is_active,duration_minutes").order("display_order").limit(20)) : none,
+    orgId && (has("service_catalog") || has("room_catalog")) ? safe(q("business_catalog_items", "id,name,price,item_type,is_active,duration_minutes").in("item_type", ["service", "menu", "room"]).order("display_order").limit(20)) : none,
     orgId && has("product_catalog") ? safe(q("products", "id,name,price,is_active").limit(20)) : none,
     orgId && mode === "health" ? safe(q("healthcare_services", "id,name,price,duration_minutes,is_active").limit(20)) : none,
     none,
