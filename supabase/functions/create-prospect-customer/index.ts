@@ -430,5 +430,5 @@ Deno.serve(async (req: Request) => {
 
 /** Accents des couvertures prêtes (miroir de src/lib/cards/card-covers.ts). */
 const COVER_ACCENTS: Record<string, string> = {
-  "noir-mat": "#C9C9CC", "platine": "#8A9099", "or": "#B88D3E", "bleu-saphir": "#1E4FD0", "vert-emeraude": "#1F7A5A", "bordeaux": "#8E2335", "or-rose": "#C08672", "carbone": "#5B5F66", "nacre": "#8A8578", "titane": "#5B5F66",
+  "noir-mat": "#C9C9CC", "platine": "#8A9099", "or": "#B88D3E", "bleu-saphir": "#1E4FD0", "vert-emeraude": "#1F7A5A", "bordeaux": "#8E2335", "or-rose": "#C08672", "carbone": "#5B5F66", "nacre": "#8A8578", "titane": "#5B5F66", "marbre-noir": "#C8A24A", "zellige-nuit": "#C8A24A",
 };

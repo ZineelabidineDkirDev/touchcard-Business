@@ -18,6 +18,8 @@ export const CARD_COVERS: CardCover[] = [
   { id: "or-rose", name: { fr: "Or rose", en: "Rose gold", ar: "ذهبي وردي" }, fg: "#3A1F17", accent: "#C08672" },
   { id: "carbone", name: { fr: "Carbone", en: "Carbon", ar: "كربون" }, fg: "#FFFFFF", accent: "#5B5F66" },
   { id: "nacre", name: { fr: "Nacre", en: "Pearl", ar: "لؤلؤي" }, fg: "#1C1E22", accent: "#8A8578" },
+  { id: "marbre-noir", name: { fr: "Marbre noir", en: "Black marble", ar: "رخام أسود وذهبي" }, fg: "#F3E6C4", accent: "#C8A24A" },
+  { id: "zellige-nuit", name: { fr: "Zellige nuit", en: "Night zellige", ar: "زليج ليلي" }, fg: "#F3E6C4", accent: "#C8A24A" },
   { id: "titane", name: { fr: "Titane", en: "Titanium", ar: "تيتانيوم" }, fg: "#FFFFFF", accent: "#5B5F66" },
 ];
 
