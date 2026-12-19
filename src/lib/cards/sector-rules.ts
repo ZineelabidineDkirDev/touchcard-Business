@@ -68,6 +68,8 @@ export type CraftRules = {
   bookingPlacePlaceholder?: string;
   /** Le champ ci-dessus est obligatoire. */
   bookingPlaceRequired?: boolean;
+  /** Titre de la liste à choisir (sinon « Choisissez votre formule »). */
+  bookingItemLabel?: string;
   quoteLabel: string;
   quoteHint: string;
   quotePlaceholder: string;
@@ -223,6 +225,7 @@ export const CRAFT_RULES: Record<CraftSector, CraftRules> = {
     bookingPlaceLabel: "Animal",
     bookingPlacePlaceholder: "Votre animal : espèce, nom, âge (ex. Chat, Mimi, 3 ans)",
     bookingPlaceRequired: true,
+    bookingItemLabel: "Choisissez le soin",
     quoteLabel: "Chirurgie & devis",
     quoteHint: "Stérilisation, chirurgie, hospitalisation",
     quotePlaceholder: "Animal (espèce, race, âge, poids), intervention souhaitée, antécédents…",

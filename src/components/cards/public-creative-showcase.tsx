@@ -40,7 +40,7 @@ function eventParts(value: string) {
   };
 }
 
-export function PublicCreativeShowcase({ items, mark, projectsTitle, allowOrders }: { items: CreativeItem[]; mark: string; projectsTitle: string; allowOrders: boolean }) {
+export function PublicCreativeShowcase({ items, mark, projectsTitle, allowOrders, countUnit = ["projet", "projets"] }: { items: CreativeItem[]; mark: string; projectsTitle: string; allowOrders: boolean; countUnit?: [string, string] }) {
   const [openProject, setOpenProject] = useState<CreativeItem | null>(null);
   const [playing, setPlaying] = useState("");
   const projects = items.filter((item) => item.item_type === "project");
@@ -52,7 +52,7 @@ export function PublicCreativeShowcase({ items, mark, projectsTitle, allowOrders
 
   return <>
     {projects.length > 0 && <section id="projets" className={card}>
-      {title(projectsTitle, projects.length + (projects.length > 1 ? " projets" : " projet"))}
+      {title(projectsTitle, projects.length + " " + (projects.length > 1 ? countUnit[1] : countUnit[0]))}
       <div className="mt-3 grid grid-cols-2 gap-2.5">{projects.map((item) => {
         const count = Array.isArray(item.metadata?.images) ? (item.metadata!.images as string[]).length : 0;
         return <button key={item.id} type="button" onClick={() => setOpenProject(item)} className="group overflow-hidden rounded-[18px] bg-[#F4F3EE] text-left transition active:scale-[.98]">

@@ -405,7 +405,8 @@ async function PublicCardContent({
           />}
 
           <PublicCreativeShowcase items={creativeItems} mark={onAccent === "#0A0703" ? accent : "#D7FF08"} allowOrders={showRequests && allowOrders}
-            projectsTitle={craft === "photographer" ? "Portfolio · nos projets" : isArtisan ? "Nos réalisations" : craft === "crafts" ? "Réalisations sur mesure" : craft === "veterinary" ? "Notre clinique" : "Portfolio"} />
+            projectsTitle={craft === "photographer" ? "Portfolio · nos projets" : isArtisan ? "Nos réalisations" : craft === "crafts" ? "Réalisations sur mesure" : craft === "veterinary" ? "Notre clinique" : "Portfolio"}
+            countUnit={craft === "veterinary" ? ["album photo", "albums photo"] : undefined} />
 
           {showRequests && <PublicWorkspaceRequestForms
             cardSlug={card.slug}
@@ -440,7 +441,7 @@ async function PublicCardContent({
               rules: craftRules.rules,
               orderLabel: craftRules.orderLabel, orderHint: craftRules.orderHint,
               orderDateLabel: craftRules.orderDateLabel, orderNotePlaceholder: craftRules.orderNotePlaceholder, orderLeadHours: LEAD_HOURS[craft as CraftSector].order, orderReceptionModes: craftRules.orderReceptionModes,
-              bookingLeadHours: LEAD_HOURS[craft as CraftSector].booking, bookingPlaceLabel: craftRules.bookingPlaceLabel, bookingPlacePlaceholder: craftRules.bookingPlacePlaceholder, bookingPlaceRequired: craftRules.bookingPlaceRequired,
+              bookingLeadHours: LEAD_HOURS[craft as CraftSector].booking, bookingPlaceLabel: craftRules.bookingPlaceLabel, bookingPlacePlaceholder: craftRules.bookingPlacePlaceholder, bookingPlaceRequired: craftRules.bookingPlaceRequired, bookingItemLabel: craftRules.bookingItemLabel,
               quoteLabel: craftRules.quoteLabel, quoteHint: craftRules.quoteHint, quotePlaceholder: craftRules.quotePlaceholder,
             } : null}
             rooms={(businessModuleCatalog ?? []).filter((item) => item.item_type === "room").map((item) => ({ id: item.id, name: item.name, price: Number(item.price), currency: item.currency, capacity: item.capacity }))}
