@@ -666,7 +666,7 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
                         <div className="flex flex-col gap-3">
                           {selectedCover && <CoverPreview cover={selectedCover} logo={logoPreview} brand={form.brandName} address={form.businessAddress} />}
                           <p className="text-[13px] text-[#6F6B63]">{c.design.digital}</p>
-                          <div role="radiogroup" aria-label={c.design.pick} className="grid grid-cols-4 gap-2 sm:gap-3">
+                          <div role="radiogroup" aria-label={c.design.pick} className="grid grid-cols-4 gap-2 sm:grid-cols-5 sm:gap-3">
                             {CARD_COVERS.map((cv) => {
                               const on = form.coverId === cv.id;
                               return (

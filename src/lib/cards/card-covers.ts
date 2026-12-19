@@ -9,14 +9,16 @@ export type CardCover = {
 };
 
 export const CARD_COVERS: CardCover[] = [
-  { id: "noir-lime", name: { fr: "Noir & Lime", en: "Black & Lime", ar: "أسود وليموني" }, fg: "#FFFFFF", accent: "#D7FF08" },
-  { id: "blanc-epure", name: { fr: "Blanc épuré", en: "Clean white", ar: "أبيض بسيط" }, fg: "#0A0703", accent: "#0A0703" },
-  { id: "lime-vif", name: { fr: "Lime vif", en: "Bright lime", ar: "ليموني ساطع" }, fg: "#0A0703", accent: "#0A0703" },
-  { id: "bleu-nuit", name: { fr: "Bleu nuit", en: "Night blue", ar: "أزرق ليلي" }, fg: "#FFFFFF", accent: "#0135B4" },
-  { id: "marbre-blanc", name: { fr: "Marbre blanc", en: "White marble", ar: "رخام أبيض" }, fg: "#0A0703", accent: "#6B6B6B" },
-  { id: "bois-chaud", name: { fr: "Bois chaud", en: "Warm wood", ar: "خشب دافئ" }, fg: "#FFF8EE", accent: "#A36B40" },
-  { id: "zellige-terracotta", name: { fr: "Zellige terracotta", en: "Terracotta zellige", ar: "زليج طيني" }, fg: "#FFF8EE", accent: "#B5532E" },
-  { id: "noir-or", name: { fr: "Noir & Or", en: "Black & Gold", ar: "أسود وذهبي" }, fg: "#F3E6C4", accent: "#C8A24A" },
+  { id: "noir-mat", name: { fr: "Noir mat", en: "Matte black", ar: "أسود مطفأ" }, fg: "#FFFFFF", accent: "#C9C9CC" },
+  { id: "platine", name: { fr: "Platine", en: "Platinum", ar: "بلاتيني" }, fg: "#1C1E22", accent: "#8A9099" },
+  { id: "or", name: { fr: "Or brossé", en: "Brushed gold", ar: "ذهبي مصقول" }, fg: "#2A1E08", accent: "#B88D3E" },
+  { id: "bleu-saphir", name: { fr: "Bleu saphir", en: "Sapphire blue", ar: "أزرق ياقوتي" }, fg: "#FFFFFF", accent: "#1E4FD0" },
+  { id: "vert-emeraude", name: { fr: "Vert émeraude", en: "Emerald green", ar: "أخضر زمردي" }, fg: "#FFFFFF", accent: "#1F7A5A" },
+  { id: "bordeaux", name: { fr: "Bordeaux", en: "Burgundy", ar: "عنابي" }, fg: "#FFFFFF", accent: "#8E2335" },
+  { id: "or-rose", name: { fr: "Or rose", en: "Rose gold", ar: "ذهبي وردي" }, fg: "#3A1F17", accent: "#C08672" },
+  { id: "carbone", name: { fr: "Carbone", en: "Carbon", ar: "كربون" }, fg: "#FFFFFF", accent: "#5B5F66" },
+  { id: "nacre", name: { fr: "Nacre", en: "Pearl", ar: "لؤلؤي" }, fg: "#1C1E22", accent: "#8A8578" },
+  { id: "titane", name: { fr: "Titane", en: "Titanium", ar: "تيتانيوم" }, fg: "#FFFFFF", accent: "#5B5F66" },
 ];
 
 export function getCardCover(id: string | null | undefined): CardCover | null {
