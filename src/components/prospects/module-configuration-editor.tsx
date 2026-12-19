@@ -26,7 +26,7 @@ export function ModuleConfigurationEditor({ moduleIds, settings, onChange }: {
     <section className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4">
       <div className="mb-4">
         <h3 className="text-sm font-black text-slate-900">Configuration des modules activés</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-500">Ces réglages sont enregistrés avec l'espace client. Seuls les modules sélectionnés apparaissent ici.</p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">Ces réglages sont enregistrés avec l’espace client. Seuls les modules sélectionnés apparaissent ici.</p>
       </div>
       <div className="space-y-4">
         {configured.map((module) => (

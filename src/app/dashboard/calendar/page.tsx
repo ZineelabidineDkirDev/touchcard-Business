@@ -93,7 +93,7 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
   const month=/^\d{4}-(0[1-9]|1[0-2])$/.test(params.month||"")?params.month!:monthFromNow();
   const statusFilter=["all","pending","confirmed","active","in_progress","completed","cancelled","rejected"].includes(params.status||"")?params.status||"all":"all";
   const typeFilter=["all","business","healthcare","rental","maintenance"].includes(params.type||"")?params.type||"all":"all";
-  const {first,next,count,mondayOffset,last}=monthDays(month);
+  const {first,count,mondayOffset,last}=monthDays(month);
   const rangeStart=casablancaLocalToIso(month+"-01T00:00");
   const rangeEnd=casablancaLocalToIso(shiftMonth(month,1)+"-01T00:00");
   const supabase=await createClient();
@@ -139,7 +139,6 @@ export default async function CalendarPage({searchParams}:{searchParams:Promise<
   const upcoming=[...filtered].sort((a,b)=>(a.startKey+a.time).localeCompare(b.startKey+b.time));
   const pending=events.filter((event)=>event.status==="pending").length;
   const monthTitle=new Date(first).toLocaleDateString("fr-FR",{timeZone:TZ,month:"long",year:"numeric"});
-  const vehicles=vehiclesResult.data??[];
   const practitioners=practitionersResult.data??[];
   const locations=locationsResult.data??[];
   const businessRules=businessRulesResult.data??[];

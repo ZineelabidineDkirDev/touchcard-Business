@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   site:
-    name: Site (types + compilation)
+    name: Site (types + qualité + compilation)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - name: Types TypeScript
         run: npx tsc --noEmit -p .
+      - name: Qualité du code (ESLint)
+        run: npx eslint .
       - name: Compilation Next.js
         run: npm run build
 

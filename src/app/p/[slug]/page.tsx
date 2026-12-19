@@ -48,7 +48,8 @@ async function cardPreview(slug: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const card = await cardPreview(slug);
-  if (!card) return { title: "Carte introuvable", robots: { index: false } };
+  // Carte inconnue : vraie erreur 404 (les métadonnées sont calculées avant la page pour Google et les aperçus de lien).
+  if (!card) notFound();
   const role = [card.job_title, card.company_name].filter(Boolean).join(" · ");
   const title = role ? `${card.full_name} — ${role}` : card.full_name;
   const description = (card.bio?.trim() || `Carte de visite digitale de ${card.full_name}. Enregistrez le contact, appelez ou écrivez en un geste.`).slice(0, 180);
@@ -199,7 +200,7 @@ async function PublicCardContent({
       .eq("organization_id", card.organization_id).limit(80)
     : { data: [] as AvailabilityRule[] };
   const { data: bookedSlots } = slotBooking && (availabilityRules ?? []).length
-    ? await supabase.rpc("touchcard_public_booked_slots", { p_slug: card.slug, p_from: new Date().toISOString(), p_to: new Date(Date.now() + 15 * 86400000).toISOString() })
+    ? await supabase.rpc("touchcard_public_booked_slots", { p_slug: card.slug, p_from: new Date().toISOString(), p_to: new Date(new Date().getTime() + 15 * 86400000).toISOString() })
     : { data: [] as { slot: string; taken: number }[] };
   const { data: gymPlans } = moduleEnabled("gym_registration")
     ? await supabase.from("gym_membership_plans").select("id,name,description,price,currency,duration_days,benefits")

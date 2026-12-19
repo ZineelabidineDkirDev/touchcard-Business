@@ -143,7 +143,6 @@ export async function saveClientCardVisibility(formData: FormData) {
   const workspaceConfig = (organization?.workspace_config ?? {}) as { template?: string; original_client_choices?: { activity_sector?: string } };
   const sector = String(workspaceConfig.original_client_choices?.activity_sector ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const isCreativeProfile = /designer|design graphique|graphiste|photographe|photography/.test(sector);
-  const template = String(workspaceConfig.template ?? (card.theme as any)?.template ?? "contact");
   const nextSettings: Record<string, boolean> = { ...current, show_save_contact: true };
   for (const key of keys) nextSettings[key] = formData.get(key) === "on";
   if (isCreativeProfile) {

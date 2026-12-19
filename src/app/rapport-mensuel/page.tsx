@@ -26,6 +26,8 @@ function casablancaMonthStart(year: number, month: number) {
 }
 const shift = (y: number, m: number, by: number) => { const d = new Date(Date.UTC(y, m - 1 + by, 1)); return [d.getUTCFullYear(), d.getUTCMonth() + 1] as const; };
 const key = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}`;
+// Sur téléphone, en-têtes courts (« nov. 26 ») pour que les colonnes ne se collent pas.
+const shortMonth = (y: number, m: number) => new Intl.DateTimeFormat("fr-FR", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 15)));
 const monthLabel = (y: number, m: number) => new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 15)));
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 function evolution(now: number, before: number) {
@@ -144,14 +146,14 @@ async function Report({ searchParams }: { searchParams: Promise<{ m?: string }> 
       <section className="mt-6">
         <h2 className="text-lg font-semibold">Détail du mois</h2>
         <table className="mt-3 w-full border-collapse text-sm">
-          <thead><tr className="border-b border-[#0A0703] text-left text-xs text-[#5E5A52]"><th className="py-2 font-semibold">Indicateur</th><th className="py-2 text-right font-semibold capitalize">{monthLabel(year, month)}</th><th className="py-2 text-right font-semibold capitalize">{monthLabel(py, pm)}</th><th className="py-2 text-right font-semibold">Évolution</th></tr></thead>
+          <thead><tr className="border-b border-[#0A0703] text-left text-xs text-[#5E5A52]"><th className="py-2 font-semibold">Indicateur</th><th className="whitespace-nowrap py-2 pl-3 text-right font-semibold capitalize"><span className="sm:hidden">{shortMonth(year, month)}</span><span className="hidden sm:inline">{monthLabel(year, month)}</span></th><th className="whitespace-nowrap py-2 pl-3 text-right font-semibold capitalize"><span className="sm:hidden">{shortMonth(py, pm)}</span><span className="hidden sm:inline">{monthLabel(py, pm)}</span></th><th className="py-2 pl-3 text-right font-semibold"><span className="sm:hidden">Évol.</span><span className="hidden sm:inline">Évolution</span></th></tr></thead>
           <tbody>
             {rows.map(([label, get, money]) => (
               <tr key={label} className="border-b border-[#ECEBE6]">
                 <td className={`py-2.5 ${label.startsWith("dont") ? "pl-4 text-[#5E5A52]" : "font-semibold"}`}>{label}</td>
-                <td className="py-2.5 text-right font-semibold">{money ? formatDh(get(s)) : get(s)}</td>
-                <td className="py-2.5 text-right text-[#5E5A52]">{money ? formatDh(get(p)) : get(p)}</td>
-                <td className="py-2.5 text-right">{evolution(get(s), get(p))}</td>
+                <td className="whitespace-nowrap py-2.5 pl-3 text-right font-semibold">{money ? formatDh(get(s)) : get(s)}</td>
+                <td className="whitespace-nowrap py-2.5 pl-3 text-right text-[#5E5A52]">{money ? formatDh(get(p)) : get(p)}</td>
+                <td className="whitespace-nowrap py-2.5 pl-3 text-right">{evolution(get(s), get(p))}</td>
               </tr>
             ))}
             <tr className="border-b border-[#ECEBE6]"><td className="py-2.5 font-semibold">Nouveaux contacts dans votre CRM</td><td className="py-2.5 text-right font-semibold">{newContacts}</td><td className="py-2.5 text-right text-[#5E5A52]">—</td><td /></tr>

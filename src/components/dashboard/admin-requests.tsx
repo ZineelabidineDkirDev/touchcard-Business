@@ -152,8 +152,8 @@ export function AdminRequests({ rows, initialFilter, initialQuery, initialSel, a
       <div className="flex flex-wrap items-start gap-5">
         <motion.section {...up(2)} className="min-w-0 flex-[999_1_560px] rounded-[28px] border border-[#ECEBE6] bg-white p-3 sm:p-[22px]">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-sm">
-              <thead><tr className="text-left text-[13px] text-[#6F6B63]">{["Client", "Carte", "Secteur", "Montant", "Statut", "Reçue"].map((h) => <th key={h} className="px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>
+            <table className="w-full border-collapse text-sm sm:min-w-[640px]">
+              <thead><tr className="text-left text-[13px] text-[#6F6B63]">{[["Client", ""], ["Carte", " hidden sm:table-cell"], ["Secteur", " hidden md:table-cell"], ["Montant", " text-right sm:text-left"], ["Statut", " hidden sm:table-cell"], ["Reçue", " hidden md:table-cell"]].map(([h, cls]) => <th key={h} className={"px-2 py-2.5 font-medium" + cls}>{h}</th>)}</tr></thead>
               <tbody>
                 {visible.map((r) => {
                   const st = statusOf(r), on = r.id === d?.id;
@@ -162,13 +162,13 @@ export function AdminRequests({ rows, initialFilter, initialQuery, initialSel, a
                       className={`cursor-pointer border-t border-[#ECEBE6] outline-none transition-colors focus-visible:bg-[#FAFAF7] ${on ? "bg-[#FBFFE6]" : "hover:bg-[#FAFAF7]"}`}>
                       <td className="px-2 py-3"><div className="flex items-center gap-2.5">
                         <span className={`inline-flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full text-xs font-bold ${on ? "bg-[#D7FF08]" : "bg-[#F4F3EE]"}`}>{r.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>
-                        <span className="min-w-0"><span className="block whitespace-nowrap font-semibold">{r.name}</span><span className="block whitespace-nowrap text-xs text-[#6F6B63]">{[r.brand, r.city].filter(Boolean).join(" · ")}</span></span>
+                        <span className="min-w-0"><span className="block font-semibold sm:whitespace-nowrap">{r.name}</span><span className="block text-xs text-[#6F6B63] sm:whitespace-nowrap">{[r.brand, r.city].filter(Boolean).join(" · ")}</span><span className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:hidden"><span className="text-xs text-[#6F6B63]">{r.card}</span><span className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: st.bg, color: st.fg }}>{st.label}</span></span></span>
                       </div></td>
-                      <td className="px-2 py-3"><span className="inline-flex items-center gap-2 whitespace-nowrap"><span className="h-3.5 w-[22px] rounded-[3px] shadow-[inset_0_0_0_1px_rgba(10,7,3,.2)]" style={{ background: CARD_LOOK[r.cardType]?.bg ?? "#ECEBE6" }} />{r.card}</span></td>
-                      <td className="whitespace-nowrap px-2 py-3">{r.sector}</td>
-                      <td className="whitespace-nowrap px-2 py-3 font-semibold">{r.price}</td>
-                      <td className="px-2 py-3"><span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: st.bg, color: st.fg }}>{st.label}</span></td>
-                      <td className="whitespace-nowrap px-2 py-3 text-[#6F6B63]">{r.when}</td>
+                      <td className="hidden px-2 py-3 sm:table-cell"><span className="inline-flex items-center gap-2 whitespace-nowrap"><span className="h-3.5 w-[22px] rounded-[3px] shadow-[inset_0_0_0_1px_rgba(10,7,3,.2)]" style={{ background: CARD_LOOK[r.cardType]?.bg ?? "#ECEBE6" }} />{r.card}</span></td>
+                      <td className="hidden whitespace-nowrap px-2 py-3 md:table-cell">{r.sector}</td>
+                      <td className="whitespace-nowrap px-2 py-3 text-right font-semibold align-top sm:text-left sm:align-middle">{r.price}</td>
+                      <td className="hidden px-2 py-3 sm:table-cell"><span className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: st.bg, color: st.fg }}>{st.label}</span></td>
+                      <td className="hidden whitespace-nowrap px-2 py-3 text-[#6F6B63] md:table-cell">{r.when}</td>
                     </tr>
                   );
                 })}

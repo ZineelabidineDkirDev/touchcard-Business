@@ -238,7 +238,7 @@ function TradeModule({ d }: { d: OverviewData }) {
 
 function Agenda({ d, head }: { d: OverviewData; head: (r?: ReactNode) => ReactNode }) {
   const [day, setDay] = useState(0);
-  const today = dayOf(new Date()); const tomorrow = dayOf(new Date(Date.now() + 86400000));
+  const today = dayOf(new Date()); const tomorrow = dayOf(new Date(new Date().getTime() + 86400000));
   const list = d.appts.filter((a) => { const k = dayOf(new Date(a.startsAt)); return day === 0 ? k <= today : day === 1 ? k === tomorrow : true; });
   const action = d.mode === "health" ? updateHealthcareAppointmentStatus : updateAppointmentStatus;
   return (

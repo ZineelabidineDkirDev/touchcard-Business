@@ -38,7 +38,6 @@ export function DashboardNavigation({
   hasWorkspaceConfig?: boolean;
   hiddenModules?: string[];
 }) {
-  const { t } = useI18n();
   const pathname = usePathname();
 
   if (!isSuperAdmin) {

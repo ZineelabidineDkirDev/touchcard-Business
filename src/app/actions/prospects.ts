@@ -376,8 +376,8 @@ export async function generateProspectWorkspaceAI(prospectId: string) {
     if (formula.includes("boutique") || formula.includes("vente en ligne") || formula.includes("e-commerce")) requiredModules.push("product_catalog", "orders");
     if (formula.includes("réservation") || formula.includes("reservation")) requiredModules.push("bookings", "availability_calendar");
     if (formula.includes("équipe") || formula.includes("collaborateur") || needs.reservation_mode === "team") requiredModules.push("team");
-    for (const module of requiredModules) if (!safeModules.includes(module)) safeModules.push(module);
-    const finalModules = template === "contact" ? safeModules.filter((module) => contactModules.has(module)) : safeModules;
+    for (const moduleKey of requiredModules) if (!safeModules.includes(moduleKey)) safeModules.push(moduleKey);
+    const finalModules = template === "contact" ? safeModules.filter((moduleKey) => contactModules.has(moduleKey)) : safeModules;
 
     return {
       ok: true as const,

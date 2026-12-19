@@ -27,7 +27,9 @@ export function PublicWalletButtons({ slug, cardId, apple, google, autoOpen }: {
     const key = "tc-wallet-prompt-" + slug;
     try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch { /* stockage indisponible */ }
     track(cardId);
-    window.location.href = appleUrl;
+    // Téléchargement du pass Apple Wallet (route API, pas une page) : ouverture directe.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(appleUrl);
   }, [autoOpen, apple, platform, slug, cardId, appleUrl]);
 
   const showApple = apple && (platform === "ios" || platform === "other");

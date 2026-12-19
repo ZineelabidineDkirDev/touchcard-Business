@@ -141,7 +141,7 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
   const selectedItems = roomMode && type === "booking" ? [] : serviceMode && type === "booking" ? (selectedService ? [{ product_id: selectedService, quantity: 1 }] : []) : Object.entries(quantities).filter(([, quantity]) => quantity > 0).map(([product_id, quantity]) => ({ product_id, quantity }));
 
   // Heure locale du visiteur (le champ datetime-local ne connaît pas l'UTC), au plus tôt dans 1 h.
-  const minLocalTime = (hours: number) => new Date(Date.now() + hours * 60 * 60 * 1000 - new Date().getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 16);
+  const minLocalTime = (hours: number) => new Date(new Date().getTime() + hours * 60 * 60 * 1000 - new Date().getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 16);
   const minBookingTime = minLocalTime(craft?.bookingLeadHours ?? 1);
   const minOrderTime = minLocalTime(craft?.orderLeadHours ?? 1);
   const slotDays = type === "booking" && serviceMode && !tableMode && bookingDateMode === "datetime" && availability ? buildSlotDays(availability.rules, availability.booked, craft?.bookingLeadHours ?? 1) : [];
@@ -216,7 +216,7 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
       const nextWhatsappUrl = cleanWhatsApp && !autoSent ? "https://wa.me/" + cleanWhatsApp + "?text=" + encodeURIComponent(whatsappMessage) : "";
       setWhatsappUrl(nextWhatsappUrl);
       // La commande est enregistrée ; on ouvre WhatsApp avec le récapitulatif (le bouton reste affiché en secours).
-      if ((type === "order" || isTable) && nextWhatsappUrl) window.location.href = nextWhatsappUrl;
+      if ((type === "order" || isTable) && nextWhatsappUrl) window.location.assign(nextWhatsappUrl);
       setFeedback({ ok: true, text: autoSent ? (isTable ? "Réservation envoyée ✓ L’établissement l’a reçue sur WhatsApp et vous contactera pour la confirmer." : type === "order" ? "Commande envoyée ✓ L’établissement l’a reçue sur WhatsApp et vous contactera pour la confirmer." : "Demande envoyée ✓ L’établissement l’a reçue sur WhatsApp et vous contactera.") : isTable ? (cleanWhatsApp ? "Réservation enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Réservation envoyée ✓ L’établissement vous contactera pour la confirmer.") : type === "order" ? (cleanWhatsApp ? "Commande enregistrée ✓ WhatsApp s’ouvre avec le récapitulatif — envoyez le message pour confirmer." : "Commande envoyée ✓ L’établissement vous contactera pour la confirmer.") : cleanWhatsApp ? "Votre demande a été enregistrée. Terminez la confirmation avec WhatsApp." : "Votre demande a été enregistrée. Contactez directement l’établissement pour confirmer le rendez-vous." });
       setName(""); setPhone(""); setEmail(""); setMessage(""); setRequestedAt(""); setCheckoutDate(""); setQuantities({}); setSelectedService(""); setSelectedRoom(""); setGuests("2"); setPlace(""); setReception(craft?.orderReceptionModes?.[0] ?? "");
     } catch (error) {

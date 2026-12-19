@@ -41,8 +41,8 @@ export function ProspectAITest({ prospectId, cardType }: { prospectId: string; c
 
       <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
         <p className="font-black text-amber-950">Mode test sans création</p>
-        <p className="mt-2 text-sm leading-6 text-amber-900">Cette action lit la demande existante et demande une proposition à Gemini. Elle ne crée aucun compte, aucune organisation, aucune carte, n'envoie aucun e-mail et ne modifie pas la demande.</p>
-        <p className="mt-2 text-xs font-semibold text-amber-800">Utilisation de l'API Gemini uniquement dans la limite du niveau gratuit. Si le quota est atteint, le test s'arrête.</p>
+        <p className="mt-2 text-sm leading-6 text-amber-900">Cette action lit la demande existante et demande une proposition à Gemini. Elle ne crée aucun compte, aucune organisation, aucune carte, n’envoie aucun e-mail et ne modifie pas la demande.</p>
+        <p className="mt-2 text-xs font-semibold text-amber-800">Utilisation de l’API Gemini uniquement dans la limite du niveau gratuit. Si le quota est atteint, le test s’arrête.</p>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
@@ -57,7 +57,7 @@ export function ProspectAITest({ prospectId, cardType }: { prospectId: string; c
         <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
           <p className="text-xs font-black uppercase tracking-wider text-emerald-800">Réponse Gemini reçue</p>
           <p className="mt-2 text-sm text-emerald-900">Modèle proposé : <strong>{result.template}</strong> · Modules : <strong>{result.modules.length}</strong></p>
-          <p className="mt-2 text-xs text-emerald-800">Brouillon uniquement — aucune donnée n'a été enregistrée.</p>
+          <p className="mt-2 text-xs text-emerald-800">Brouillon uniquement — aucune donnée n’a été enregistrée.</p>
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-lg font-black text-slate-950">Modules recommandés</h2>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type CSSProperties, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { submitPublicHealthcareAppointment, submitPublicRentalBooking } from "@/app/actions/public-industry-modules";
 
 type RentalVehicle={id:string;brand:string;model:string;category:string;model_year:number|null;seats:number;transmission:string;fuel_type:string;daily_rate:number;currency:string;description:string|null;image_url:string|null;base_location_id:string|null};

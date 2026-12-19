@@ -101,6 +101,7 @@ export function DashboardTopbar({ name, email, avatarUrl = "", notificationsEnab
     // Thème clair par défaut (charte Lime / Noir / Blanc). Le mode sombre reste disponible sur demande.
     const saved = window.localStorage.getItem("touchcard-dashboard-theme-v2");
     const enabled = saved === "dark";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- préférence lue après le montage (localStorage indisponible côté serveur)
     setDark(enabled);
     document.documentElement.dataset.theme = enabled ? "dark" : "light";
     return () => { document.documentElement.dataset.theme = "light"; };
@@ -108,6 +109,7 @@ export function DashboardTopbar({ name, email, avatarUrl = "", notificationsEnab
 
   useEffect(() => {
     if (!isSuperAdmin || !notificationsEnabled) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- remise à zéro quand les notifications sont coupées
       setNotifications([]);
       setNotificationCount(0);
       return;
@@ -119,6 +121,7 @@ export function DashboardTopbar({ name, email, avatarUrl = "", notificationsEnab
 
   useEffect(() => {
     if (isSuperAdmin || !notificationsEnabled) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- remise à zéro quand les notifications sont coupées
       setClientNotifications([]);
       setClientNotificationCount(0);
       return;

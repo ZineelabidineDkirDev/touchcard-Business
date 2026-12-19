@@ -765,6 +765,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("fr");
   useEffect(() => {
     const saved = window.localStorage.getItem("touchcard-locale");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- langue relue après le montage (localStorage indisponible côté serveur)
     if (saved === "fr" || saved === "en" || saved === "ar") setLocaleState(saved);
   }, []);
   useEffect(() => {

@@ -136,6 +136,7 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
           const s = Math.min(8, Math.max(0, Number.isInteger(draft.step) ? Number(draft.step) : 0));
           const restoredSvc = restored.cardType === "e-business" || restored.cardType === "service";
           // L'étape « domaine » n'existe que pour E-Business et Personnalisée.
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- brouillon relu après le montage pour éviter un écart d'affichage serveur / navigateur
           setForm((current) => ({ ...current, ...restored }));
           setStep(s === 4 && !restoredSvc ? 5 : s);
         }

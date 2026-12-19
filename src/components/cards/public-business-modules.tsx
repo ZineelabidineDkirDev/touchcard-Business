@@ -24,7 +24,6 @@ export function PublicBusinessModules({ slug, modules, catalog, plans, programs,
   const services = catalog.filter((item) => item.item_type !== "room");
   const rooms = catalog.filter((item) => item.item_type === "room");
   if (!services.length && !rooms.length && !enabled("gym_registration") && !enabled("school_registration")) return null;
-  const buttonStyle = { backgroundColor: accent };
   const whatsapp = (whatsappPhone || "").replace(/\D/g, "");
   const hasMenu = services.some((item) => item.item_type === "menu");
   const showCatalog = showCatalogEnabled !== false;

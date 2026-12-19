@@ -48,7 +48,13 @@
   --color-violet-50: #fbffe6; --color-violet-100: #f3fcc2; --color-violet-200: #e6f78a; --color-violet-300: #c9c5b9;
   --color-violet-400: #6f6b63; --color-violet-500: #2a241c; --color-violet-600: #0a0703; --color-violet-700: #0a0703;
   --color-violet-800: #0a0703; --color-violet-900: #0a0703; --color-violet-950: #0a0703;
-  --color-cyan-200: #eefd9c; --color-cyan-300: #e3fb5f; --color-cyan-400: #d7ff08; --color-cyan-500: #d7ff08; --color-cyan-600: #b8db00;
+  --color-cyan-50: #fbffe6; --color-cyan-200: #eefd9c; --color-cyan-300: #e3fb5f; --color-cyan-400: #d7ff08; --color-cyan-500: #d7ff08; --color-cyan-600: #b8db00;
+  --color-cyan-700: #0a0703; --color-cyan-800: #0a0703; --color-cyan-900: #0a0703;
+  /* Succès (« Validé », « Activé », messages enregistrés) : lime et noir au lieu du vert émeraude.
+     Les alertes (ambre) et les erreurs (rouge) gardent leurs couleurs pour rester lisibles. */
+  --color-emerald-50: #fbffe6; --color-emerald-100: #f3fcc2; --color-emerald-200: #e6f78a; --color-emerald-300: #d7ff08;
+  --color-emerald-400: #b8db00; --color-emerald-500: #0a0703; --color-emerald-600: #0a0703; --color-emerald-700: #0a0703;
+  --color-emerald-800: #0a0703; --color-emerald-900: #0a0703;
 }
 
 * { box-sizing: border-box; }
@@ -92,7 +98,10 @@ html[data-theme="dark"] body { background: var(--tc-grad-page) fixed; color: #f4
   & .text-slate-600, & .text-slate-500, & .text-slate-400 { color: #a19d94 !important; }
   & .border-slate-200, & .border-slate-100, & .border-slate-300 { border-color: rgba(255, 255, 255, .12) !important; }
   & .border-indigo-100, & .border-violet-100, & .border-violet-200 { border-color: rgba(215, 255, 8, .25) !important; }
-  & .text-indigo-700, & .text-indigo-600, & .text-violet-700, & .text-violet-900 { color: var(--tc-lime) !important; }
+  & .text-indigo-700, & .text-indigo-600, & .text-violet-700, & .text-violet-900, & .text-emerald-600, & .text-emerald-700, & .text-emerald-800, & .text-emerald-900, & .text-cyan-800, & .text-cyan-900 { color: var(--tc-lime) !important; }
+  & .bg-emerald-50, & .bg-emerald-100, & .bg-cyan-50 { background-color: rgba(215, 255, 8, .08) !important; }
+  & .border-emerald-200 { border-color: rgba(215, 255, 8, .25) !important; }
+  & .bg-emerald-600, & .bg-emerald-700 { background: var(--tc-lime) !important; color: var(--tc-ink) !important; }
   & .field, & input:not([type="radio"]):not([type="checkbox"]):not([type="file"]), & textarea, & select { background: #12100c !important; border-color: rgba(255, 255, 255, .18) !important; color: #fff !important; }
   & input::placeholder, & textarea::placeholder { color: #8c887e !important; opacity: 1; }
   & .field:focus, & input:focus, & textarea:focus, & select:focus { border-color: var(--tc-lime) !important; box-shadow: 0 0 0 3px rgba(215, 255, 8, .3) !important; }

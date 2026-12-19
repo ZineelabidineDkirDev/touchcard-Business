@@ -45,7 +45,7 @@ export function AdminResetPasswordButton({ requestId }: { requestId: string }) {
           <p className="text-xs font-bold">Mot de passe provisoire — affiché une seule fois</p>
           <code className="mt-2 block break-all rounded-xl bg-white p-3 font-mono text-sm font-bold">{temporaryPassword}</code>
           <button type="button" onClick={copyPassword} className="mt-2 h-9 rounded-full bg-[#0A0703] px-4 text-xs font-semibold text-white">{copied ? "Copié ✓" : "Copier le mot de passe"}</button>
-          <p className="mt-2 text-xs leading-5 text-[#5E5A52]">Vérifiez l'identité du client par téléphone avant de lui communiquer ce mot de passe. Il devra en choisir un nouveau à sa prochaine connexion.</p>
+          <p className="mt-2 text-xs leading-5 text-[#5E5A52]">Vérifiez l’identité du client par téléphone avant de lui communiquer ce mot de passe. Il devra en choisir un nouveau à sa prochaine connexion.</p>
         </div>
       )}
     </div>
