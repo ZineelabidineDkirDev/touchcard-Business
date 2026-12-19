@@ -3,6 +3,7 @@
 import math, os, sys
 OUT = sys.argv[1]
 W, H = 856, 540
+MOTIF_OPACITY = 0.4
 P1 = 'M18 48.5 37.2 20.8A19 19 0 0 1 53 12.5h57.4a3.8 3.8 0 0 1 3.2 5.8L96.2 48a22 22 0 0 1-18.5 10H21.2A4 4 0 0 1 18 48.5Z'
 P2 = 'M39 66.5a8 8 0 0 1 8-8h31.4a8 8 0 0 1 4.2 1.2l28.2 17.6a8 8 0 0 1 3.8 6.8v29.2a5.2 5.2 0 0 1-7.9 4.4L47 88.1a16 16 0 0 1-8-13.8V66.5Z'
 
@@ -61,6 +62,9 @@ def svg(parts):
     defs, body, light = parts
     col = '#0A0703' if light else '#FFFFFF'
     wm = f'<g transform="translate(318 160) scale(1.72)" fill="{col}" fill-opacity=".07"><path d="{P1}"/><path d="{P2}"/></g>'
+    # Motifs à faible opacité : le fond reste plein, les drapés et vagues restent discrets.
+    cut = body.index("/>") + 2
+    body = body[:cut] + f'<g opacity="{MOTIF_OPACITY}">' + body[cut:] + "</g>"
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}"><defs>{defs}</defs>{body}{wm}</svg>\n'
 
 COVERS = {
