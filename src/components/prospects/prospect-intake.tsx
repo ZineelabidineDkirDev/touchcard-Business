@@ -11,6 +11,7 @@ import { buildProspectRequest, readFunctionFailure, type ProspectInput } from "@
 import { getServiceChoices, getServiceChoice, recommendedServiceIds } from "@/lib/cards/service-choice-registry";
 import { EASE } from "@/components/ui/motion";
 import { ARTISAN_TRADES } from "@/lib/cards/artisan-trades";
+import { CARD_COVERS, coverSrc, getCardCover, type CardCover } from "@/lib/cards/card-covers";
 import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
 import { MAX_CARDS, formatDh, orderAmount } from "@/lib/admin/request-status";
 import { DEFAULT_PUBLIC_PRICING, type PublicPricing } from "@/lib/public-pricing-shared";
@@ -38,7 +39,34 @@ const empty: ProspectInput = {
   cardType: "", quantity: 1, reason: "", customRequested: false, brandName: "", logoUrl: "",
   businessAddress: "", businessPhone: "", socialLinks: [{ platform: "Instagram", url: "" }],
   projectNeeds: [], reservationMode: "", reservationChannels: [], managementNeeds: [],
+  designMode: "", coverId: "", designFiles: [],
 };
+
+const DESIGN_MAX = 10 * 1024 * 1024;
+const DESIGN_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+
+/* Aperçu d'une couverture au format carte (85,6 × 54 mm) avec le logo et le nom du client. */
+function CoverPreview({ cover, logo, brand, address, small = false }: { cover: CardCover; logo?: string; brand?: string; address?: string; small?: boolean }) {
+  return (
+    <div className={`relative aspect-[856/540] w-full overflow-hidden ${small ? "rounded-[10px]" : "rounded-[18px] shadow-[0_18px_40px_-20px_rgba(10,7,3,.55)]"}`} style={{ color: cover.fg }}>
+      <img src={coverSrc(cover.id)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      {!small && (
+        <div className="absolute inset-0 flex flex-col justify-between p-[6%]">
+          <div className="flex items-center gap-3">
+            {logo
+              ? <img src={logo} alt="" className="h-12 w-12 rounded-xl bg-white object-contain p-1 shadow-sm sm:h-14 sm:w-14" />
+              : <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed text-[10px] font-semibold opacity-70 sm:h-14 sm:w-14" style={{ borderColor: cover.fg }}>LOGO</span>}
+            <span className="min-w-0 truncate text-lg font-bold tracking-tight sm:text-xl">{brand || "Votre marque"}</span>
+          </div>
+          <div className="flex items-end justify-between gap-3">
+            <span className="line-clamp-2 max-w-[70%] text-[11px] leading-snug opacity-85 sm:text-xs">{address}</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6 shrink-0 opacity-80" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M6 8.5a6 6 0 0 1 0 7M9.5 6a10 10 0 0 1 0 12M13 3.5a14 14 0 0 1 0 17" /></svg>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /* 9 étapes internes regroupées en 6 étapes visibles (5 sans « Services ») */
 const GROUP_OF_STEP = [0, 0, 1, 2, 2, 3, 4, 5, 5];
@@ -116,11 +144,24 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [logoName, setLogoName] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState("");
+  const [designFront, setDesignFront] = useState<File | null>(null);
+  const [designBack, setDesignBack] = useState<File | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const reduce = useReducedMotion();
   const { locale, setLocale } = useI18n();
   const c = DEMANDE_COPY[(locale as DemandeLocale)] ?? DEMANDE_COPY.fr;
   const svc = form.cardType === "e-business" || form.cardType === "service";
+  const perso = form.cardType === "service";
+
+  /* Aperçu local du logo (jamais envoyé avant la confirmation). */
+  useEffect(() => {
+    if (!logoFile) return;
+    const url = URL.createObjectURL(logoFile);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL locale liée au fichier choisi
+    setLogoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [logoFile]);
 
   /* ---- brouillon local (24 h) ---- */
   useEffect(() => {
@@ -165,7 +206,7 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
   }
 
   function selectCard(cardId: string) {
-    setForm((current) => ({ ...current, cardType: cardId, projectNeeds: [], reservationMode: "", reservationChannels: [], managementNeeds: [] }));
+    setForm((current) => ({ ...current, cardType: cardId, customRequested: cardId === "service" ? true : current.cardType === "service" ? false : current.customRequested, projectNeeds: [], reservationMode: "", reservationChannels: [], managementNeeds: [] }));
     setError("");
   }
 
@@ -179,6 +220,16 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
     update("logoUrl", file.name);
   }
 
+  function onDesignFile(side: "front" | "back") {
+    return (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (!DESIGN_TYPES.includes(file.type) || file.size > DESIGN_MAX) { setError(c.design.errFile); event.target.value = ""; return; }
+      (side === "front" ? setDesignFront : setDesignBack)(file);
+      setError("");
+    };
+  }
+
   function validateStep() {
     if (step === 0 && !form.fullName.trim()) return c.errors.name;
     if (step === 1 && !form.city.trim()) return c.errors.city;
@@ -189,6 +240,13 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
     if (step === 4 && svc && !form.brandName.trim()) return c.errors.brand;
     if (step === 5 && svc && !form.projectNeeds[0]) return c.errors.formula;
     if (step === 5 && !svc && !form.businessAddress.trim()) return c.errors.address;
+    if (step === 7 && perso) {
+      if (!logoFile) return c.design.errLogo;
+      if (!form.businessAddress.trim()) return c.design.errAddress;
+      if (!form.designMode) return c.design.errMode;
+      if (form.designMode === "template" && !getCardCover(form.coverId)) return c.design.errCover;
+      if (form.designMode === "upload" && !designFront) return c.design.errFront;
+    }
     return "";
   }
 
@@ -223,17 +281,30 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
     setBusy(true);
     const requestId = crypto.randomUUID();
     const supabase = createClient();
-    let requestData = form;
+    let requestData: ProspectInput = perso ? { ...form, customRequested: true } : form;
     const precheck = buildProspectRequest(form, requestId);
     if (!precheck.ok) { setError(precheck.error); setBusy(false); return; }
-    if (form.customRequested && logoFile) {
+    if ((perso || form.customRequested) && logoFile) {
       const extension = logoFile.name.split(".").pop()?.toLowerCase() || "png";
       const { data: uploaded, error: uploadError } = await supabase.storage
         .from("prospect-logos")
         .upload(`${requestId}/brand-logo.${extension}`, logoFile, { contentType: logoFile.type, upsert: false });
       if (uploadError || !uploaded) { setError(c.errors.logoUpload); setBusy(false); return; }
       const { data: publicUrl } = supabase.storage.from("prospect-logos").getPublicUrl(uploaded.path);
-      requestData = { ...form, logoUrl: publicUrl.publicUrl };
+      requestData = { ...requestData, logoUrl: publicUrl.publicUrl };
+    }
+    if (perso && form.designMode === "upload") {
+      const files: string[] = [];
+      for (const [name, file] of [["recto", designFront], ["verso", designBack]] as const) {
+        if (!file) continue;
+        const extension = file.name.split(".").pop()?.toLowerCase() || (file.type === "application/pdf" ? "pdf" : "png");
+        const { data: uploaded, error: uploadError } = await supabase.storage
+          .from("prospect-designs")
+          .upload(`${requestId}/${name}.${extension}`, file, { contentType: file.type, upsert: false });
+        if (uploadError || !uploaded) { setError(c.design.errUpload); setBusy(false); return; }
+        files.push(supabase.storage.from("prospect-designs").getPublicUrl(uploaded.path).data.publicUrl);
+      }
+      requestData = { ...requestData, designFiles: files };
     }
     // Appel depuis le navigateur : la limite anti-abus de la fonction porte ainsi sur
     // l'adresse IP du visiteur, et non sur celle (partagée) du serveur Vercel.
@@ -267,7 +338,9 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
   let active = GROUP_OF_STEP[step] ?? 0;
   if (!svc) active = active === 3 ? 2 : active > 3 ? active - 1 : active;
   const pct = done ? 100 : Math.round(((active + 1) / visible.length) * 100);
-  const question = step <= 4 ? c.q[step] : step === 5 ? (svc ? c.q[5] : c.q[6]) : c.q[step + 1];
+  const question = step <= 4 ? c.q[step] : step === 5 ? (svc ? c.q[5] : c.q[6]) : step === 7 && perso ? c.design.question : c.q[step + 1];
+  const selectedCover = getCardCover(form.coverId);
+  const coverName = (cv: CardCover) => cv.name[(locale as DemandeLocale)] ?? cv.name.fr;
   const chosen = form.cardType ? c.cards[form.cardType] : null;
   const qty = Math.min(MAX_CARDS, Math.max(1, Math.round(Number(form.quantity ?? 1)) || 1));
   const priceOf = (id: string) => (CARD_PRICES[id] ? formatDh(CARD_PRICES[id]) : "");
@@ -292,8 +365,13 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
     ...(!svc ? [[c.review.address, form.businessAddress] as [string, string]] : []),
     [c.review.price, totalPrice || c.toConfirm],
     [c.review.formula, getServiceChoice(form.projectNeeds[0])?.label || form.projectNeeds[0] || (form.cardType === "contact" ? c.review.naContact : form.cardType === "google-review" ? c.review.naGoogle : c.review.notSelected)],
-    [c.review.custom, form.customRequested ? c.review.yes : c.review.no],
-    ...(form.customRequested ? [[c.review.logo, logoName || c.review.noLogo] as [string, string], ...(form.cardType !== "contact" ? [[c.review.proPhone, form.businessPhone] as [string, string]] : [])] : []),
+    ...(perso ? [
+      [c.review.logo, logoName || c.review.noLogo] as [string, string],
+      [c.design.address, form.businessAddress] as [string, string],
+      [c.review.proPhone, form.businessPhone] as [string, string],
+      [c.design.review, form.designMode === "template" && selectedCover ? c.design.reviewTemplate(coverName(selectedCover)) : form.designMode === "upload" ? c.design.reviewUpload([designFront, designBack].filter(Boolean).length) : "—"] as [string, string],
+    ] : [[c.review.custom, form.customRequested ? c.review.yes : c.review.no] as [string, string]]),
+    ...(!perso && form.customRequested ? [[c.review.logo, logoName || c.review.noLogo] as [string, string], ...(form.cardType !== "contact" ? [[c.review.proPhone, form.businessPhone] as [string, string]] : [])] : []),
   ];
 
   const stepAnim = reduce ? {} : { initial: { opacity: 0, x: dir === "rtl" ? -24 : 24 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: dir === "rtl" ? 24 : -24 }, transition: { duration: 0.35, ease: EASE } };
@@ -553,7 +631,75 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
                     </div>
                   )}
 
-                  {step === 7 && (
+                  {step === 7 && perso && (
+                    <div className="mt-7 flex flex-col gap-[18px]">
+                      <p className="text-[15px] leading-[1.6] text-[#5E5A52]">{c.design.help}</p>
+                      <div className="grid gap-3.5 rounded-[22px] bg-[#F4F3EE] p-[18px] sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <span className="mb-2 block text-[15px] font-semibold">{c.design.logo}</span>
+                          <label htmlFor="f-logo" className="flex h-14 cursor-pointer items-center gap-2.5 rounded-2xl border-[1.5px] border-dashed border-[#0A0703] bg-white px-4 text-[15px] font-semibold transition-colors hover:bg-[#FBFFE6] focus-within:shadow-[0_0_0_4px_rgba(215,255,8,.55)]">
+                            {logoPreview ? <img src={logoPreview} alt="" className="h-9 w-9 shrink-0 rounded-lg object-contain" /> : <I d="M12 16V4M6 10l6-6 6 6M4 20h16" className="h-[18px] w-[18px] shrink-0" />}
+                            <span className="truncate">{logoName || c.importLogo}</span>
+                            <input id="f-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={onLogoChange} className="sr-only" />
+                          </label>
+                        </div>
+                        <Field id="f-ba" label={c.design.address} value={form.businessAddress} onChange={(e) => update("businessAddress", e.target.value)} placeholder={c.proAddressPh} autoComplete="street-address" />
+                        <Field id="f-bp" type="tel" dir="ltr" label={c.proPhone} value={form.businessPhone} onChange={(e) => update("businessPhone", e.target.value)} placeholder={c.proPhonePh} />
+                      </div>
+
+                      <div>
+                        <span className="mb-2 block text-[15px] font-semibold">{c.design.modeTitle}</span>
+                        <div className="grid grid-cols-2 gap-3">
+                          {([["template", c.design.template, c.design.templateHint], ["upload", c.design.upload, c.design.uploadHint]] as const).map(([val, label, hint]) => {
+                            const on = form.designMode === val;
+                            return (
+                              <button key={val} type="button" aria-pressed={on} onClick={() => { update("designMode", val); if (val === "template" && !form.coverId) update("coverId", CARD_COVERS[0].id); }} className={`flex min-h-[76px] flex-col items-start justify-center gap-1 rounded-[18px] px-4 py-3 text-start transition-[transform,box-shadow] hover:-translate-y-0.5 ${on ? "border-2 border-[#0A0703] bg-[#0A0703] text-white" : "border-[1.5px] border-[#E3E1DA] bg-white"}`}>
+                                <span className={`text-[15px] font-semibold ${on ? "text-[#D7FF08]" : ""}`}>{label}</span>
+                                <span className={`text-xs leading-snug ${on ? "text-white/70" : "text-[#6F6B63]"}`}>{hint}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {form.designMode === "template" && (
+                        <div className="flex flex-col gap-3">
+                          {selectedCover && <CoverPreview cover={selectedCover} logo={logoPreview} brand={form.brandName} address={form.businessAddress} />}
+                          <p className="text-[13px] text-[#6F6B63]">{c.design.digital}</p>
+                          <div role="radiogroup" aria-label={c.design.pick} className="grid grid-cols-4 gap-2 sm:gap-3">
+                            {CARD_COVERS.map((cv) => {
+                              const on = form.coverId === cv.id;
+                              return (
+                                <button key={cv.id} type="button" role="radio" aria-checked={on} onClick={() => update("coverId", cv.id)} className="flex flex-col gap-1.5 text-start">
+                                  <span className={`block rounded-[12px] p-[2px] transition-shadow ${on ? "bg-[#0A0703] shadow-[0_0_0_3px_#D7FF08]" : "bg-[#E3E1DA]"}`}><CoverPreview cover={cv} small /></span>
+                                  <span className={`truncate text-[11px] leading-tight sm:text-xs ${on ? "font-semibold" : "text-[#6F6B63]"}`}>{coverName(cv)}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {form.designMode === "upload" && (
+                        <div className="flex flex-col gap-3 rounded-[22px] bg-[#F4F3EE] p-[18px]">
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {([["front", c.design.front, designFront], ["back", c.design.back, designBack]] as const).map(([side, label, file]) => (
+                              <div key={side}>
+                                <span className="mb-2 block text-[15px] font-semibold">{label}</span>
+                                <label htmlFor={`f-design-${side}`} className="flex h-14 cursor-pointer items-center gap-2.5 rounded-2xl border-[1.5px] border-dashed border-[#0A0703] bg-white px-4 text-[15px] font-semibold transition-colors hover:bg-[#FBFFE6] focus-within:shadow-[0_0_0_4px_rgba(215,255,8,.55)]">
+                                  <I d={file ? CHECK : "M12 16V4M6 10l6-6 6 6M4 20h16"} className="h-[18px] w-[18px] shrink-0" /><span className="truncate">{file?.name || c.design.importFile}</span>
+                                  <input id={`f-design-${side}`} type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/svg+xml" onChange={onDesignFile(side)} className="sr-only" />
+                                </label>
+                              </div>
+                            ))}
+                          </div>
+                          <p className="text-[13px] leading-[1.6] text-[#6F6B63]">{c.design.rules}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {step === 7 && !perso && (
                     <div className="mt-7 flex flex-col gap-[18px]">
                       <p className="text-[15px] leading-[1.6] text-[#5E5A52]">{form.cardType === "contact" ? c.customHelpContact : c.customHelp}</p>
                       <div className="grid grid-cols-2 gap-3">

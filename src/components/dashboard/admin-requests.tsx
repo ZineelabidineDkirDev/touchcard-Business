@@ -9,12 +9,16 @@ import { EASE } from "@/components/ui/motion";
 import { activateProspectClientAccess, reconfigureProspectWorkspace, resyncProspectWorkspace, updateProspectPayment, updateProspectStatus } from "@/app/actions/prospects";
 import { AdminResetPasswordButton } from "@/components/prospects/admin-reset-password-button";
 import type { AdminStatusKey } from "@/lib/admin/request-status";
+import { coverSrc, getCardCover } from "@/lib/cards/card-covers";
 
 export type AdminRequestRow = {
   id: string; ref: string; name: string; brand: string; city: string; cardType: string; card: string; price: string; sector: string;
   key: AdminStatusKey; when: string; email: string; phone: string; custom: boolean; formula: string; module: string; adminNotes: string;
   hasUser: boolean; hasWorkspace: boolean; passwordInitialized: boolean; accessEnabled: boolean;
   serviceChoices: { id: string; label: string }[]; selectedService: string;
+  /** Carte Personnalisée : logo, adresse et design choisis par le client. */
+  logoUrl?: string; address?: string;
+  design?: { mode: "template" | "upload"; coverId: string | null; files: string[] } | null;
 };
 
 const CARD_LOOK: Record<string, { bg: string; fg: string; logo: string; shadow: string }> = {
@@ -252,6 +256,8 @@ function Detail({ d, flash, setFlash, askFix, setAskFix }: { d: AdminRequestRow;
         <div className="grid gap-0.5 text-[13px]"><span className="text-[15px] font-semibold">{d.card} · {d.price}</span><span className="text-[#5E5A52]">Formule : {d.formula}</span><span className="text-[#5E5A52]">Personnalisation : {d.custom ? "Oui" : "Non"}</span></div>
       </div>
 
+      {d.cardType === "service" && <DesignBlock d={d} />}
+
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-2 text-sm">
         <dt className="text-[#6F6B63]">E-mail</dt><dd className="font-medium [overflow-wrap:anywhere]">{d.email}</dd>
         <dt className="text-[#6F6B63]">Téléphone</dt><dd className="font-medium">{d.phone}</dd>
@@ -336,5 +342,43 @@ function Detail({ d, flash, setFlash, askFix, setAskFix }: { d: AdminRequestRow;
 
       {flash && <p role="status" className="rounded-xl border-[1.5px] border-[#D7FF08] bg-[#FBFFE6] px-3 py-2.5 text-[13px]">✓ {flash}</p>}
     </>
+  );
+}
+
+/* Design demandé pour une carte Personnalisée : couverture prête (avec le logo) ou fichiers du client. */
+function DesignBlock({ d }: { d: AdminRequestRow }) {
+  const cover = d.design?.mode === "template" ? getCardCover(d.design.coverId) : null;
+  return (
+    <section aria-label="Design de la carte" className="grid gap-2.5 rounded-2xl bg-[#F4F3EE] p-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold">Design de la carte</span>
+        <Link href="/dashboard/designs" className="text-xs font-semibold underline underline-offset-2">Page Designs</Link>
+      </div>
+      {cover ? (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <div className="relative aspect-[856/540] overflow-hidden rounded-xl" style={{ color: cover.fg }}>
+            <img src={coverSrc(cover.id)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-0 flex items-center gap-2 p-3">
+              {d.logoUrl ? <img src={d.logoUrl} alt="Logo du client" className="h-10 w-10 rounded-lg bg-white object-contain p-0.5" /> : null}
+              <span className="truncate text-sm font-bold">{d.brand}</span>
+            </div>
+          </div>
+          <span className="text-xs text-[#5E5A52]">Modèle<br /><b className="text-[#0A0703]">{cover.name.fr}</b></span>
+        </div>
+      ) : d.design?.mode === "upload" ? (
+        <ul className="grid gap-1.5 text-sm">
+          {d.design.files.map((url, i) => (
+            <li key={url}><a href={url} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">{i === 0 ? "Recto" : "Verso"} fourni par le client</a></li>
+          ))}
+          {!d.design.files.length && <li className="text-[#6F6B63]">Aucun fichier reçu.</li>}
+        </ul>
+      ) : (
+        <p className="text-sm text-[#6F6B63]">Aucun design choisi (demande antérieure).</p>
+      )}
+      <div className="grid gap-0.5 text-[13px] text-[#5E5A52]">
+        {d.logoUrl && !cover ? <a href={d.logoUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#0A0703] underline underline-offset-2">Voir le logo</a> : null}
+        {d.address ? <span>Adresse : {d.address}</span> : null}
+      </div>
+    </section>
   );
 }

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { coverSrc, getCardCover } from "@/lib/cards/card-covers";
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import { createClient as createPublicClient } from "@supabase/supabase-js";
@@ -91,6 +92,8 @@ async function PublicCardContent({
   const theme = (card.theme ?? {}) as Record<string, unknown>;
   const template = String(theme.template ?? "contact");
   const accent = typeof theme.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(theme.accent) ? theme.accent : "#D7FF08";
+  const themeCover = getCardCover(typeof theme.cover_id === "string" ? theme.cover_id : null);
+  const headerCover = card.cover_url || (themeCover ? coverSrc(themeCover.id) : null);
   const textColor = typeof theme.text_color === "string" && /^#[0-9a-fA-F]{6}$/.test(theme.text_color) ? theme.text_color : "#0A0703";
   const workspaceConfig = (await loadPublicCardConfig(supabase, card)) as {
     version?: number;
@@ -351,8 +354,8 @@ async function PublicCardContent({
       <PublicCardTracker cardId={card.id} eventType={source} />
       <article className="touchcard-public mx-auto w-full max-w-[440px] overflow-hidden bg-[#F4F3EE] sm:rounded-[32px] sm:shadow-[0_28px_80px_rgba(10,7,3,.14)]">
         <header className="relative h-[196px] overflow-hidden" style={{ background: "radial-gradient(120% 120% at 100% 0%, #3A2E1F 0%, #0A0703 65%)" }}>
-          {card.cover_url
-            ? <><img src={card.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover" /><div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/10 to-black/30" /></>
+          {headerCover
+            ? <><img src={headerCover} alt="" className="absolute inset-0 h-full w-full object-cover" /><div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/10 to-black/30" /></>
             : <><div aria-hidden="true" className="absolute -right-10 top-10 h-[200px] w-[200px] rounded-full blur-[30px]" style={{ backgroundColor: onAccent === "#FFFFFF" ? accent + "66" : accent === "#0A0703" ? "rgba(215,255,8,.35)" : accent + "66" }} /><div aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.14) 1px, transparent 1px)", backgroundSize: "16px 16px" }} /></>}
           <div className="absolute inset-x-3.5 top-4 flex items-center justify-between gap-2">
             {status

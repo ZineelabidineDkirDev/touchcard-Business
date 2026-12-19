@@ -21,6 +21,11 @@ export type ProspectInput = {
   reservationMode: string;
   reservationChannels: string[];
   managementNeeds: string[];
+  /** Carte Personnalisée : modèle prêt ou design fourni par le client. */
+  designMode?: "template" | "upload" | "";
+  coverId?: string;
+  /** URLs publiques des fichiers recto / verso (remplies à l'envoi). */
+  designFiles?: string[];
 };
 
 export type ProspectRequestBody = { request_id: string; prospect: Record<string, unknown> };
@@ -62,13 +67,13 @@ export function buildProspectRequest(input: ProspectInput, requestId: string):
         card_type: input.cardType,
         quantity: Math.min(10, Math.max(1, Math.round(Number(input.quantity ?? 1)) || 1)),
         reason: input.reason.trim() || null,
-        customization_requested: input.customRequested,
+        customization_requested: input.cardType === "service" || input.customRequested,
         brand_name: brandName || null,
-        logo_url: input.customRequested ? input.logoUrl.trim() || null : null,
+        logo_url: input.cardType === "service" || input.customRequested ? input.logoUrl.trim() || null : null,
         business_address: input.businessAddress.trim() || null,
         business_phone: input.businessPhone.trim() || null,
         social_links: (input.socialLinks ?? []).filter((item) => item.url.trim()).map((item) => ({ platform: item.platform, url: item.url.trim() })),
-        project_needs: { selected: selectedProjectNeeds, reservation_mode: selectedProjectNeeds.length ? input.reservationMode || null : null, reservation_channels: selectedProjectNeeds.length ? (input.reservationChannels ?? []).slice(0, 10) : [], management_needs: selectedProjectNeeds.length ? (input.managementNeeds ?? []).slice(0, 20) : [] },
+        project_needs: { selected: selectedProjectNeeds, reservation_mode: selectedProjectNeeds.length ? input.reservationMode || null : null, reservation_channels: selectedProjectNeeds.length ? (input.reservationChannels ?? []).slice(0, 10) : [], management_needs: selectedProjectNeeds.length ? (input.managementNeeds ?? []).slice(0, 20) : [], design: input.cardType === "service" && input.designMode ? { mode: input.designMode, cover_id: input.designMode === "template" ? input.coverId || null : null, files: input.designMode === "upload" ? (input.designFiles ?? []).slice(0, 2) : [] } : null },
       },
     },
   };

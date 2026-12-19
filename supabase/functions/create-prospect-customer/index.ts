@@ -253,6 +253,9 @@ Deno.serve(async (req: Request) => {
     };
 
     const logoUrl = safeHttpUrl(prospect.logo_url);
+    // Carte Personnalisée : la couverture choisie sert aussi d'en-tête à la carte digitale.
+    const chosenCover = cardType === "service" && prospect.project_needs?.design?.mode === "template" ? String(prospect.project_needs.design.cover_id ?? "") : "";
+    const designCover = Object.hasOwn(COVER_ACCENTS, chosenCover) ? chosenCover : "";
     const { data: organization, error: organizationError } = await admin.from("organizations").insert({
       name: organizationName,
       slug: organizationSlug,
@@ -322,7 +325,8 @@ Deno.serve(async (req: Request) => {
       bio: profileDraft?.description || null,
       avatar_url: logoUrl,
       theme: {
-        accent: cardType === "google-review" ? "#16a34a" : cardType === "service" ? "#0ea5e9" : cardType === "e-business" ? "#10b981" : "#6366f1",
+        accent: designCover ? COVER_ACCENTS[designCover] : cardType === "google-review" ? "#16a34a" : cardType === "service" ? "#0ea5e9" : cardType === "e-business" ? "#10b981" : "#6366f1",
+        ...(designCover ? { cover_id: designCover } : {}),
         layout: cardType === "google-review" ? "review" : cardType === "e-business" ? "commerce" : cardType === "service" ? "service" : "classic",
         template: cardType,
         design_id: "default-" + cardType,
@@ -423,3 +427,9 @@ Deno.serve(async (req: Request) => {
     return json({ error: error instanceof Error ? error.message : "Unexpected error" }, 400);
   }
 });
+
+/** Accents des couvertures prêtes (miroir de src/lib/cards/card-covers.ts). */
+const COVER_ACCENTS: Record<string, string> = {
+  "noir-lime": "#D7FF08", "blanc-epure": "#0A0703", "lime-vif": "#0A0703", "bleu-nuit": "#0135B4",
+  "marbre-blanc": "#6B6B6B", "bois-chaud": "#A36B40", "zellige-terracotta": "#B5532E", "noir-or": "#C8A24A",
+};

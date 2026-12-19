@@ -2,6 +2,20 @@
 export type DemandeLocale = "fr" | "en" | "ar";
 
 const fr = {
+  design: {
+    question: "Personnalisez votre carte : logo, adresse et design.",
+    help: "Votre carte Personnalisée porte votre logo et votre adresse, recto et verso. Choisissez une couverture prête ou envoyez votre propre design.",
+    logo: "Logo de votre activité (image, 2 Mo max.)", address: "Adresse de votre établissement",
+    modeTitle: "Design de la carte", template: "Choisir un modèle", templateHint: "8 couvertures prêtes, aperçu en direct",
+    upload: "J’ai mon propre design", uploadHint: "PDF ou image, recto (verso facultatif)",
+    pick: "Choisissez une couverture", preview: "Aperçu avec votre logo", digital: "La même couverture sert d’en-tête à votre carte digitale.",
+    front: "Recto (obligatoire)", back: "Verso (facultatif)", importFile: "Importer un fichier",
+    rules: "Format 85,6 × 54 mm, 3 mm de fond perdu, 300 dpi, 10 Mo max. Nous vérifions le fichier avant impression.",
+    review: "Design", reviewTemplate: (name: string) => `Modèle « ${name} »`, reviewUpload: (n: number) => `Design fourni (${n} fichier${n > 1 ? "s" : ""})`,
+    errLogo: "Ajoutez le logo de votre activité.", errAddress: "Indiquez l’adresse de votre établissement.",
+    errMode: "Choisissez un modèle ou envoyez votre design.", errCover: "Choisissez une couverture.", errFront: "Ajoutez au moins le recto de votre design.",
+    errFile: "Choisissez un PDF ou une image de 10 Mo maximum.", errUpload: "Le design n’a pas pu être envoyé. Réessayez.",
+  },
   back: "Retour à l’accueil", login: "Connexion", language: "Changer de langue",
   badgeSteps: "6 étapes", badge: "Votre demande en quelques minutes",
   titleA: "Devenez", titleB: "client.",
@@ -81,6 +95,20 @@ export type DemandeCopy = typeof fr;
 
 const en: DemandeCopy = {
   ...fr,
+  design: {
+    question: "Customize your card: logo, address and design.",
+    help: "Your Custom card carries your logo and address, front and back. Pick a ready cover or send your own design.",
+    logo: "Business logo (image, 2 MB max.)", address: "Business address",
+    modeTitle: "Card design", template: "Pick a template", templateHint: "8 ready covers, live preview",
+    upload: "I have my own design", uploadHint: "PDF or image, front (back optional)",
+    pick: "Choose a cover", preview: "Preview with your logo", digital: "The same cover is used as the header of your digital card.",
+    front: "Front (required)", back: "Back (optional)", importFile: "Upload a file",
+    rules: "Size 85.6 × 54 mm, 3 mm bleed, 300 dpi, 10 MB max. We check the file before printing.",
+    review: "Design", reviewTemplate: (name: string) => `Template “${name}”`, reviewUpload: (n: number) => `Own design (${n} file${n > 1 ? "s" : ""})`,
+    errLogo: "Add your business logo.", errAddress: "Enter your business address.",
+    errMode: "Pick a template or send your design.", errCover: "Choose a cover.", errFront: "Add at least the front of your design.",
+    errFile: "Choose a PDF or an image of 10 MB max.", errUpload: "Your design could not be uploaded. Please try again.",
+  },
   back: "Back to home", login: "Log in", language: "Change language",
   badgeSteps: "6 steps", badge: "Your request in a few minutes",
   titleA: "Become a", titleB: "client.",
@@ -158,6 +186,20 @@ const en: DemandeCopy = {
 
 const ar: DemandeCopy = {
   ...fr,
+  design: {
+    question: "خصّص بطاقتك: الشعار والعنوان والتصميم.",
+    help: "تحمل بطاقتك المخصصة شعارك وعنوانك على الوجهين. اختر غلافًا جاهزًا أو أرسل تصميمك الخاص.",
+    logo: "شعار نشاطك (صورة، 2 ميغابايت كحد أقصى)", address: "عنوان مؤسستك",
+    modeTitle: "تصميم البطاقة", template: "اختيار نموذج", templateHint: "8 أغلفة جاهزة مع معاينة مباشرة",
+    upload: "لدي تصميمي الخاص", uploadHint: "PDF أو صورة، الوجه الأمامي (الخلفي اختياري)",
+    pick: "اختر غلافًا", preview: "معاينة مع شعارك", digital: "يُستخدم نفس الغلاف كرأس لبطاقتك الرقمية.",
+    front: "الوجه الأمامي (إلزامي)", back: "الوجه الخلفي (اختياري)", importFile: "رفع ملف",
+    rules: "المقاس 85.6 × 54 مم، 3 مم هامش قص، 300 dpi، 10 ميغابايت كحد أقصى. نتحقق من الملف قبل الطباعة.",
+    review: "التصميم", reviewTemplate: (name: string) => `نموذج «${name}»`, reviewUpload: (n: number) => `تصميم خاص (${n} ${n > 1 ? "ملفات" : "ملف"})`,
+    errLogo: "أضف شعار نشاطك.", errAddress: "أدخل عنوان مؤسستك.",
+    errMode: "اختر نموذجًا أو أرسل تصميمك.", errCover: "اختر غلافًا.", errFront: "أضف على الأقل الوجه الأمامي لتصميمك.",
+    errFile: "اختر ملف PDF أو صورة لا تتجاوز 10 ميغابايت.", errUpload: "تعذر رفع التصميم. حاول مرة أخرى.",
+  },
   back: "العودة إلى الرئيسية", login: "تسجيل الدخول", language: "تغيير اللغة",
   badgeSteps: "6 خطوات", badge: "طلبك في بضع دقائق",
   titleA: "كن", titleB: "عميلاً.",

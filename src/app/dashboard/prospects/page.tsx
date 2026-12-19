@@ -14,7 +14,8 @@ type Query = {
 
 type ProspectRecord = {
   id: string; user_id: string | null; full_name: string; city: string | null; email: string; phone: string; card_type: string;
-  activity_sector: string | null; project_needs: { selected?: string[] } | null; customization_requested: boolean | null; brand_name: string | null;
+  activity_sector: string | null; project_needs: { selected?: string[]; design?: { mode?: string; cover_id?: string | null; files?: string[] } | null } | null;
+  logo_url?: string | null; business_address?: string | null; customization_requested: boolean | null; brand_name: string | null;
   status: string; admin_notes: string | null; password_initialized: boolean | null; client_access_enabled: boolean | null; created_at: string;
   payment_status?: string | null; quantity?: number | null;
 };
@@ -75,6 +76,10 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
       module: hasModule ? (choice ? choice.description.replace(/\.$/, "") : "Prestations et demandes de devis") : `Aucun (offre ${card})`,
       adminNotes: p.admin_notes ?? "", hasUser: Boolean(p.user_id), hasWorkspace: Boolean(p.user_id && owners.has(p.user_id)),
       passwordInitialized: Boolean(p.password_initialized), accessEnabled: Boolean(p.client_access_enabled),
+      logoUrl: p.logo_url ?? "", address: p.business_address ?? "",
+      design: p.project_needs?.design && (p.project_needs.design.mode === "template" || p.project_needs.design.mode === "upload")
+        ? { mode: p.project_needs.design.mode, coverId: p.project_needs.design.cover_id ?? null, files: Array.isArray(p.project_needs.design.files) ? p.project_needs.design.files : [] }
+        : null,
       serviceChoices: getServiceChoices(String(p.activity_sector ?? "")).map((c) => ({ id: c.id, label: c.label })), selectedService: selected[0] ?? "",
     };
   });

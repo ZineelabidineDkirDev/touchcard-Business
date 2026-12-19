@@ -154,8 +154,9 @@ Deno.serve(async (req: Request) => {
           reservation_mode: ["e-business", "service"].includes(cardType) ? String(prospect.project_needs.reservation_mode ?? "").slice(0, 80) || null : null,
           reservation_channels: [],
           management_needs: [],
+          design: sanitizeDesign(cardType, prospect.project_needs.design),
         }
-      : { selected: [], reservation_mode: null, reservation_channels: [], management_needs: [] };
+      : { selected: [], reservation_mode: null, reservation_channels: [], management_needs: [], design: null };
 
     const quantity = Math.min(10, Math.max(1, Math.round(Number(prospect.quantity ?? 1)) || 1));
     const row: Record<string, unknown> = {
@@ -199,3 +200,16 @@ Deno.serve(async (req: Request) => {
     return json(req, { error: "Une erreur technique est survenue. Veuillez réessayer." }, 500);
   }
 });
+
+/** Design de la carte Personnalisée : modèle prêt (cover_id) ou fichiers fournis par le client. */
+function sanitizeDesign(cardType: string, raw: unknown) {
+  if (cardType !== "service" || !raw || typeof raw !== "object") return null;
+  const d = raw as Record<string, unknown>;
+  const mode = d.mode === "upload" ? "upload" : d.mode === "template" ? "template" : null;
+  if (!mode) return null;
+  const coverId = mode === "template" && typeof d.cover_id === "string" && /^[a-z0-9-]{1,40}$/.test(d.cover_id) ? d.cover_id : null;
+  const files = mode === "upload" && Array.isArray(d.files)
+    ? d.files.filter((f): f is string => typeof f === "string" && /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/prospect-designs\//.test(f)).slice(0, 2).map((f) => f.slice(0, 1000))
+    : [];
+  return { mode, cover_id: coverId, files };
+}
