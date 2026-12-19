@@ -1,0 +1,56 @@
+# Vérifications automatiques à chaque envoi sur main (et sur chaque pull request) :
+# types TypeScript, compilation du site Next.js, types des fonctions Supabase (Deno).
+name: Vérifications
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    name: Site (types + compilation)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Valeurs publiques (déjà dans .env.example) : nécessaires à la compilation.
+      NEXT_PUBLIC_SUPABASE_URL: https://qbgbonrkrqqundbpclzx.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_S7AuXAnkdUj8agfzfBUixA_1p8SL5qv
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Types TypeScript
+        run: npx tsc --noEmit -p .
+      - name: Compilation Next.js
+        run: npm run build
+
+  edge-functions:
+    name: Fonctions Supabase (types Deno)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Types des fonctions
+        # Copie hors du projet : le package.json du site ne doit pas interférer avec Deno.
+        run: |
+          dir="$RUNNER_TEMP/edge"
+          mkdir -p "$dir"
+          cp -r supabase/functions "$dir/functions"
+          echo '{"nodeModulesDir":"auto"}' > "$dir/deno.json"
+          cd "$dir"
+          for f in functions/*/index.ts; do
+            echo "::group::$f"
+            deno check "$f"
+            echo "::endgroup::"
+          done

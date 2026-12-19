@@ -164,7 +164,7 @@ Deno.serve(async (req: Request) => {
     const submitted = body.workspace_config ?? {};
     const cardType = String(submitted.template ?? "");
     if (!["e-business", "contact", "service", "google-review"].includes(cardType)) return json({ error: "Invalid card template" }, 400);
-    let selectedModules = Array.isArray(submitted.modules) ? [...new Set(submitted.modules.map((value: unknown) => String(value)))] : [];
+    let selectedModules: string[] = Array.isArray(submitted.modules) ? [...new Set<string>(submitted.modules.map((value: unknown) => String(value)))] : [];
     if (selectedModules.some((module) => !allowedModules.has(module))) return json({ error: "Unknown workspace module" }, 400);
     if (!selectedModules.includes("dashboard")) selectedModules.unshift("dashboard");
     if (!selectedModules.includes("digital_card")) return json({ error: "The public digital card module is required" }, 400);
