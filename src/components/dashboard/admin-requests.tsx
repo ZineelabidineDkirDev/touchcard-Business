@@ -363,7 +363,7 @@ function DesignBlock({ d }: { d: AdminRequestRow }) {
               <span className="truncate text-sm font-bold">{d.brand}</span>
             </div>
           </div>
-          <span className="text-xs text-[#5E5A52]">Modèle<br /><b className="text-[#0A0703]">{cover.name.fr}</b></span>
+          <span className="text-xs text-[#5E5A52]">Modèle<br /><b className="text-[#0A0703]">{cover.name.fr}</b><br />{cover.effect.fr}</span>
         </div>
       ) : d.design?.mode === "upload" ? (
         <ul className="grid gap-1.5 text-sm">
