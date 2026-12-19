@@ -45,12 +45,23 @@ const empty: ProspectInput = {
 const DESIGN_MAX = 10 * 1024 * 1024;
 const DESIGN_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/svg+xml"];
 
-function CardChip() {
+/* QR décoratif de l'aperçu (le vrai QR de la carte est ajouté à l'impression). */
+const QR_SIZE = 21;
+const QR_CELLS = (() => {
+  const cells: [number, number][] = [];
+  const finder = (x: number, y: number) => x < 7 && y < 7 || x >= QR_SIZE - 7 && y < 7 || x < 7 && y >= QR_SIZE - 7;
+  for (let y = 0; y < QR_SIZE; y++) for (let x = 0; x < QR_SIZE; x++) {
+    if (finder(x, y)) continue;
+    if (((x * 7 + y * 13 + x * y * 3) % 5) < 2) cells.push([x, y]);
+  }
+  return cells;
+})();
+function QrMark() {
+  const eye = (x: number, y: number) => <g key={`${x}-${y}`}><rect x={x} y={y} width="7" height="7" fill="#0A0703" /><rect x={x + 1} y={y + 1} width="5" height="5" fill="#fff" /><rect x={x + 2} y={y + 2} width="3" height="3" fill="#0A0703" /></g>;
   return (
-    <svg aria-hidden="true" viewBox="0 0 50 38" className="h-8 w-[42px] shrink-0 drop-shadow-sm sm:h-9 sm:w-12">
-      <defs><linearGradient id="chip-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#F2DC9B" /><stop offset=".5" stopColor="#C9A24E" /><stop offset="1" stopColor="#E9CF83" /></linearGradient></defs>
-      <rect x=".5" y=".5" width="49" height="37" rx="7" fill="url(#chip-g)" stroke="#9C7A2E" strokeOpacity=".5" />
-      <path d="M17 .5v11.5M33 .5v11.5M17 26v11.5M33 26v11.5M.5 13h16.5M33 13h16.5M.5 25h16.5M33 25h16.5M17 12h16v14H17z" fill="none" stroke="#8A6A24" strokeOpacity=".55" strokeWidth="1" />
+    <svg aria-hidden="true" viewBox={`0 0 ${QR_SIZE} ${QR_SIZE}`} className="h-full w-full" shapeRendering="crispEdges">
+      {QR_CELLS.map(([x, y]) => <rect key={`${x}.${y}`} x={x} y={y} width="1" height="1" fill="#0A0703" />)}
+      {eye(0, 0)}{eye(QR_SIZE - 7, 0)}{eye(0, QR_SIZE - 7)}
     </svg>
   );
 }
@@ -67,12 +78,19 @@ function CoverPreview({ cover, logo, brand, address, small = false }: { cover: C
             <img src={logo || "/brand/touchcard-mark.svg"} alt="" className="h-12 w-12 rounded-xl bg-white object-contain p-1 shadow-sm sm:h-14 sm:w-14" />
             <span className="min-w-0 truncate text-lg font-bold tracking-tight sm:text-xl">{brand || "Votre marque"}</span>
           </div>
-          {/* Puce et symbole sans contact, comme sur une carte bancaire */}
-          <div className="flex items-center gap-2.5">
-            <CardChip />
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6 shrink-0 opacity-80" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M6 8.5a6 6 0 0 1 0 7M9.5 6a10 10 0 0 1 0 12M13 3.5a14 14 0 0 1 0 17" /></svg>
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <span className="mb-1.5 flex items-center gap-1.5 text-sm font-extrabold tracking-wide sm:text-base">
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round"><path d="M6 8.5a6 6 0 0 1 0 7M9.5 6a10 10 0 0 1 0 12M13 3.5a14 14 0 0 1 0 17" /></svg>NFC
+              </span>
+              <span className="line-clamp-2 text-[10px] font-medium uppercase leading-snug tracking-[0.08em] opacity-85 sm:text-[11px]">{address}</span>
+            </div>
+            {/* QR « SCAN ME » sur fond blanc, comme sur les cartes NFC */}
+            <span className="flex w-[22%] shrink-0 flex-col items-center gap-0.5 rounded-lg bg-white p-1.5 pb-1 text-[#0A0703] shadow-sm">
+              <span className="aspect-square w-full"><QrMark /></span>
+              <span className="text-[7px] font-semibold tracking-[0.12em] sm:text-[8px]">SCAN ME</span>
+            </span>
           </div>
-          <span className="line-clamp-2 max-w-[75%] text-[11px] font-medium uppercase leading-snug tracking-[0.08em] opacity-85 sm:text-xs">{address}</span>
         </div>
       )}
     </div>
