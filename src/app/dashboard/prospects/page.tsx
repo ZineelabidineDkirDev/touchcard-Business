@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
-import { getAllServiceChoices, getServiceChoice } from "@/lib/cards/service-choice-registry";
+import { getServiceChoice, getServiceChoices } from "@/lib/cards/service-choice-registry";
 import { adminStatusKey, CARD_LABELS, cardQuantity, formatDh, orderAmount } from "@/lib/admin/request-status";
 import { getAdminSettings } from "@/lib/admin/settings";
 import { AdminRequests, type AdminRequestRow } from "@/components/dashboard/admin-requests";
@@ -75,7 +75,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
       module: hasModule ? (choice ? choice.description.replace(/\.$/, "") : "Prestations et demandes de devis") : `Aucun (offre ${card})`,
       adminNotes: p.admin_notes ?? "", hasUser: Boolean(p.user_id), hasWorkspace: Boolean(p.user_id && owners.has(p.user_id)),
       passwordInitialized: Boolean(p.password_initialized), accessEnabled: Boolean(p.client_access_enabled),
-      serviceChoices: getAllServiceChoices(String(p.activity_sector ?? "")).map((c) => ({ id: c.id, label: c.label })), selectedService: selected[0] ?? "",
+      serviceChoices: getServiceChoices(String(p.activity_sector ?? "")).map((c) => ({ id: c.id, label: c.label })), selectedService: selected[0] ?? "",
     };
   });
 

@@ -63,12 +63,6 @@ const fr = {
     note: "Les tarifs concernent les modèles de cartes NFC. Les options de personnalisation et la livraison sont confirmées avant la validation de la commande.",
     stars: "5 étoiles",
   },
-  ebiz: {
-    title: "Tous les services de l’espace E-Business",
-    intro: "Avec la carte E-Business, votre espace s’adapte à votre métier. Choisissez le service qui vous correspond lors de votre demande.",
-    cta: "Choisir E-Business",
-    items: ["Commerce & vente de produits", "Beauté & bien-être", "Éducation & formation", "Profil professionnel & portfolio", "Prestations & devis", "Boutique en ligne & commandes", "Rendez-vous & réservations", "Restaurant & café", "Immobilier & visites", "Hébergement & chambres", "Clinique vétérinaire", "Cabinet médical", "Artisan & dépannage", "Photographe & vidéaste", "Pâtisserie & gâteaux", "Artiste", "Musicien, chanteur & DJ", "Artisanat d’art & fait main", "Location de voitures", "Salle de sport & abonnements", "École & centre de formation"],
-  },
   faq: {
     title: "Vos questions, nos réponses.", intro: "Une question qui n’est pas ici ? Notre équipe vous répond.", contact: "Nous contacter",
     items: [
@@ -152,12 +146,6 @@ const en: LandingCopy = {
     note: "Prices apply to NFC card models. Customization options and delivery are confirmed before the order is approved.",
     stars: "5 stars",
   },
-  ebiz: {
-    title: "Every service in the E-Business space",
-    intro: "With the E-Business card, your space adapts to your trade. Pick the service that fits you when you send your request.",
-    cta: "Choose E-Business",
-    items: ["Retail & product sales", "Beauty & wellness", "Education & training", "Professional profile & portfolio", "Services & quotes", "Online shop & orders", "Appointments & bookings", "Restaurant & café", "Real estate & viewings", "Accommodation & rooms", "Veterinary clinic", "Medical practice", "Tradesman & repairs", "Photographer & videographer", "Pastry & cakes", "Artist", "Musician, singer & DJ", "Arts & handicrafts", "Car rental", "Gym & memberships", "School & training centre"],
-  },
   faq: {
     title: "Your questions, our answers.", intro: "Can’t find your question? Our team will answer.", contact: "Contact us",
     items: [
@@ -238,12 +226,6 @@ const ar: LandingCopy = {
     rows: ["الملف الرقمي وبيانات الاتصال", "المشاركة عبر NFC ورمز QR والرابط", "وصول مباشر إلى صفحتك على Google", "الخدمات والروابط المهنية", "جهات اتصال مركزية (CRM)", "إحصائيات التفاعل", "شعار وتصميم مخصصان"],
     note: "تخص الأسعار نماذج بطاقات NFC. يتم تأكيد خيارات التخصيص والتوصيل قبل اعتماد الطلب.",
     stars: "5 نجوم",
-  },
-  ebiz: {
-    title: "كل خدمات مساحة E-Business",
-    intro: "مع بطاقة E-Business تتكيف مساحتك مع مهنتك. اختر الخدمة المناسبة لك عند إرسال طلبك.",
-    cta: "اختيار E-Business",
-    items: ["التجارة وبيع المنتجات", "التجميل والعناية", "التعليم والتكوين", "الملف المهني والأعمال", "الخدمات وعروض الأسعار", "متجر إلكتروني وطلبات", "المواعيد والحجوزات", "مطعم ومقهى", "العقار والزيارات", "الإيواء والغرف", "عيادة بيطرية", "عيادة طبية", "حرفي وإصلاحات", "مصور وفيديو", "حلويات وكعك", "فنان", "موسيقي ومغني و DJ", "الصناعة التقليدية", "كراء السيارات", "قاعة رياضة واشتراكات", "مدرسة ومركز تكوين"],
   },
   faq: {
     title: "أسئلتكم، وأجوبتنا.", intro: "لم تجد سؤالك؟ فريقنا يجيبك.", contact: "اتصل بنا",

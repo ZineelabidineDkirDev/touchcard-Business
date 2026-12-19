@@ -36,17 +36,6 @@ export function getServiceChoices(sector = "") {
   return [...sectorChoices, ...generalChoices];
 }
 
-/** Formules des autres métiers (absentes de getServiceChoices) : proposées en plus pour la carte E-Business. */
-export function getOtherServiceChoices(sector = "") {
-  const shown = new Set(getServiceChoices(sector).map((choice) => choice.id));
-  return choices.filter((choice) => !shown.has(choice.id));
-}
-
-/** Toutes les formules de l'application, celles du secteur en premier. */
-export function getAllServiceChoices(sector = "") {
-  return [...getServiceChoices(sector), ...getOtherServiceChoices(sector)];
-}
-
 /** Formules recommandées pour un secteur (diagnostic automatique dans « Devenir client »). */
 export function recommendedServiceIds(sector = "") {
   const normalizedSector = normalize(sector);

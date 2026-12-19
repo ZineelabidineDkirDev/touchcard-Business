@@ -501,19 +501,6 @@ export function LandingPage({ userName, pricing = DEFAULT_PUBLIC_PRICING }: { us
             })}
           </Stagger>
           <p className="mx-auto mt-10 max-w-[720px] text-center text-sm leading-[1.6] text-[#6F6B63]">{c.pricing.note}</p>
-          <Reveal className="mx-auto mt-12 max-w-[1080px] rounded-[32px] bg-[#0A0703] p-6 text-white sm:p-10">
-            <div className="flex flex-wrap items-end justify-between gap-5">
-              <div className="max-w-[620px]">
-                <span className="inline-block rounded-full bg-[#D7FF08] px-3 py-1 text-xs font-bold text-[#0A0703]">E-Business · {c.ebiz.items.length}</span>
-                <h3 className="mt-3 text-[26px] font-semibold leading-[1.15] tracking-[-0.03em] sm:text-[32px]">{c.ebiz.title}</h3>
-                <p className="mt-3 text-[15px] leading-[1.6] text-white/70">{c.ebiz.intro}</p>
-              </div>
-              <Btn href={ctaHref} variant="lime" size="sm">{c.ebiz.cta}<Icon name="arrow-up" className="h-3.5 w-3.5 rtl:-scale-x-100" /></Btn>
-            </div>
-            <ul className="mt-7 flex flex-wrap gap-2">
-              {c.ebiz.items.map((item) => <li key={item} className="rounded-full border border-white/15 px-3.5 py-2 text-sm text-white/90">{item}</li>)}
-            </ul>
-          </Reveal>
         </div>
       </section>
 
