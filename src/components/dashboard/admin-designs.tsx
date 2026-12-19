@@ -1,5 +1,6 @@
 "use client";
 
+import { Pager, usePagination } from "@/components/dashboard/pagination";
 import { useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -60,6 +61,7 @@ export function AdminDesigns({ rows, kpis, initialSel, notice }: { rows: DesignR
   const reduce = useReducedMotion();
   const [filter, setFilter] = useState<string>(rows.some((r) => r.status === "pending") ? "pending" : "all");
   const visible = rows.filter((r) => filter === "all" || r.status === filter);
+  const pg = usePagination(visible.length, filter);
   const [sel, setSel] = useState(initialSel && rows.some((r) => r.id === initialSel) ? initialSel : visible[0]?.id ?? rows[0]?.id ?? "");
   const [face, setFace] = useState(0);
   const [flash, setFlash] = useState("");
@@ -111,7 +113,7 @@ export function AdminDesigns({ rows, kpis, initialSel, notice }: { rows: DesignR
 
       <div className="flex flex-wrap items-start gap-5">
         <motion.section {...up(2)} className="grid min-w-0 flex-[999_1_560px] grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3.5">
-          {visible.map((r) => {
+          {pg.slice(visible).map((r) => {
             const on = r.id === sel, s = ST[r.status];
             return (
               <button key={r.id} type="button" onClick={() => pick(r.id)} aria-pressed={on}
@@ -125,6 +127,7 @@ export function AdminDesigns({ rows, kpis, initialSel, notice }: { rows: DesignR
             );
           })}
           {!visible.length && <p className="m-2 text-sm text-[#6F6B63]">{rows.length ? "Aucun design dans cette liste." : "Aucune demande de modèle pour le moment. Les choix des clients apparaîtront ici."}</p>}
+          <Pager state={pg} label="designs" className="col-span-full" />
         </motion.section>
 
         <AnimatePresence mode="wait">

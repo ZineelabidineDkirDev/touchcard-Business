@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/dashboard/pagination";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ClientKpis, ClientPageHeader, clientDarkPanel, clientPanel } from "@/components/dashboard/client-ui";
@@ -63,7 +64,7 @@ export default async function HealthcarePage({searchParams}:{searchParams:Promis
   <section id="rendez-vous" className="space-y-4">
    <div><h2 className="text-xl font-black text-slate-950">Rendez-vous patients</h2><p className="mt-1 text-sm text-slate-500">Confirmez en un geste puis prévenez le patient sur WhatsApp. Aucun diagnostic ni dossier médical n’est stocké ici.</p></div>
    <RequestFilters basePath="/dashboard/healthcare" statuses={appointmentStatuses} active={view.key} extra="#rendez-vous"/>
-   <div className="grid gap-3.5 lg:grid-cols-2">{shownAppointments.map((a:any)=>{
+   <PaginatedList key={view.key} label="rendez-vous" className="grid gap-3.5 lg:grid-cols-2">{shownAppointments.map((a:any)=>{
     const when=a.starts_at?`${dateTimeLabel(a.starts_at)}${a.ends_at?" – "+new Date(a.ends_at).toLocaleTimeString("fr-FR",{timeZone:"Africa/Casablanca",hour:"2-digit",minute:"2-digit"}):""}`:"";
     return <RequestCard key={a.id} id={a.id} kind={a.consultation_mode==="teleconsultation"?"Téléconsultation":"Rendez-vous au cabinet"} name={a.patient_name} createdAt={a.created_at}
      status={a.status} statusLabel={healthStatus} statuses={["pending","confirmed","completed","rejected","cancelled"]} actions={healthActions(a.status)} formAction={updateHealthcareAppointmentStatus} canManage={canManage}
@@ -71,7 +72,7 @@ export default async function HealthcarePage({searchParams}:{searchParams:Promis
      details={[serviceName(a.service_id),practitioners.length>1||a.practitioner_id?practitionerName(a.practitioner_id):null,a.location_id?locationName(a.location_id):null]}
      phone={a.patient_phone} email={a.patient_email}
      whatsapp={whatsappLink(a.patient_phone,healthMessage(a.patient_name,orgName,a.status,when))}/>;
-   })}</div>
+   })}</PaginatedList>
    {!shownAppointments.length&&<Empty text={appointments.length?"Aucun rendez-vous dans cet onglet.":"Les rendez-vous demandés depuis votre carte NFC apparaîtront ici."}/>}
   </section>
 

@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/dashboard/pagination";
 import { createCreativeItem, deleteCreativeItem, setCreativeItemVisibility } from "@/app/actions/business-modules";
 import { MediaGalleryPicker } from "@/components/dashboard/media-gallery-picker";
 import { MediaImagePicker } from "@/components/dashboard/media-image-picker";
@@ -53,7 +54,7 @@ export function CreativeItemsSection({ organizationId, canManage, items, showPro
         <div className="sm:col-span-2"><MediaGalleryPicker organizationId={organizationId} name="images" label="Photos" /></div>
         <button className="rounded-xl bg-[#0A0703] px-4 py-3 text-sm font-black text-[#D7FF08] sm:col-span-2">Ajouter à la galerie</button>
       </form>}
-      <div className="grid gap-3 md:grid-cols-2">{projects.map((item) => <Row key={item.id} item={item} canManage={canManage} meta={[item.metadata?.category, item.metadata?.location, (item.metadata?.images?.length ?? 0) + " photo(s)"].filter(Boolean).join(" · ")} />)}{!projects.length && <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 md:col-span-2">Aucune photo pour l’instant.</p>}</div>
+      <PaginatedList label="albums" className="grid gap-3 md:grid-cols-2" empty={<p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 md:col-span-2">Aucune photo pour l’instant.</p>}>{projects.map((item) => <Row key={item.id} item={item} canManage={canManage} meta={[item.metadata?.category, item.metadata?.location, (item.metadata?.images?.length ?? 0) + " photo(s)"].filter(Boolean).join(" · ")} />)}</PaginatedList>
     </Section>}
 
     {showMusic && <Section id="musique" title="Musique · titres & albums" intro="Ajoutez vos titres (lien Spotify, SoundCloud, YouTube ou Anghami) et vos albums. Un album avec un prix peut être acheté depuis votre carte.">
@@ -67,7 +68,7 @@ export function CreativeItemsSection({ organizationId, canManage, items, showPro
         <div className="sm:col-span-2 lg:col-span-4"><MediaImagePicker organizationId={organizationId} name="image_url" label="Pochette" /></div>
         <button className="rounded-xl bg-[#0A0703] px-4 py-3 text-sm font-black text-[#D7FF08] sm:col-span-2 lg:col-span-4">Ajouter</button>
       </form>}
-      <div className="grid gap-3 md:grid-cols-2">{tracks.map((item) => <Row key={item.id} item={item} canManage={canManage} meta={[item.metadata?.kind === "album" ? "Album" : "Titre", item.metadata?.year, item.price > 0 ? dh(item.price) : "Écoute gratuite"].filter(Boolean).join(" · ")} />)}{!tracks.length && <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 md:col-span-2">Aucun titre pour l’instant.</p>}</div>
+      <PaginatedList label="titres" className="grid gap-3 md:grid-cols-2" empty={<p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 md:col-span-2">Aucun titre pour l’instant.</p>}>{tracks.map((item) => <Row key={item.id} item={item} canManage={canManage} meta={[item.metadata?.kind === "album" ? "Album" : "Titre", item.metadata?.year, item.price > 0 ? dh(item.price) : "Écoute gratuite"].filter(Boolean).join(" · ")} />)}</PaginatedList>
     </Section>}
 
     {showMusic && <Section title="Concerts & événements · billetterie" intro="Vos prochaines dates : vos fans achètent leurs billets depuis la carte. Le nombre de places est respecté automatiquement ; les événements passés disparaissent de la carte.">
@@ -84,7 +85,7 @@ export function CreativeItemsSection({ organizationId, canManage, items, showPro
         <div className="sm:col-span-2 lg:col-span-4"><MediaImagePicker organizationId={organizationId} name="image_url" label="Affiche" /></div>
         <button className="rounded-xl bg-[#0A0703] px-4 py-3 text-sm font-black text-[#D7FF08] sm:col-span-2 lg:col-span-4">Ajouter l’événement</button>
       </form>}
-      <div className="grid gap-3 md:grid-cols-2">{events.map((item) => <Row key={item.id} item={item} canManage={canManage} meta={[eventDate(item.metadata?.starts_at), item.metadata?.city, item.price > 0 ? dh(item.price) : "Entrée libre", item.capacity ? item.capacity + " billets" : ""].filter(Boolean).join(" · ")} />)}{!events.length && <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 md:col-span-2">Aucun événement pour l’instant.</p>}</div>
+      <PaginatedList label="événements" className="grid gap-3 md:grid-cols-2" empty={<p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 md:col-span-2">Aucun événement pour l’instant.</p>}>{events.map((item) => <Row key={item.id} item={item} canManage={canManage} meta={[eventDate(item.metadata?.starts_at), item.metadata?.city, item.price > 0 ? dh(item.price) : "Entrée libre", item.capacity ? item.capacity + " billets" : ""].filter(Boolean).join(" · ")} />)}</PaginatedList>
     </Section>}
   </>;
 }

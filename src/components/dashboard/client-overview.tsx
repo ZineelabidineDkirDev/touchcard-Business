@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Pager, usePagination } from "@/components/dashboard/pagination";
 import { useEffect, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { motion, useReducedMotion } from "framer-motion";
@@ -54,6 +55,7 @@ const Arrow = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 
 export function ClientOverview({ data: d }: { data: OverviewData }) {
   const reduce = useReducedMotion();
   const [range, setRange] = useState<"7" | "30">("7");
+  const contactsPg = usePagination(d.contacts.length);
   const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState("");
   useEffect(() => { const t = window.setTimeout(() => setOrigin(window.location.origin), 0); return () => window.clearTimeout(t); }, []);
@@ -169,7 +171,7 @@ export function ClientOverview({ data: d }: { data: OverviewData }) {
               <table className="w-full min-w-[520px] border-collapse text-sm">
                 <thead><tr className="text-left text-[13px] text-[#6F6B63]">{["Contact", "Source", "Date", "Statut"].map((h) => <th key={h} className="px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>
                 <tbody>
-                  {d.contacts.map((c, i) => (
+                  {contactsPg.slice(d.contacts).map((c, i) => (
                     <tr key={c.id} className="border-t border-[#ECEBE6]">
                       <td className="px-2 py-3"><div className="flex items-center gap-2.5"><span className={`inline-flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full text-xs font-bold ${i % 2 ? "bg-[#F4F3EE]" : "bg-[#0A0703] text-[#D7FF08]"}`}>{c.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}</span><span className="min-w-0"><span className="block whitespace-nowrap font-semibold">{c.name}</span>{c.company !== "—" && <span className="block text-xs text-[#6F6B63]">{c.company}</span>}</span></div></td>
                       <td className="whitespace-nowrap px-2 py-3">{c.source}</td>
@@ -179,7 +181,9 @@ export function ClientOverview({ data: d }: { data: OverviewData }) {
                   ))}
                 </tbody>
               </table>
-            ) : <p className="rounded-[20px] bg-[#F4F3EE] p-6 text-center text-sm text-[#6F6B63]">Les personnes qui enregistrent votre carte ou vous écrivent apparaîtront ici.</p>}
+            ) : null}
+            {d.contacts.length > 0 && <Pager state={contactsPg} label="contacts" />}
+            {!d.contacts.length && <p className="rounded-[20px] bg-[#F4F3EE] p-6 text-center text-sm text-[#6F6B63]">Les personnes qui enregistrent votre carte ou vous écrivent apparaîtront ici.</p>}
           </div>
         </section>
 
@@ -332,6 +336,7 @@ function Leads({ d, head }: { d: OverviewData; head: (r?: ReactNode) => ReactNod
   const m = d.module;
   const ACTION = { rental: [updateRentalBookingStatus, "confirmed"], gym: [updateGymRegistrationStatus, "approved"], school: [updateSchoolEnrollmentStatus, "accepted"], request: [updateWorkspaceRequestStatus, "confirmed"] } as const;
   const refused = (s: string) => ["rejected", "cancelled"].includes(s);
+  const pg = usePagination(d.leads.length);
   return (
     <section className={`${panel} flex-[3_1_520px]`}>
       {head()}
@@ -340,7 +345,7 @@ function Leads({ d, head }: { d: OverviewData; head: (r?: ReactNode) => ReactNod
           <table className="w-full min-w-[560px] border-collapse text-sm">
             <thead><tr className="text-left text-[13px] text-[#6F6B63]">{["Client", m.col ?? "Demande", "Quand", "Statut", ""].map((h, i) => <th key={i} className="px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>
             <tbody>
-              {d.leads.slice(0, 6).map((l) => {
+              {pg.slice(d.leads).map((l) => {
                 const [action, to] = ACTION[l.table];
                 return (
                   <tr key={l.id} className="border-t border-[#ECEBE6]">
@@ -354,7 +359,9 @@ function Leads({ d, head }: { d: OverviewData; head: (r?: ReactNode) => ReactNod
               })}
             </tbody>
           </table>
-        ) : <p className="rounded-[20px] bg-[#F4F3EE] p-6 text-center text-sm text-[#6F6B63]">Les demandes envoyées depuis votre page apparaîtront ici.</p>}
+        ) : null}
+        <Pager state={pg} label="demandes" />
+        {!d.leads.length && <p className="rounded-[20px] bg-[#F4F3EE] p-6 text-center text-sm text-[#6F6B63]">Les demandes envoyées depuis votre page apparaîtront ici.</p>}
       </div>
     </section>
   );

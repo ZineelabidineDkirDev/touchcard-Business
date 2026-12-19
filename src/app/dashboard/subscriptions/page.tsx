@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/dashboard/pagination";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -95,9 +96,9 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
 
       {visible.length === 0 && <p className="rounded-[24px] border border-[#ECEBE6] bg-white p-6 text-sm text-[#6F6B63]">{rows.length ? "Rien à traiter : toutes les échéances sont à plus de 30 jours." : "Aucun espace sous abonnement pour l’instant."}</p>}
 
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-3.5 lg:grid-cols-2">
+      <PaginatedList label="espaces" focusIndex={visible.findIndex((v) => v.org.id === query.sel)} className="grid grid-cols-[minmax(0,1fr)] gap-3.5 lg:grid-cols-2">
         {visible.map(({ org, contact, phone, card, state, message, last }) => (
-          <li key={org.id} id={org.id} className={`flex min-w-0 flex-col gap-3.5 rounded-[24px] border bg-white p-4 sm:p-5 ${query.sel === org.id ? "border-[#0A0703]" : "border-[#ECEBE6]"}`}>
+          <div key={org.id} id={org.id} className={`flex min-w-0 flex-col gap-3.5 rounded-[24px] border bg-white p-4 sm:p-5 ${query.sel === org.id ? "border-[#0A0703]" : "border-[#ECEBE6]"}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="truncate text-[17px] font-semibold">{org.name}</div>
@@ -130,9 +131,9 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
                 <button className="h-10 rounded-full bg-[#D7FF08] px-4 text-sm font-semibold text-[#0A0703]">Renouvelé +1 an</button>
               </form>
             </div>
-          </li>
+          </div>
         ))}
-      </ul>
+      </PaginatedList>
     </div>
   );
 }

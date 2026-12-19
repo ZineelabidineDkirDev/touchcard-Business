@@ -10,6 +10,7 @@ import { whatsappLink } from "@/lib/requests/format";
 import { WhatsAppIcon } from "@/components/dashboard/request-card";
 import { currentSiteUrl } from "@/lib/site-url";
 import { findMoroccoCity, MOROCCO_PATH, MOROCCO_VIEWBOX } from "@/lib/admin/morocco-map";
+import { ConversionDonut, type DonutRate, type DonutSegment } from "@/components/dashboard/conversion-donut";
 import { AdminTitle, Panel, adminBtnGhost, adminBtnInk, adminField } from "@/components/dashboard/admin-ui";
 
 type Prospect = {
@@ -101,11 +102,19 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const pendingCount = pendingList.length;
   const pendingCash = pendingList.reduce((t, p) => t + price(p), 0);
   // Entonnoir : sur les demandes de la période, combien ont payé, combien ont un espace activé.
-  const funnel = [
-    { label: "Demandes reçues", n: inPeriod.length, cls: "bg-[#0A0703]" },
-    { label: "Paiement reçu", n: inPeriod.filter(isPaid).length, cls: "bg-[#5E5A52]" },
-    { label: "Espace créé", n: validated, cls: "bg-[#A19D94]" },
-    { label: "Accès ouvert", n: key("live", inPeriod), cls: "bg-[#D7FF08] shadow-[inset_0_0_0_1px_rgba(10,7,3,.15)]" },
+  // Anneau : chaque demande de la période dans une seule étape (les parts font le total).
+  const funnelSegments: DonutSegment[] = [
+    { key: "live", label: "Accès ouvert", n: key("live", inPeriod), color: "#D7FF08" },
+    { key: "setup", label: "Espace créé, accès à ouvrir", n: key("setup", inPeriod), color: "#0A0703" },
+    { key: "paid", label: "Payée, espace à créer", n: key("paid", inPeriod), color: "#0135B4" },
+    { key: "wait", label: "En attente de paiement", n: key("new", inPeriod) + key("pay", inPeriod) + key("fix", inPeriod), color: "#A19D94" },
+    { key: "no", label: "Refusée ou annulée", n: key("no", inPeriod), color: "#E2E0D8" },
+  ];
+  const rateOf = (n: number) => (inPeriod.length ? Math.round((n / inPeriod.length) * 100) : 0);
+  const funnelRates: DonutRate[] = [
+    { label: "Paiement reçu", pct: rateOf(inPeriod.filter(isPaid).length) },
+    { label: "Espace créé", pct: rateOf(validated) },
+    { label: "Accès ouvert", pct: rateOf(key("live", inPeriod)) },
   ];
   // Jours de la semaine (heure du Maroc), du lundi au dimanche.
   const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -264,19 +273,8 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
             <div className="rounded-2xl bg-[#0A0703] p-3.5 text-white"><div className="text-xs text-white/60">Délai de création annoncé</div><div className="mt-0.5 text-[22px] font-semibold text-[#D7FF08]">{delayLabel(settings.creationDelayHours)}</div></div>
           </div>
           <div className="mt-[18px] rounded-[22px] border border-[#ECEBE6] p-4">
-            <div className="flex items-baseline justify-between gap-2"><h3 className="text-[15px] font-semibold">Entonnoir de conversion</h3><span className="text-xs text-[#6F6B63]">de la demande à l’espace activé</span></div>
-            <div className="mt-3.5 grid gap-3">
-              {funnel.map((f, i) => {
-                const pct = funnel[0].n ? Math.round((f.n / funnel[0].n) * 100) : 0;
-                return (
-                  <div key={f.label} className="grid grid-cols-[120px_minmax(0,1fr)_74px] items-center gap-3 text-sm">
-                    <span className="truncate font-medium text-[#3D3A34]">{f.label}</span>
-                    <div className="h-7 overflow-hidden rounded-full bg-[#F4F3EE]"><div className={`h-full rounded-full ${f.cls}`} style={{ width: `${funnel[0].n ? Math.max(f.n ? 4 : 0, pct) : 0}%` }} /></div>
-                    <span className="text-right"><strong>{f.n}</strong>{i > 0 && <span className="ml-1 text-xs text-[#6F6B63]">{pct} %</span>}</span>
-                  </div>
-                );
-              })}
-            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><h3 className="text-[15px] font-semibold">Entonnoir de conversion</h3><span className="text-xs text-[#6F6B63]">{inPeriod.length} demande{inPeriod.length > 1 ? "s" : ""} reçue{inPeriod.length > 1 ? "s" : ""}, de la demande à l’espace activé</span></div>
+            <div className="mt-4"><ConversionDonut segments={funnelSegments} total={inPeriod.length} rates={funnelRates} /></div>
           </div>
         </section>
 

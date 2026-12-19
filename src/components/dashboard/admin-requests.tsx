@@ -1,5 +1,6 @@
 "use client";
 
+import { Pager, usePagination } from "@/components/dashboard/pagination";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
@@ -101,6 +102,7 @@ export function AdminRequests({ rows, initialFilter, initialQuery, initialSel, a
     return c;
   }, [searched]);
   const visible = filter === "all" ? searched : searched.filter((r) => r.key === filter);
+  const pg = usePagination(visible.length, filter + "|" + q);
   const d = visible.find((r) => r.id === sel) ?? visible[0] ?? rows.find((r) => r.id === sel);
 
   const kpis = [
@@ -155,7 +157,7 @@ export function AdminRequests({ rows, initialFilter, initialQuery, initialSel, a
             <table className="w-full border-collapse text-sm sm:min-w-[640px]">
               <thead><tr className="text-left text-[13px] text-[#6F6B63]">{[["Client", ""], ["Carte", " hidden sm:table-cell"], ["Secteur", " hidden md:table-cell"], ["Montant", " text-right sm:text-left"], ["Statut", " hidden sm:table-cell"], ["Reçue", " hidden md:table-cell"]].map(([h, cls]) => <th key={h} className={"px-2 py-2.5 font-medium" + cls}>{h}</th>)}</tr></thead>
               <tbody>
-                {visible.map((r) => {
+                {pg.slice(visible).map((r) => {
                   const st = statusOf(r), on = r.id === d?.id;
                   return (
                     <tr key={r.id} onClick={() => pick(r.id)} aria-selected={on} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(r.id); } }}
@@ -175,6 +177,7 @@ export function AdminRequests({ rows, initialFilter, initialQuery, initialSel, a
               </tbody>
             </table>
             {visible.length === 0 && <p className="mx-2 my-[18px] text-sm text-[#6F6B63]">{rows.length === 0 ? "Aucune demande pour le moment. Les nouvelles demandes apparaîtront ici automatiquement." : q ? "Aucune demande ne correspond à votre recherche." : "Aucune demande avec ce statut."}</p>}
+            <Pager state={pg} label="demandes" />
           </div>
         </motion.section>
 

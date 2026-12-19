@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/dashboard/pagination";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -117,7 +118,8 @@ export default async function WorkspaceRequestsPage({ searchParams }: { searchPa
 
     <RequestFilters basePath="/dashboard/requests" statuses={all.map((r) => String(r.status))} active={view.key} />
 
-    <section className="grid gap-3.5 lg:grid-cols-2">
+    <section>
+    <PaginatedList key={view.key} label="demandes" className="grid gap-3.5 lg:grid-cols-2">
       {list.map((request) => {
         const type = String(request.request_type);
         const status = String(request.status);
@@ -134,6 +136,7 @@ export default async function WorkspaceRequestsPage({ searchParams }: { searchPa
           </div>}
         </RequestCard>;
       })}
+    </PaginatedList>
     </section>
     {!list.length && !error && (all.length
       ? <ClientEmpty title={view.key === "a-traiter" ? "Rien à traiter" : "Aucune demande ici"}>{view.key === "a-traiter" ? "Toutes les demandes ont reçu une réponse." : "Changez de filtre pour voir les autres demandes."}</ClientEmpty>

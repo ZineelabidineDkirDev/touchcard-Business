@@ -1,5 +1,6 @@
 "use client";
 
+import { Pager, usePagination } from "@/components/dashboard/pagination";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
@@ -49,6 +50,7 @@ export function AdminPayments({ rows, kpis, initialSel, initialFilter, notice }:
   const [filter, setFilter] = useState(FILTERS.some(([k]) => k === initialFilter) ? initialFilter : "pending");
   const fn = FILTERS.find(([k]) => k === filter)![2];
   const visible = rows.filter((r) => fn(r.state));
+  const pg = usePagination(visible.length, filter);
   const [sel, setSel] = useState(initialSel && rows.some((r) => r.id === initialSel) ? initialSel : visible[0]?.id ?? rows[0]?.id ?? "");
   const [flash, setFlash] = useState("");
   const detailRef = useRef<HTMLElement>(null);
@@ -103,7 +105,7 @@ export function AdminPayments({ rows, kpis, initialSel, initialFilter, notice }:
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead><tr className="text-left text-[13px] text-[#6F6B63]">{["Client", "Carte", "Montant", "Lien envoyé", "Paiement"].map((h) => <th key={h} className="px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>
               <tbody>
-                {visible.map((r) => {
+                {pg.slice(visible).map((r) => {
                   const on = r.id === sel, s = ST[r.state];
                   return (
                     <tr key={r.id} onClick={() => pick(r.id)} aria-selected={on} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(r.id); } }}
@@ -122,6 +124,7 @@ export function AdminPayments({ rows, kpis, initialSel, initialFilter, notice }:
               </tbody>
             </table>
             {!visible.length && <p className="mx-2 my-[18px] text-sm text-[#6F6B63]">Aucun paiement dans cette liste.</p>}
+            <Pager state={pg} label="paiements" />
           </div>
         </motion.section>
 

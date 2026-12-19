@@ -1,3 +1,4 @@
+import { PaginatedList } from "@/components/dashboard/pagination";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ClientKpis, ClientPageHeader, clientDarkPanel, clientPanel } from "@/components/dashboard/client-ui";
@@ -80,7 +81,7 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
     <section id="locations" className="space-y-4">
       <div><h2 className="text-xl font-black text-slate-950">Demandes de location</h2><p className="mt-1 text-sm text-slate-500">Confirmez, remettez puis récupérez le véhicule en un geste. Deux locations confirmées ne peuvent pas se chevaucher sur le même véhicule.</p></div>
       <RequestFilters basePath="/dashboard/rentals" statuses={bookingStatuses} active={view.key} extra="#locations"/>
-      <div className="grid gap-3.5 lg:grid-cols-2">{shownBookings.map((booking:any)=>{
+      <PaginatedList key={view.key} label="locations" className="grid gap-3.5 lg:grid-cols-2">{shownBookings.map((booking:any)=>{
         const vehicle = allVehicles.find((v:any)=>v.id===booking.vehicle_id);
         const vehicleName = vehicle ? `${vehicle.brand ?? ""} ${vehicle.model ?? ""}`.trim() : "Véhicule";
         const days = booking.pickup_date && booking.return_date ? Math.max(1, Math.round((Date.parse(booking.return_date) - Date.parse(booking.pickup_date)) / 86400000)) : 0;
@@ -91,13 +92,13 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
           details={[Number(booking.total_amount) > 0 ? formatDH(booking.total_amount) : null, booking.pickup_location_id ? "Départ : " + locationName(booking.pickup_location_id) : null, booking.return_location_id && booking.return_location_id !== booking.pickup_location_id ? "Retour : " + locationName(booking.return_location_id) : null]}
           message={booking.customer_message} phone={booking.customer_phone} email={booking.customer_email}
           whatsapp={whatsappLink(booking.customer_phone, rentalMessage(booking.customer_name, orgName, booking.status, vehicleName, period))}/>;
-      })}</div>
+      })}</PaginatedList>
       {!shownBookings.length && <Empty text={bookings.length ? "Aucune demande dans cet onglet." : "Les demandes de location reçues depuis votre carte apparaîtront ici."}/>}
     </section>
 
     <section id="flotte" className={`${clientPanel} space-y-5`}>
       <Heading title="Votre flotte" description="Publiez un véhicule pour le proposer sur votre carte NFC. Les informations administratives restent privées."/>
-      <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">{vehicles.map((vehicle:any)=>{
+      <PaginatedList label="véhicules" className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">{vehicles.map((vehicle:any)=>{
         const privateInfo:any=privateByVehicle.get(vehicle.id);
         const state=availability(vehicle.id);
         return <article key={vehicle.id} className={`overflow-hidden rounded-[22px] border ${vehicle.is_published?"border-[#ECEBE6] bg-white":"border-dashed border-[#D9D6CC] bg-[#FAFAF7]"}`}>
@@ -132,7 +133,7 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
             </div>}
           </div>
         </article>;
-      })}</div>
+      })}</PaginatedList>
       {!vehicles.length&&<Empty text="Ajoutez votre premier véhicule pour le proposer sur votre carte."/>}
       {archivedVehiclesCount>0&&<p className="text-xs text-[#6F6B63]">{archivedVehiclesCount} véhicule{archivedVehiclesCount>1?"s":""} retiré{archivedVehiclesCount>1?"s":""} de la flotte (historique conservé).</p>}
       {canManage&&<details open={!vehicles.length} className="rounded-[22px] bg-[#F4F3EE] p-4">

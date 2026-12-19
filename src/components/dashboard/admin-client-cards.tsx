@@ -1,5 +1,6 @@
 "use client";
 
+import { Pager, usePagination } from "@/components/dashboard/pagination";
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -84,6 +85,7 @@ export function AdminClientCards({ prospects }: { prospects: Prospect[] }) {
     return prospects.filter((c) => !q || [c.full_name, c.email, c.phone, c.city, c.brand_name ?? "", c.organization_name ?? ""].some((v) => (v || "").toLocaleLowerCase("fr").includes(q)));
   }, [prospects, search]);
   const filtered = searched.filter((c) => filter === "all" || stateOf(c) === filter);
+  const pg = usePagination(filtered.length, filter + "|" + search);
   const selected = prospects.find((c) => c.id === selectedId) ?? filtered[0] ?? null;
 
   const allCards = prospects.flatMap((p) => p.cards);
@@ -137,7 +139,7 @@ export function AdminClientCards({ prospects }: { prospects: Prospect[] }) {
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead><tr className="text-left text-[13px] text-[#6F6B63]">{["Client", "Carte", "Module métier", "Visites", "État"].map((h) => <th key={h} className="px-2 py-2.5 font-medium">{h}</th>)}</tr></thead>
               <tbody>
-                {filtered.map((client) => {
+                {pg.slice(filtered).map((client) => {
                   const on = selected?.id === client.id, [label, bg, fg] = ST[stateOf(client)];
                   return (
                     <tr key={client.id} onClick={() => pick(client.id)} tabIndex={0} aria-selected={on} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(client.id); } }}
@@ -156,6 +158,7 @@ export function AdminClientCards({ prospects }: { prospects: Prospect[] }) {
               </tbody>
             </table>
             {!filtered.length && <p className="mx-2 my-[18px] text-sm text-[#6F6B63]">{prospects.length ? "Aucun client ne correspond à cette recherche." : "Aucun client validé pour le moment. Les espaces créés depuis « Demandes clients » apparaîtront ici."}</p>}
+            <Pager state={pg} label="clients" />
           </div>
         </motion.section>
 
