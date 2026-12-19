@@ -53,9 +53,8 @@ function CoverPreview({ cover, logo, brand, address, small = false }: { cover: C
       {!small && (
         <div className="absolute inset-0 flex flex-col justify-between p-[6%]">
           <div className="flex items-center gap-3">
-            {logo
-              ? <img src={logo} alt="" className="h-12 w-12 rounded-xl bg-white object-contain p-1 shadow-sm sm:h-14 sm:w-14" />
-              : <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-dashed text-[10px] font-semibold opacity-70 sm:h-14 sm:w-14" style={{ borderColor: cover.fg }}>LOGO</span>}
+            {/* Logo du client, sinon logo TouchCard */}
+            <img src={logo || "/brand/touchcard-mark.svg"} alt="" className="h-12 w-12 rounded-xl bg-white object-contain p-1 shadow-sm sm:h-14 sm:w-14" />
             <span className="min-w-0 truncate text-lg font-bold tracking-tight sm:text-xl">{brand || "Votre marque"}</span>
           </div>
           <div className="flex items-end justify-between gap-3">

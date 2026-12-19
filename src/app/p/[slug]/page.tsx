@@ -370,6 +370,8 @@ async function PublicCardContent({
             <div className="-mt-[52px] flex items-end justify-between">
               {card.avatar_url
                 ? <img src={card.avatar_url} alt={card.full_name} className="h-[84px] w-[84px] rounded-[26px] border-4 border-white bg-white object-cover" />
+                : themeCover
+                ? <img src="/brand/touchcard-mark.svg" alt="TouchCard" className="h-[84px] w-[84px] rounded-[26px] border-4 border-white bg-white object-contain p-2" />
                 : <span className="inline-flex h-[84px] w-[84px] items-center justify-center rounded-[26px] border-4 border-white text-[30px] font-bold tracking-[-0.04em] text-white" style={{ background: "linear-gradient(150deg, #1F1A14, #0A0703)" }}>{(card.company_name || card.full_name).slice(0, 1).toUpperCase()}<span style={{ color: accentMark }}>.</span></span>}
               {settings.show_social_links !== false && socialLinks.length > 0 && <div className="mb-1 flex flex-wrap justify-end gap-1.5" aria-label="Réseaux sociaux">
                 {socialLinks.slice(0, 4).map((link: PublicLink) => <TrackedPublicLink key={link.id} cardId={card.id} linkId={link.id} href={link.url} className="inline-flex h-9 w-9 items-center justify-center rounded-full transition active:scale-90" style={socialBadge}><span className="sr-only">{socialMeta[link.kind]?.name ?? link.kind}</span><SocialGlyph kind={link.kind} fallback={socialMeta[link.kind]?.glyph ?? "↗"} /></TrackedPublicLink>)}

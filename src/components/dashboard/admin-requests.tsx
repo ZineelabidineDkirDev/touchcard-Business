@@ -359,7 +359,7 @@ function DesignBlock({ d }: { d: AdminRequestRow }) {
           <div className="relative aspect-[856/540] overflow-hidden rounded-xl" style={{ color: cover.fg }}>
             <img src={coverSrc(cover.id)} alt="" className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute inset-0 flex items-center gap-2 p-3">
-              {d.logoUrl ? <img src={d.logoUrl} alt="Logo du client" className="h-10 w-10 rounded-lg bg-white object-contain p-0.5" /> : null}
+              <img src={d.logoUrl || "/brand/touchcard-mark.svg"} alt={d.logoUrl ? "Logo du client" : "Logo TouchCard (aucun logo client)"} className="h-10 w-10 rounded-lg bg-white object-contain p-0.5" />
               <span className="truncate text-sm font-bold">{d.brand}</span>
             </div>
           </div>
