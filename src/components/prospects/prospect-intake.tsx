@@ -45,6 +45,16 @@ const empty: ProspectInput = {
 const DESIGN_MAX = 10 * 1024 * 1024;
 const DESIGN_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/svg+xml"];
 
+function CardChip() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 50 38" className="h-8 w-[42px] shrink-0 drop-shadow-sm sm:h-9 sm:w-12">
+      <defs><linearGradient id="chip-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#F2DC9B" /><stop offset=".5" stopColor="#C9A24E" /><stop offset="1" stopColor="#E9CF83" /></linearGradient></defs>
+      <rect x=".5" y=".5" width="49" height="37" rx="7" fill="url(#chip-g)" stroke="#9C7A2E" strokeOpacity=".5" />
+      <path d="M17 .5v11.5M33 .5v11.5M17 26v11.5M33 26v11.5M.5 13h16.5M33 13h16.5M.5 25h16.5M33 25h16.5M17 12h16v14H17z" fill="none" stroke="#8A6A24" strokeOpacity=".55" strokeWidth="1" />
+    </svg>
+  );
+}
+
 /* Aperçu d'une couverture au format carte (85,6 × 54 mm) avec le logo et le nom du client. */
 function CoverPreview({ cover, logo, brand, address, small = false }: { cover: CardCover; logo?: string; brand?: string; address?: string; small?: boolean }) {
   return (
@@ -57,10 +67,12 @@ function CoverPreview({ cover, logo, brand, address, small = false }: { cover: C
             <img src={logo || "/brand/touchcard-mark.svg"} alt="" className="h-12 w-12 rounded-xl bg-white object-contain p-1 shadow-sm sm:h-14 sm:w-14" />
             <span className="min-w-0 truncate text-lg font-bold tracking-tight sm:text-xl">{brand || "Votre marque"}</span>
           </div>
-          <div className="flex items-end justify-between gap-3">
-            <span className="line-clamp-2 max-w-[70%] text-[11px] leading-snug opacity-85 sm:text-xs">{address}</span>
+          {/* Puce et symbole sans contact, comme sur une carte bancaire */}
+          <div className="flex items-center gap-2.5">
+            <CardChip />
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6 shrink-0 opacity-80" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M6 8.5a6 6 0 0 1 0 7M9.5 6a10 10 0 0 1 0 12M13 3.5a14 14 0 0 1 0 17" /></svg>
           </div>
+          <span className="line-clamp-2 max-w-[75%] text-[11px] font-medium uppercase leading-snug tracking-[0.08em] opacity-85 sm:text-xs">{address}</span>
         </div>
       )}
     </div>
