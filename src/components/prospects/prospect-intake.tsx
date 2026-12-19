@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useI18n } from "@/i18n/provider";
 import { createClient } from "@/lib/supabase/client";
 import { buildProspectRequest, readFunctionFailure, type ProspectInput } from "@/lib/prospects/request-payload";
-import { getServiceChoices, getServiceChoice, recommendedServiceIds } from "@/lib/cards/service-choice-registry";
+import { getOtherServiceChoices, getServiceChoices, getServiceChoice, recommendedServiceIds } from "@/lib/cards/service-choice-registry";
 import { EASE } from "@/components/ui/motion";
 import { ARTISAN_TRADES } from "@/lib/cards/artisan-trades";
 import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
@@ -505,7 +505,11 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
                         <div className="mt-2.5 inline-block rounded-full bg-[#0A0703] px-3 py-1 text-[13px] font-semibold text-[#D7FF08]">{c.activity} : {sectorShown}</div>
                       </div>
                       <div className="grid gap-2.5" role="radiogroup" aria-label={c.formulaGroup}>
-                        {getServiceChoices(form.sector === "Autre" ? form.sectorOther : form.sector).map((o) => {
+                        {(() => {
+                          const sectorKey = form.sector === "Autre" ? form.sectorOther : form.sector;
+                          // E-Business : toutes les formules de l'application, celles du secteur en premier.
+                          const others = form.cardType === "e-business" ? getOtherServiceChoices(sectorKey) : [];
+                          const option = (o: ReturnType<typeof getServiceChoices>[number]) => {
                           const on = form.projectNeeds[0] === o.id;
                           const recommended = recommendedServiceIds(form.sector === "Autre" ? form.sectorOther : form.sector)[0] === o.id;
                           return (
@@ -519,7 +523,13 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
                               {on ? <span className="rounded-full bg-[#D7FF08] px-2.5 py-0.5 text-xs font-bold">{c.chosen}</span> : recommended && <span className="rounded-full bg-[#0A0703] px-2.5 py-0.5 text-xs font-bold text-[#D7FF08]">{c.recommended}</span>}
                             </button>
                           );
-                        })}
+                          };
+                          return <>
+                            {getServiceChoices(sectorKey).map(option)}
+                            {others.length > 0 && <div className="mt-3 px-1"><div className="text-sm font-semibold text-[#0A0703]">{c.allServicesTitle}</div><div className="mt-0.5 text-[13px] leading-[1.5] text-[#6F6B63]">{c.allServicesHelp}</div></div>}
+                            {others.map(option)}
+                          </>;
+                        })()}
                       </div>
                     </div>
                   )}
