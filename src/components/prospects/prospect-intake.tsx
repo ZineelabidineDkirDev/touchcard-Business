@@ -12,7 +12,8 @@ import { getServiceChoices, getServiceChoice, recommendedServiceIds } from "@/li
 import { EASE } from "@/components/ui/motion";
 import { ARTISAN_TRADES } from "@/lib/cards/artisan-trades";
 import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
-import { CARD_PRICES, EXTRA_CARD_PRICE, MAX_CARDS, formatDh, orderAmount } from "@/lib/admin/request-status";
+import { MAX_CARDS, formatDh, orderAmount } from "@/lib/admin/request-status";
+import { DEFAULT_PUBLIC_PRICING, type PublicPricing } from "@/lib/public-pricing-shared";
 
 /* Les secteurs restent en français : ce sont les valeurs enregistrées et lues par l'admin. */
 const SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Vétérinaire", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "Musicien & DJ", "Consulting", "Artisanat", "Services", "E-commerce", "Marketing", "Autre"];
@@ -102,7 +103,8 @@ function Field({ id, label, hint, ...input }: { id: string; label: string; hint?
 }
 
 /* ============================================================ */
-export function ProspectIntake() {
+export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?: PublicPricing }) {
+  const CARD_PRICES = pricing.prices;
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<ProspectInput>(empty);
   const [busy, setBusy] = useState(false);
@@ -268,7 +270,7 @@ export function ProspectIntake() {
   const chosen = form.cardType ? c.cards[form.cardType] : null;
   const qty = Math.min(MAX_CARDS, Math.max(1, Math.round(Number(form.quantity ?? 1)) || 1));
   const priceOf = (id: string) => (CARD_PRICES[id] ? formatDh(CARD_PRICES[id]) : "");
-  const totalPrice = CARD_PRICES[form.cardType] ? formatDh(orderAmount(CARD_PRICES[form.cardType], qty)) : "";
+  const totalPrice = CARD_PRICES[form.cardType] ? formatDh(orderAmount(CARD_PRICES[form.cardType], qty, pricing.extraCardPrice)) : "";
   const sectorShown = form.sector === "Autre" ? form.sectorOther || "Autre" : form.sector === "Artisan & dépannage" && form.trade ? form.sector + " · " + form.trade : form.sector || "—";
   const shortRef = submittedRequestId ? `TC-${submittedRequestId.slice(0, 8).toUpperCase()}` : "";
   const waNumber = WHATSAPP_NUMBER;
@@ -447,7 +449,7 @@ export function ProspectIntake() {
                         <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border-[1.5px] border-[#ECEBE6] bg-white p-4">
                           <div className="min-w-0 flex-[1_1_220px]">
                             <div id="f-qty-label" className="text-[15px] font-semibold">{c.qty.label}</div>
-                            <p className="mt-1 text-sm leading-[1.5] text-[#5E5A52]">{c.qty.hint(EXTRA_CARD_PRICE)}</p>
+                            <p className="mt-1 text-sm leading-[1.5] text-[#5E5A52]">{c.qty.hint(pricing.extraCardPrice)}</p>
                             {qty >= MAX_CARDS && <p className="mt-1 text-sm leading-[1.5] text-[#0135B4]">{c.qty.more}</p>}
                           </div>
                           <div className="flex items-center gap-3">

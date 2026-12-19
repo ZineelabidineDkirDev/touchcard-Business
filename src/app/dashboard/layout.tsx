@@ -107,7 +107,7 @@ async function AuthenticatedDashboard({ children }: Readonly<{ children: React.R
     newRequests: requests.filter((r) => adminStatusKey(r) === "new").length,
     pendingPayments: requests.filter((r) => ["new", "pay"].includes(adminStatusKey(r))).length,
     pendingDesigns: pendingDesigns ?? 0,
-    monthRevenue: formatDh(paidThisMonth.reduce((sum, r) => sum + orderAmount(settings.prices[r.card_type], cardQuantity(r)), 0)),
+    monthRevenue: formatDh(paidThisMonth.reduce((sum, r) => sum + orderAmount(settings.prices[r.card_type], cardQuantity(r), settings.extraCardPrice), 0)),
     monthPayments: paidThisMonth.length,
     subscriptionReminders: ((subscriptions ?? []) as { current_period_end: string | null; reminders: Record<string, string> | null }[])
       .filter((s) => s.current_period_end && subscriptionState(s.current_period_end, s.reminders).reminder).length,

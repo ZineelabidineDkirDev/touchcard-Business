@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { A, Bullets, Callout, InfoRows, LegalPage } from "@/components/legal/legal-page";
-import { CARD_LABELS, CARD_PRICES, EXTRA_CARD_PRICE, MAX_CARDS, formatDh } from "@/lib/admin/request-status";
-import { DEFAULT_SETTINGS, delayLabel } from "@/lib/admin/settings";
+import { CARD_LABELS, MAX_CARDS, formatDh } from "@/lib/admin/request-status";
+import { delayLabel } from "@/lib/admin/settings";
+import { getPublicPricing } from "@/lib/public-pricing";
 import { LEGAL, whatsappDisplay } from "@/lib/legal";
-import { DEFAULT_RENEWAL_PRICE, GRACE_DAYS } from "@/lib/subscription";
-
-const renewal = formatDh(DEFAULT_RENEWAL_PRICE);
+import { GRACE_DAYS } from "@/lib/subscription";
 
 export const metadata: Metadata = {
   title: "Conditions générales de vente",
@@ -20,9 +19,12 @@ const OFFER_CONTENT: Record<string, string> = {
   service: "Carte NFC à votre logo et à votre design + page professionnelle complète",
 };
 
-export default function CgvPage() {
+export default async function CgvPage() {
+  const pricing = await getPublicPricing();
+  const CARD_PRICES = pricing.prices;
+  const renewal = formatDh(pricing.renewalPrice);
   const wa = `https://wa.me/${LEGAL.whatsapp}`;
-  const creation = delayLabel(DEFAULT_SETTINGS.creationDelayHours);
+  const creation = delayLabel(pricing.creationDelayHours);
   return (
     <LegalPage
       path="/cgv"
@@ -53,7 +55,7 @@ export default function CgvPage() {
             ])} />
             <Bullets items={[
               "Les prix sont indiqués en dirhams, toutes taxes comprises, pour une carte.",
-              `Cartes supplémentaires : vous pouvez commander jusqu’à ${MAX_CARDS} cartes du même modèle avec le même profil, à ${formatDh(EXTRA_CARD_PRICE)} chacune en plus de la première.`,
+              `Cartes supplémentaires : vous pouvez commander jusqu’à ${MAX_CARDS} cartes du même modèle avec le même profil, à ${formatDh(pricing.extraCardPrice)} chacune en plus de la première.`,
               "Les frais de livraison et les options (finition particulière, design sur mesure avancé) s’ajoutent et vous sont indiqués avant le paiement.",
               "Le prix applicable est celui confirmé dans le récapitulatif envoyé avec votre numéro de demande (TC-…).",
               "Cartes E-Contact et Avis Google : le profil digital est inclus dans le prix, sans abonnement.",

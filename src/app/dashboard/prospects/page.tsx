@@ -69,7 +69,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
     const hasModule = p.card_type === "e-business" || p.card_type === "service";
     return {
       id: p.id, ref: `TC-${p.id.slice(0, 8).toUpperCase()}`, name: p.full_name, brand: p.brand_name ?? "", city: p.city ?? "",
-      cardType: p.card_type, card: qty > 1 ? `${card} × ${qty}` : card, price: settings.prices[p.card_type] ? formatDh(orderAmount(settings.prices[p.card_type], qty)) : "—", sector: p.activity_sector ?? "—",
+      cardType: p.card_type, card: qty > 1 ? `${card} × ${qty}` : card, price: settings.prices[p.card_type] ? formatDh(orderAmount(settings.prices[p.card_type], qty, settings.extraCardPrice)) : "—", sector: p.activity_sector ?? "—",
       key: adminStatusKey(p), when: relativeDate(p.created_at, now), email: p.email, phone: p.phone, custom: Boolean(p.customization_requested),
       formula: hasModule ? choice?.label ?? "À définir" : `Non applicable — ${card}`,
       module: hasModule ? (choice ? choice.description.replace(/\.$/, "") : "Prestations et demandes de devis") : `Aucun (offre ${card})`,

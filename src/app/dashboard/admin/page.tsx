@@ -73,7 +73,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const inPeriod = scoped.filter((p) => new Date(p.created_at) >= periodStart);
   const isPaid = (p: Prospect) => p.payment_status === "paid" || isValidatedKey(adminStatusKey(p));
   const paidDate = (p: Prospect) => new Date(p.paid_at ?? p.created_at);
-  const price = (p: Prospect) => orderAmount(settings.prices[p.card_type], cardQuantity(p));
+  const price = (p: Prospect) => orderAmount(settings.prices[p.card_type], cardQuantity(p), settings.extraCardPrice);
   const paidInPeriod = scoped.filter((p) => isPaid(p) && paidDate(p) >= periodStart);
   const cash = paidInPeriod.reduce((t, p) => t + price(p), 0);
   const key = (k: AdminStatusKey, list = scoped) => list.filter((p) => adminStatusKey(p) === k).length;

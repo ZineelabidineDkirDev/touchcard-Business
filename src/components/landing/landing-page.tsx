@@ -7,7 +7,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useI18n } from "@/i18n/provider";
 import { EASE, Reveal, Stagger, StaggerItem } from "@/components/ui/motion";
-import { LANDING_COPY, PLAN_MATRIX, PLAN_PRICES, type LandingLocale } from "./landing-copy";
+import { LANDING_COPY, PLAN_KEYS, PLAN_MATRIX, type LandingLocale } from "./landing-copy";
+import { DEFAULT_PUBLIC_PRICING, fillPrices, type PublicPricing } from "@/lib/public-pricing-shared";
+import { formatDh } from "@/lib/admin/request-status";
 
 const LOGO = "/brand/touchcard-mark.svg";
 const LEGAL_LINKS: Record<LandingLocale, [string, string, string, string]> = {
@@ -114,9 +116,10 @@ function PlanCard({ index, name, stars }: { index: number; name: string; stars: 
 }
 
 /* ============================================================ */
-export function LandingPage({ userName }: { userName?: string | null }) {
+export function LandingPage({ userName, pricing = DEFAULT_PUBLIC_PRICING }: { userName?: string | null; pricing?: PublicPricing }) {
   const { locale, setLocale } = useI18n();
-  const c = LANDING_COPY[(locale as LandingLocale)] ?? LANDING_COPY.fr;
+  const c = fillPrices(LANDING_COPY[(locale as LandingLocale)] ?? LANDING_COPY.fr, pricing, locale === "ar" ? "درهم" : "DH");
+  const planPrice = (i: number) => formatDh(pricing.prices[PLAN_KEYS[i]] ?? 0);
   const reduce = useReducedMotion();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -432,7 +435,7 @@ export function LandingPage({ userName }: { userName?: string | null }) {
                       <motion.div className="mx-auto mb-[18px] w-full max-w-[190px]" style={{ rotate: -4 }} whileHover={reduce ? undefined : { rotate: 0, y: -6, scale: 1.04 }} transition={{ type: "spring", stiffness: 300, damping: 18 }}><PlanCard index={i} name={p.name} stars={c.pricing.stars} /></motion.div>
                       {hl && <span className="mb-2 inline-block rounded-full bg-[#D7FF08] px-3 py-1 text-xs font-bold text-[#0A0703]">{c.pricing.popular}</span>}
                       <div className="text-xl font-semibold tracking-[-0.02em]">{p.name}</div>
-                      <div className="mt-0.5 whitespace-nowrap text-[34px] font-semibold tracking-[-0.03em]">{PLAN_PRICES[i]}</div>
+                      <div className="mt-0.5 whitespace-nowrap text-[34px] font-semibold tracking-[-0.03em]">{planPrice(i)}</div>
                       <div className="mt-1 min-h-9 text-[13px] opacity-70">{p.tagline}</div>
                     </div>
                   );
@@ -476,7 +479,7 @@ export function LandingPage({ userName }: { userName?: string | null }) {
                       <div className="min-w-0">
                         {hl && <span className="mb-1.5 inline-block rounded-full bg-[#D7FF08] px-2.5 py-0.5 text-xs font-bold text-[#0A0703]">{c.pricing.popular}</span>}
                         <div className="text-lg font-semibold">{p.name}</div>
-                        <div className="text-[30px] font-semibold tracking-[-0.03em]">{PLAN_PRICES[i]}</div>
+                        <div className="text-[30px] font-semibold tracking-[-0.03em]">{planPrice(i)}</div>
                       </div>
                     </div>
                     <p className="mt-3 text-sm opacity-70">{p.tagline}</p>

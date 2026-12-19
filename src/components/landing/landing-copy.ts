@@ -31,9 +31,9 @@ const fr = {
     modules: [
       { abbr: "CRM", title: "CRM & prospects", desc: "Centralisez les contacts collectés, qualifiez vos prospects et gardez le fil de chaque opportunité.", detail: "Contacts · Pipeline · Suivi" },
       { abbr: "KPI", title: "Analyses", desc: "Suivez les vues, les scans et les clics pour mesurer l’impact de votre présence.", detail: "Statistiques · Rapports" },
-      { abbr: "PTS", title: "Fidélité & récompenses", desc: "Faites revenir vos clients avec des points, des avantages et des campagnes.", detail: "Points · Campagnes" },
-      { abbr: "TEAM", title: "Équipes", desc: "Gérez les cartes de vos collaborateurs avec une identité cohérente pour toute l’entreprise.", detail: "Membres · Rôles" },
-      { abbr: "SHOP", title: "Boutique & commandes", desc: "Vendez des cartes NFC et des supports personnalisés depuis votre espace.", detail: "Produits · Commandes" },
+      { abbr: "RDV", title: "Rendez-vous & agenda", desc: "Vos clients réservent un créneau depuis votre carte. Vous confirmez en un geste depuis votre calendrier.", detail: "Créneaux · Calendrier" },
+      { abbr: "CAT", title: "Prestations & tarifs", desc: "Présentez vos services, vos prix et vos photos directement sur votre carte.", detail: "Catalogue · Photos" },
+      { abbr: "DEV", title: "Commandes & devis", desc: "Recevez les commandes et les demandes de devis de vos clients, puis suivez-les depuis votre espace.", detail: "Demandes · Suivi" },
     ],
   },
   platform: {
@@ -50,7 +50,7 @@ const fr = {
   },
   pricing: {
     title: "Choisissez la carte qui vous ressemble.",
-    intro: "La carte se paie une fois, profil digital inclus. Pour E-Business et Personnalisée, l’espace business est inclus la 1re année, puis 299 DH par an.",
+    intro: "La carte se paie une fois, profil digital inclus. Pour E-Business et Personnalisée, l’espace business est inclus la 1re année, puis {renewal} par an.",
     compare: "Comparer les offres", ttc: "Prix TTC, hors livraison.", popular: "Populaire", choose: "Choisir",
     included: "Inclus", notIncluded: "Non inclus",
     plans: [
@@ -68,10 +68,10 @@ const fr = {
     items: [
       ["Qu’est-ce qu’une carte de visite digitale ?", "C’est un profil professionnel en ligne qui rassemble vos coordonnées, vos liens et vos informations. Vous le partagez par QR code, lien ou carte NFC."],
       ["Le destinataire doit-il installer une application ?", "Non. Le profil s’ouvre dans le navigateur du téléphone, sans application à installer."],
-      ["Puis-je gérer plusieurs collaborateurs ?", "Oui. L’espace entreprise centralise les profils et les accès des membres de votre organisation."],
+      ["Puis-je commander plusieurs cartes ?", "Oui. Vous pouvez commander jusqu’à 10 cartes avec le même profil, à +{extra} par carte supplémentaire. La gestion de plusieurs collaborateurs avec des profils différents arrive bientôt."],
       ["Puis-je modifier mes informations après création ?", "Oui. Vos informations se gèrent depuis votre espace et se mettent à jour sans changer de carte."],
       ["Les cartes NFC sont-elles incluses ?", "Chaque offre comprend le modèle de carte et les fonctionnalités indiquées dans les tarifs. Les options et la livraison sont confirmées avant la commande."],
-      ["Quels sont les tarifs ?", "149 DH pour Contact, 199 DH pour Avis Google, 399 DH pour E-Business et 499 DH pour Personnalisée, hors livraison et options. Pour E-Business et Personnalisée, l’espace business est inclus la 1re année, puis 299 DH par an. Besoin de plusieurs cartes avec le même profil ? +29 DH par carte supplémentaire, jusqu’à 10."],
+      ["Quels sont les tarifs ?", "{contact} pour Contact, {review} pour Avis Google, {business} pour E-Business et {custom} pour Personnalisée, hors livraison et options. Pour E-Business et Personnalisée, l’espace business est inclus la 1re année, puis {renewal} par an. Besoin de plusieurs cartes avec le même profil ? +{extra} par carte supplémentaire, jusqu’à 10."],
     ] as [string, string][],
   },
   cta: { title: "Votre prochain contact commence ici.", desc: "Une identité qui vous ressemble. Un partage sans friction. Des relations professionnelles qui durent.", pricing: "Voir les tarifs" },
@@ -114,9 +114,9 @@ const en: LandingCopy = {
     modules: [
       { abbr: "CRM", title: "CRM & leads", desc: "Centralize collected contacts, qualify your leads and keep track of every opportunity.", detail: "Contacts · Pipeline · Follow-up" },
       { abbr: "KPI", title: "Analytics", desc: "Track views, scans and clicks to measure the impact of your presence.", detail: "Statistics · Reports" },
-      { abbr: "PTS", title: "Loyalty & rewards", desc: "Bring your clients back with points, perks and campaigns.", detail: "Points · Campaigns" },
-      { abbr: "TEAM", title: "Teams", desc: "Manage your colleagues’ cards with one consistent identity for the whole company.", detail: "Members · Roles" },
-      { abbr: "SHOP", title: "Shop & orders", desc: "Sell NFC cards and custom media from your workspace.", detail: "Products · Orders" },
+      { abbr: "RDV", title: "Bookings & calendar", desc: "Clients book a slot from your card. You confirm it in one tap from your calendar.", detail: "Slots · Calendar" },
+      { abbr: "CAT", title: "Services & prices", desc: "Show your services, prices and photos right on your card.", detail: "Catalog · Photos" },
+      { abbr: "DEV", title: "Orders & quotes", desc: "Receive your clients’ orders and quote requests, then track them from your workspace.", detail: "Requests · Follow-up" },
     ],
   },
   platform: {
@@ -133,7 +133,7 @@ const en: LandingCopy = {
   },
   pricing: {
     title: "Choose the card that fits you.",
-    intro: "Each card is paid once, digital profile included. For E-Business and Custom, the business space is included the first year, then 299 DH per year.",
+    intro: "Each card is paid once, digital profile included. For E-Business and Custom, the business space is included the first year, then {renewal} per year.",
     compare: "Compare plans", ttc: "Prices incl. tax, excluding delivery.", popular: "Popular", choose: "Choose",
     included: "Included", notIncluded: "Not included",
     plans: [
@@ -151,10 +151,10 @@ const en: LandingCopy = {
     items: [
       ["What is a digital business card?", "It is an online professional profile that brings together your contact details, links and information. You share it by QR code, link or NFC card."],
       ["Does the recipient need to install an app?", "No. The profile opens in the phone’s browser, with no app to install."],
-      ["Can I manage several colleagues?", "Yes. The company workspace centralizes your members’ profiles and access."],
+      ["Can I order several cards?", "Yes. You can order up to 10 cards with the same profile, at +{extra} per extra card. Managing several colleagues with different profiles is coming soon."],
       ["Can I edit my information later?", "Yes. You manage your information from your workspace and it updates without changing cards."],
       ["Are NFC cards included?", "Each plan includes the card model and the features shown in the pricing. Options and delivery are confirmed before ordering."],
-      ["How much does it cost?", "149 DH for Contact, 199 DH for Google Review, 399 DH for E-Business and 499 DH for Custom, excluding delivery and options. For E-Business and Custom, the business space is included the first year, then 299 DH per year. Need several cards with the same profile? +29 DH per extra card, up to 10."],
+      ["How much does it cost?", "{contact} for Contact, {review} for Google Review, {business} for E-Business and {custom} for Custom, excluding delivery and options. For E-Business and Custom, the business space is included the first year, then {renewal} per year. Need several cards with the same profile? +{extra} per extra card, up to 10."],
     ],
   },
   cta: { title: "Your next contact starts here.", desc: "An identity that looks like you. Effortless sharing. Professional relationships that last.", pricing: "See pricing" },
@@ -195,9 +195,9 @@ const ar: LandingCopy = {
     modules: [
       { abbr: "CRM", title: "إدارة العملاء المحتملين", desc: "اجمع جهات الاتصال في مكان واحد وصنّف العملاء المحتملين وتابع كل فرصة.", detail: "جهات الاتصال · المتابعة" },
       { abbr: "KPI", title: "التحليلات", desc: "تابع المشاهدات وعمليات المسح والنقرات لقياس أثر حضورك.", detail: "إحصائيات · تقارير" },
-      { abbr: "PTS", title: "الولاء والمكافآت", desc: "أعد عملاءك بالنقاط والمزايا والحملات.", detail: "نقاط · حملات" },
-      { abbr: "TEAM", title: "الفرق", desc: "أدر بطاقات زملائك بهوية موحدة لكل الشركة.", detail: "أعضاء · أدوار" },
-      { abbr: "SHOP", title: "المتجر والطلبات", desc: "بِع بطاقات NFC والمطبوعات المخصصة من مساحتك.", detail: "منتجات · طلبات" },
+      { abbr: "RDV", title: "المواعيد والأجندة", desc: "يحجز عملاؤك موعداً من بطاقتك، وتؤكده أنت بلمسة من التقويم.", detail: "مواعيد · تقويم" },
+      { abbr: "CAT", title: "الخدمات والأسعار", desc: "اعرض خدماتك وأسعارك وصورك مباشرة على بطاقتك.", detail: "كتالوج · صور" },
+      { abbr: "DEV", title: "الطلبات وعروض الأسعار", desc: "استقبل طلبات عملائك وطلبات عروض الأسعار وتابعها من مساحتك.", detail: "طلبات · متابعة" },
     ],
   },
   platform: {
@@ -232,10 +232,10 @@ const ar: LandingCopy = {
     items: [
       ["ما هي بطاقة الأعمال الرقمية؟", "هي ملف مهني على الإنترنت يجمع بيانات الاتصال والروابط والمعلومات. تشاركه عبر رمز QR أو رابط أو بطاقة NFC."],
       ["هل يحتاج المستلم إلى تثبيت تطبيق؟", "لا. يُفتح الملف في متصفح الهاتف دون أي تطبيق."],
-      ["هل يمكنني إدارة عدة زملاء؟", "نعم. مساحة الشركة تجمع ملفات الأعضاء وصلاحياتهم."],
+      ["هل يمكنني طلب عدة بطاقات؟", "نعم. يمكنك طلب حتى 10 بطاقات بنفس الملف، بـ +{extra} لكل بطاقة إضافية. إدارة عدة زملاء بملفات مختلفة قريباً."],
       ["هل يمكنني تعديل معلوماتي لاحقاً؟", "نعم. تدير معلوماتك من مساحتك وتتحدث دون تغيير البطاقة."],
       ["هل بطاقات NFC مشمولة؟", "كل عرض يشمل نموذج البطاقة والميزات المذكورة في الأسعار. يتم تأكيد الخيارات والتوصيل قبل الطلب."],
-      ["ما هي الأسعار؟", "149 درهم لـ Contact، و199 درهم لتقييمات Google، و399 درهم لـ E-Business، و499 درهم للبطاقة المخصصة، دون التوصيل والخيارات. تحتاج عدة بطاقات بنفس الملف؟ +29 درهم لكل بطاقة إضافية، حتى 10."],
+      ["ما هي الأسعار؟", "{contact} لـ Contact، و{review} لتقييمات Google، و{business} لـ E-Business، و{custom} للبطاقة المخصصة، دون التوصيل والخيارات. تحتاج عدة بطاقات بنفس الملف؟ +{extra} لكل بطاقة إضافية، حتى 10."],
     ],
   },
   cta: { title: "جهة اتصالك القادمة تبدأ من هنا.", desc: "هوية تشبهك. مشاركة بلا عناء. علاقات مهنية تدوم.", pricing: "عرض الأسعار" },
@@ -247,6 +247,7 @@ const ar: LandingCopy = {
 };
 
 export const LANDING_COPY: Record<LandingLocale, LandingCopy> = { fr, en, ar };
-export const PLAN_PRICES = ["149 DH", "199 DH", "399 DH", "499 DH"];
+/** Ordre des offres dans le tableau des tarifs (clés de CARD_PRICES). */
+export const PLAN_KEYS = ["contact", "google-review", "e-business", "service"] as const;
 /** Inclusion par offre (Contact, Avis Google, E-Business, Personnalisée), dans l'ordre des lignes du tableau. */
 export const PLAN_MATRIX = [[1, 1, 1, 1], [1, 1, 1, 1], [0, 1, 1, 1], [0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 1]];

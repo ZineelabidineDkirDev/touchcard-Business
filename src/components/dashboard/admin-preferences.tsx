@@ -7,6 +7,7 @@ import { CARD_LABELS } from "@/lib/admin/request-status";
 import { lookOf } from "@/lib/admin/card-look";
 import { DELAY_OPTIONS, type AdminSettings } from "@/lib/admin/settings";
 import { signOut } from "@/app/actions/auth";
+import { LEGAL } from "@/lib/legal";
 
 const TOGGLES: [keyof AdminSettings["notify"], string, string][] = [
   ["req", "Nouvelle demande client", "Dès qu’un formulaire /demande est envoyé"],
@@ -85,7 +86,7 @@ export function AdminPreferences({ settings, email, name, lastSignIn, notice }: 
 
           <section className={panel}>
             <h2 className="text-xl font-semibold tracking-[-0.02em]">Tarifs des cartes</h2>
-            <p className="mb-4 mt-1 text-sm text-[#6F6B63]">Utilisés pour le montant envoyé au client et pour les statistiques.</p>
+            <p className="mb-4 mt-1 text-sm text-[#6F6B63]">Affichés sur l’accueil, « Devenir client » et les CGV, et utilisés pour le montant envoyé au client.</p>
             <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
               {Object.keys(CARD_LABELS).map((type) => {
                 const look = lookOf(type);
@@ -103,6 +104,16 @@ export function AdminPreferences({ settings, email, name, lastSignIn, notice }: 
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#ECEBE6] p-3.5">
               <div className="min-w-0 flex-[1_1_220px]">
+                <div className="text-[15px] font-semibold">Carte supplémentaire</div>
+                <p className="mt-0.5 text-[13px] text-[#6F6B63]">Ajouté pour chaque carte en plus de la première, même profil.</p>
+              </div>
+              <label className="flex h-[46px] w-[150px] items-center gap-2 rounded-[14px] border-[1.5px] border-[#E2E0D8] px-3.5 focus-within:border-[#0A0703]">
+                <input name="extra_card_price" type="number" min={0} step={1} required defaultValue={settings.extraCardPrice} aria-label="Prix d’une carte supplémentaire" className="w-full min-w-0 flex-1 bg-transparent text-base font-semibold outline-none" />
+                <span className="whitespace-nowrap text-[13px] font-semibold text-[#6F6B63]">DH</span>
+              </label>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#ECEBE6] p-3.5">
+              <div className="min-w-0 flex-[1_1_220px]">
                 <div className="text-[15px] font-semibold">Renouvellement annuel de l’espace</div>
                 <p className="mt-0.5 text-[13px] text-[#6F6B63]">Cartes E-Business et Personnalisée, à partir de la 2e année.</p>
               </div>
@@ -116,7 +127,7 @@ export function AdminPreferences({ settings, email, name, lastSignIn, notice }: 
 
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-5">
           <section className="grid gap-3.5 rounded-[28px] bg-[#0A0703] p-5 text-white sm:p-6">
-            <div><h2 className="text-xl font-semibold tracking-[-0.02em]">Délai de création</h2><p className="mt-1 text-sm text-white/65">Délai annoncé au client après le paiement.</p></div>
+            <div><h2 className="text-xl font-semibold tracking-[-0.02em]">Délai de création de l’espace</h2><p className="mt-1 text-sm text-white/65">Délai annoncé au client après le paiement, repris dans les CGV. La livraison de la carte reste de {LEGAL.deliveryDelay}.</p></div>
             <input type="hidden" name="creation_delay" value={delay} />
             <div role="radiogroup" aria-label="Délai de création" className="grid grid-cols-3 gap-1.5 rounded-[18px] bg-[#1D1A16] p-[5px]">
               {DELAY_OPTIONS.map((h) => (
@@ -124,7 +135,7 @@ export function AdminPreferences({ settings, email, name, lastSignIn, notice }: 
                   className={`h-10 rounded-[14px] text-sm font-semibold transition-colors ${delay === h ? "bg-[#D7FF08] text-[#0A0703]" : "text-white/80 hover:bg-white/10"}`}>{h} h</button>
               ))}
             </div>
-            <div className="text-[13px] text-[#D7FF08]">Message client : « Votre carte sera prête sous {delay} h. »</div>
+            <div className="text-[13px] text-[#D7FF08]">Message client : « Votre espace sera prêt sous {delay} h. Votre carte NFC sera livrée en {LEGAL.deliveryDelay}. »</div>
           </section>
 
           <section className={`${panel} grid gap-3.5`}>

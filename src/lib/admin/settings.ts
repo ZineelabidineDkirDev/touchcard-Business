@@ -1,4 +1,4 @@
-import { CARD_PRICES } from "@/lib/admin/request-status";
+import { CARD_PRICES, EXTRA_CARD_PRICE } from "@/lib/admin/request-status";
 import { DEFAULT_RENEWAL_PRICE } from "@/lib/subscription";
 
 /** Réglages de l'espace admin (maquette « Préférences »), stockés dans public.platform_settings. */
@@ -8,13 +8,15 @@ export type AdminSettings = {
   remindAfterHours: number; // 0 = jamais
   messageTemplate: string;
   prices: Record<string, number>;
+  /** Chaque carte supplémentaire d'une même commande, en DH. */
+  extraCardPrice: number;
   creationDelayHours: number;
   /** Renouvellement annuel de l'espace business (E-Business, Personnalisée), en DH. */
   renewalPrice: number;
 };
 
 export const DEFAULT_MESSAGE =
-  "Bonjour {prénom}, merci pour votre demande TouchCard n° {numéro}. Montant à régler : {montant}. Payez ici : {lien}. Votre carte est créée dès réception du paiement.";
+  "Bonjour {prénom}, merci pour votre demande TouchCard n° {numéro}. Montant à régler : {montant}. Payez ici : {lien}. Votre espace est créé dès réception du paiement.";
 
 export const DEFAULT_SETTINGS: AdminSettings = {
   notify: { req: true, pay: true, design: true, daily: false, wa: true },
@@ -22,6 +24,7 @@ export const DEFAULT_SETTINGS: AdminSettings = {
   remindAfterHours: 48,
   messageTemplate: DEFAULT_MESSAGE,
   prices: { ...CARD_PRICES },
+  extraCardPrice: EXTRA_CARD_PRICE,
   creationDelayHours: 48,
   renewalPrice: DEFAULT_RENEWAL_PRICE,
 };
@@ -44,6 +47,7 @@ export function normalizeSettings(raw: unknown): AdminSettings {
     remindAfterHours: REMIND_OPTIONS.includes(Number(s.remindAfterHours)) ? Number(s.remindAfterHours) : DEFAULT_SETTINGS.remindAfterHours,
     messageTemplate: typeof s.messageTemplate === "string" && s.messageTemplate.trim() ? s.messageTemplate : DEFAULT_MESSAGE,
     prices,
+    extraCardPrice: s.extraCardPrice !== undefined && s.extraCardPrice !== null && Number(s.extraCardPrice) >= 0 && Number(s.extraCardPrice) < 10_000 ? Math.round(Number(s.extraCardPrice)) : EXTRA_CARD_PRICE,
     creationDelayHours: DELAY_OPTIONS.includes(Number(s.creationDelayHours)) ? Number(s.creationDelayHours) : DEFAULT_SETTINGS.creationDelayHours,
     renewalPrice: Number(s.renewalPrice) > 0 && Number(s.renewalPrice) < 100_000 ? Math.round(Number(s.renewalPrice)) : DEFAULT_RENEWAL_PRICE,
   };

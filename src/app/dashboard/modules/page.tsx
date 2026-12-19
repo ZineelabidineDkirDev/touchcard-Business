@@ -25,6 +25,18 @@ const gymMessage = (name: string, org: string, status: string, plan?: string) =>
 const schoolMessage = (name: string, org: string, status: string, student: string, program?: string) => { const hello = greeting(name, org); if (status === "accepted" || status === "enrolled") return `${hello} La préinscription de ${student}${program ? " en " + program : ""} est acceptée. Nous vous recontactons pour finaliser le dossier.`; if (status === "under_review") return `${hello} Le dossier de ${student} est à l’étude. Nous revenons vers vous rapidement.`; if (status === "rejected") return `${hello} Nous ne pouvons pas donner suite à la préinscription de ${student} pour le moment.`; return `${hello} Nous avons bien reçu la préinscription de ${student}${program ? " en " + program : ""}.`; };
 const pendingFirst = (rows: any[] | null | undefined) => [...(rows ?? [])].sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"));
 
+/** Textes de la section photos selon le métier : pas d'exemple de mariage chez un barbier ou un vétérinaire. */
+function projectsCopy(kind: string | null) {
+  switch (kind) {
+    case "photographer": return { projectsTitle: "Portfolio · vos projets photo", projectsIntro: "Chaque projet regroupe ses photos (mariage d’Amine & Sara, shooting produit…). Vos clients les parcourent sur votre carte avant de réserver.", titlePlaceholder: "Titre du projet (ex. Mariage à Marrakech)", categoryPlaceholder: "Ex. Mariage, portrait, produit" };
+    case "trades": return { projectsTitle: "Vos réalisations · chantiers", projectsIntro: "Montrez vos chantiers terminés (avant / après, photos du travail fini) : c’est ce qui rassure le plus avant une demande de devis.", titlePlaceholder: "Titre du chantier (ex. Rénovation salle de bain)", categoryPlaceholder: "Ex. Salle de bain, cuisine, façade" };
+    case "crafts": return { projectsTitle: "Vos réalisations sur mesure", projectsIntro: "Chaque album montre une pièce ou une commande réalisée. Vos clients s’en inspirent avant de vous demander un devis.", titlePlaceholder: "Titre de la réalisation (ex. Tapis berbère sur commande)", categoryPlaceholder: "Ex. Tapis, poterie, cuir" };
+    case "veterinary": return { projectsTitle: "Photos de votre clinique", projectsIntro: "Montrez votre clinique, votre équipe et votre matériel : vos clients savent où ils emmènent leur animal.", titlePlaceholder: "Titre de l’album (ex. Notre salle de soins)", categoryPlaceholder: "Ex. Clinique, équipe, matériel" };
+    case "artist": case "musician": return { projectsTitle: "Portfolio · vos œuvres", projectsIntro: "Chaque album regroupe une œuvre, une exposition ou une prestation. Vos clients les parcourent sur votre carte.", titlePlaceholder: "Titre (ex. Exposition Rabat 2026)", categoryPlaceholder: "Ex. Peinture, calligraphie, concert" };
+    default: return { projectsTitle: "Galerie photos", projectsIntro: "Chaque album regroupe plusieurs photos de votre activité : vos réalisations, votre local, votre équipe. Vos clients les parcourent sur votre carte.", titlePlaceholder: "Titre de l’album (ex. Nos réalisations)", categoryPlaceholder: "Ex. Réalisations, local, équipe" };
+  }
+}
+
 export default async function BusinessModulesPage() {
   await connection();
   const supabase = await createClient();
@@ -92,9 +104,7 @@ export default async function BusinessModulesPage() {
     </section>}
 
     {(canProjects || canMusic) && <CreativeItemsSection organizationId={organizationId} canManage={canManage} items={(creative.data ?? []) as any[]} showProjects={canProjects} showMusic={canMusic}
-      projectsTitle={craftForProjects === "photographer" ? "Portfolio · vos projets photo" : isTradesman ? "Vos réalisations · chantiers" : craftForProjects === "crafts" ? "Vos réalisations sur mesure" : craftForProjects === "veterinary" ? "Photos de votre clinique" : "Portfolio · vos projets"}
-      projectsIntro={isTradesman ? "Montrez vos chantiers terminés (avant / après, photos du travail fini) : c’est ce qui rassure le plus avant une demande de devis." : undefined}
-      categoryPlaceholder={craftForProjects === "photographer" ? "Ex. Mariage, portrait, produit" : isTradesman ? "Ex. Salle de bain, cuisine, façade" : "Ex. Catégorie"} />}
+      {...projectsCopy(isTradesman ? "trades" : craftForProjects)} />}
 
     {canAvailability && <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <SectionTitle title="Calendrier de disponibilités" description="Définissez les plages horaires et la capacité de réservation."/>

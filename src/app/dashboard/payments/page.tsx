@@ -7,6 +7,7 @@ import { delayLabel, fillTemplate, getAdminSettings } from "@/lib/admin/settings
 import { durationLabel, relativeDate } from "@/lib/admin/card-look";
 import { AdminPayments, type PaymentRow } from "@/components/dashboard/admin-payments";
 import { currentSiteUrl } from "@/lib/site-url";
+import { LEGAL } from "@/lib/legal";
 
 type Prospect = {
   id: string; user_id: string | null; full_name: string; phone: string; email: string; card_type: string; status: string; created_at: string;
@@ -36,7 +37,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     const key = adminStatusKey(p);
     const ref = `TC-${p.id.slice(0, 8).toUpperCase()}`;
     const qty = cardQuantity(p);
-    const amount = orderAmount(settings.prices[p.card_type], qty);
+    const amount = orderAmount(settings.prices[p.card_type], qty, settings.extraCardPrice);
     const price = amount ? formatDh(amount) : "—";
     const card = (CARD_LABELS[p.card_type] ?? p.card_type) + (qty > 1 ? ` × ${qty}` : "");
     const first = p.full_name.split(/\s+/)[0] || p.full_name;
@@ -57,7 +58,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       messages: {
         pay: fillTemplate(settings.messageTemplate, { first, ref, amount: price, link: `${origin}/login` }),
         remind: `Bonjour ${first}, petit rappel pour le règlement de votre carte ${card} (${ref}) : ${price}. Dès réception, nous créons votre espace.`,
-        paid: `Bonjour ${first}, nous avons bien reçu votre paiement de ${price}. Votre espace TouchCard Business sera prêt sous ${delayLabel(settings.creationDelayHours)}. Merci !`,
+        paid: `Bonjour ${first}, nous avons bien reçu votre paiement de ${price}. Votre espace TouchCard Business sera prêt sous ${delayLabel(settings.creationDelayHours)} et votre carte NFC sera livrée en ${LEGAL.deliveryDelay}. Merci !`,
       },
       paidAt, requestedAt,
     };

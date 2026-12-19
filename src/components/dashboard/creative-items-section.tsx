@@ -34,26 +34,26 @@ function Row({ item, meta, canManage }: { item: Item; meta: string; canManage: b
 }
 
 /** Portfolio (projets) et musique (titres, albums, événements) dans « Mes modules métier ». */
-export function CreativeItemsSection({ organizationId, canManage, items, showProjects, showMusic, projectsTitle = "Portfolio · vos projets", projectsIntro, categoryPlaceholder = "Ex. Mariage, portrait, produit" }: {
-  organizationId: string; canManage: boolean; items: Item[]; showProjects: boolean; showMusic: boolean; projectsTitle?: string; projectsIntro?: string; categoryPlaceholder?: string;
+export function CreativeItemsSection({ organizationId, canManage, items, showProjects, showMusic, projectsTitle = "Galerie photos", projectsIntro, categoryPlaceholder = "Ex. Réalisations, local, équipe", titlePlaceholder = "Titre de l’album (ex. Nos réalisations)" }: {
+  organizationId: string; canManage: boolean; items: Item[]; showProjects: boolean; showMusic: boolean; projectsTitle?: string; projectsIntro?: string; categoryPlaceholder?: string; titlePlaceholder?: string;
 }) {
   const projects = items.filter((item) => item.item_type === "project");
   const tracks = items.filter((item) => item.item_type === "track");
   const events = items.filter((item) => item.item_type === "event")
     .sort((a, b) => String(a.metadata?.starts_at ?? "").localeCompare(String(b.metadata?.starts_at ?? "")));
   return <>
-    {showProjects && <Section id="portfolio" title={projectsTitle} intro={projectsIntro ?? "Chaque projet regroupe ses photos (mariage d’Amine & Sara, shooting produit…). Vos clients les parcourent sur votre carte avant de réserver."}>
+    {showProjects && <Section id="portfolio" title={projectsTitle} intro={projectsIntro ?? "Chaque album regroupe plusieurs photos de votre activité. Vos clients les parcourent sur votre carte."}>
       {canManage && <form action={createCreativeItem} className="grid gap-3 rounded-2xl border border-[#0A0703]/10 bg-[#F6F6F2] p-4 sm:grid-cols-2">
         <input type="hidden" name="item_type" value="project" />
-        <input name="name" required maxLength={140} placeholder="Titre du projet (ex. Mariage à Marrakech)" aria-label="Titre du projet" className={field} />
+        <input name="name" required maxLength={140} placeholder={titlePlaceholder} aria-label="Titre" className={field} />
         <input name="category" maxLength={80} placeholder={categoryPlaceholder} aria-label="Catégorie" className={field} />
         <input name="location" maxLength={120} placeholder="Lieu (facultatif)" aria-label="Lieu" className={field} />
         <input name="date" type="month" aria-label="Mois du projet" className={field} />
-        <textarea name="description" rows={2} placeholder="Quelques mots sur le projet (facultatif)" aria-label="Description" className={field + " sm:col-span-2"} />
-        <div className="sm:col-span-2"><MediaGalleryPicker organizationId={organizationId} name="images" label="Photos du projet" /></div>
-        <button className="rounded-xl bg-[#0A0703] px-4 py-3 text-sm font-black text-[#D7FF08] sm:col-span-2">Ajouter le projet</button>
+        <textarea name="description" rows={2} placeholder="Quelques mots (facultatif)" aria-label="Description" className={field + " sm:col-span-2"} />
+        <div className="sm:col-span-2"><MediaGalleryPicker organizationId={organizationId} name="images" label="Photos" /></div>
+        <button className="rounded-xl bg-[#0A0703] px-4 py-3 text-sm font-black text-[#D7FF08] sm:col-span-2">Ajouter à la galerie</button>
       </form>}
-      <div className="grid gap-3 md:grid-cols-2">{projects.map((item) => <Row key={item.id} item={item} canManage={canManage} meta={[item.metadata?.category, item.metadata?.location, (item.metadata?.images?.length ?? 0) + " photo(s)"].filter(Boolean).join(" · ")} />)}{!projects.length && <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 md:col-span-2">Aucun projet pour l’instant.</p>}</div>
+      <div className="grid gap-3 md:grid-cols-2">{projects.map((item) => <Row key={item.id} item={item} canManage={canManage} meta={[item.metadata?.category, item.metadata?.location, (item.metadata?.images?.length ?? 0) + " photo(s)"].filter(Boolean).join(" · ")} />)}{!projects.length && <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 md:col-span-2">Aucune photo pour l’instant.</p>}</div>
     </Section>}
 
     {showMusic && <Section id="musique" title="Musique · titres & albums" intro="Ajoutez vos titres (lien Spotify, SoundCloud, YouTube ou Anghami) et vos albums. Un album avec un prix peut être acheté depuis votre carte.">

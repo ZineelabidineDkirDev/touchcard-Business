@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
 import { CARD_PRICES } from "@/lib/admin/request-status";
 import { normalizeSettings } from "@/lib/admin/settings";
+import { PRICING_TAG } from "@/lib/public-pricing";
 
 export async function saveAdminPreferences(formData: FormData) {
   const supabase = await createClient();
@@ -25,6 +26,7 @@ export async function saveAdminPreferences(formData: FormData) {
     remindAfterHours: Number(formData.get("remind_after")),
     messageTemplate: String(formData.get("message_template") ?? "").trim().slice(0, 1000),
     prices,
+    extraCardPrice: (() => { const raw = String(formData.get("extra_card_price") ?? "").replace(/[^0-9]/g, ""); return raw === "" ? undefined : Number(raw); })(),
     creationDelayHours: Number(formData.get("creation_delay")),
     renewalPrice: Number(String(formData.get("renewal_price") ?? "").replace(/[^0-9]/g, "")),
   });
@@ -36,6 +38,10 @@ export async function saveAdminPreferences(formData: FormData) {
     redirect("/dashboard/settings?error=migration");
   }
 
+  updateTag(PRICING_TAG);
   revalidatePath("/dashboard", "layout");
+  revalidatePath("/");
+  revalidatePath("/cgv");
+  revalidatePath("/demande");
   redirect("/dashboard/settings?saved=1");
 }
