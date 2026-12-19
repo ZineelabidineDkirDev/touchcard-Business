@@ -15,8 +15,8 @@ import { DEMANDE_COPY, type DemandeLocale } from "./demande-copy";
 import { CARD_PRICES, EXTRA_CARD_PRICE, MAX_CARDS, formatDh, orderAmount } from "@/lib/admin/request-status";
 
 /* Les secteurs restent en français : ce sont les valeurs enregistrées et lues par l'admin. */
-const SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "Musicien & DJ", "Consulting", "Artisanat", "Services", "E-commerce", "Marketing", "Autre"];
-const BUSINESS_SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "Musicien & DJ", "E-commerce", "Artisanat", "Services"];
+const SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Vétérinaire", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "Musicien & DJ", "Consulting", "Artisanat", "Services", "E-commerce", "Marketing", "Autre"];
+const BUSINESS_SECTORS = ["Commerce", "Restauration", "Immobilier", "Beauté & bien-être", "Santé", "Vétérinaire", "Éducation", "Hébergement", "Location de voitures", "Artisan & dépannage", "Sport & fitness", "Photographe", "Pâtisserie", "Artiste", "Musicien & DJ", "E-commerce", "Artisanat", "Services"];
 const CARD_IDS = ["service", "google-review", "contact", "e-business"] as const;
 const PLATFORMS = ["Instagram", "Facebook", "TikTok", "LinkedIn", "YouTube", "WhatsApp", "Site web", "CV / Portfolio", "Autre"];
 const LOGO = "/brand/touchcard-mark.svg";

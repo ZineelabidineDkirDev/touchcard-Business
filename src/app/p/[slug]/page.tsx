@@ -123,7 +123,7 @@ async function PublicCardContent({
   const selectedNeed = (workspaceConfig.original_client_choices?.project_needs?.selected ?? []).join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   // Photographe, pâtisserie, artiste, artisanat d'art : règles de gestion dédiées (lib/cards/sector-rules).
   const selectedIds = (workspaceConfig.original_client_choices?.project_needs?.selected ?? []).map(String);
-  const craft: CraftSector | null = (["photographer", "pastry", "artist", "musician", "crafts"] as const).find((id) => selectedIds.includes(id))
+  const craft: CraftSector | null = (["photographer", "pastry", "artist", "musician", "crafts", "veterinary"] as const).find((id) => selectedIds.includes(id))
     ?? detectCraftSector(activitySector, card.job_title, card.company_name);
   const craftRules = craft ? CRAFT_RULES[craft] : null;
   // Abonnement annuel expiré (après 15 jours de grâce) : la carte reste visible, mais plus de commandes / réservations / devis.
@@ -405,7 +405,7 @@ async function PublicCardContent({
           />}
 
           <PublicCreativeShowcase items={creativeItems} mark={onAccent === "#0A0703" ? accent : "#D7FF08"} allowOrders={showRequests && allowOrders}
-            projectsTitle={craft === "photographer" ? "Portfolio · nos projets" : isArtisan ? "Nos réalisations" : craft === "crafts" ? "Réalisations sur mesure" : "Portfolio"} />
+            projectsTitle={craft === "photographer" ? "Portfolio · nos projets" : isArtisan ? "Nos réalisations" : craft === "crafts" ? "Réalisations sur mesure" : craft === "veterinary" ? "Notre clinique" : "Portfolio"} />
 
           {showRequests && <PublicWorkspaceRequestForms
             cardSlug={card.slug}
@@ -440,7 +440,7 @@ async function PublicCardContent({
               rules: craftRules.rules,
               orderLabel: craftRules.orderLabel, orderHint: craftRules.orderHint,
               orderDateLabel: craftRules.orderDateLabel, orderNotePlaceholder: craftRules.orderNotePlaceholder, orderLeadHours: LEAD_HOURS[craft as CraftSector].order, orderReceptionModes: craftRules.orderReceptionModes,
-              bookingLeadHours: LEAD_HOURS[craft as CraftSector].booking, bookingPlaceLabel: craftRules.bookingPlaceLabel,
+              bookingLeadHours: LEAD_HOURS[craft as CraftSector].booking, bookingPlaceLabel: craftRules.bookingPlaceLabel, bookingPlacePlaceholder: craftRules.bookingPlacePlaceholder, bookingPlaceRequired: craftRules.bookingPlaceRequired,
               quoteLabel: craftRules.quoteLabel, quoteHint: craftRules.quoteHint, quotePlaceholder: craftRules.quotePlaceholder,
             } : null}
             rooms={(businessModuleCatalog ?? []).filter((item) => item.item_type === "room").map((item) => ({ id: item.id, name: item.name, price: Number(item.price), currency: item.currency, capacity: item.capacity }))}

@@ -8,9 +8,10 @@
  *  - la fonction serveur create-public-workspace-request, qui applique les mêmes délais
  *    (copie de LEAD_HOURS côté Deno : garder les deux en phase).
  */
-export type CraftSector = "photographer" | "pastry" | "artist" | "musician" | "crafts";
+export type CraftSector = "photographer" | "pastry" | "artist" | "musician" | "crafts" | "veterinary";
 
 const PATTERNS: [CraftSector, RegExp][] = [
+  ["veterinary", /veterinair|veterinary|\bveto\b|soins? (des |aux )?animaux|sante animale/],
   ["photographer", /photograph|photo ?studio|studio photo|videaste|videograph|cameraman/],
   ["pastry", /patisser|gateau|\bpastry\b|cake ?design|chocolatier|chocolaterie|confiser|boulangerie/],
   ["crafts", /artisanat|artisan d.?art|poterie|ceramiste|ceramique|zellige|tapis|tissage|maroquin|travail du cuir|bijout|bijoux|dinanderie|ebeniste|marqueterie|broderie|vannerie|savon artisanal|caftan|tadelakt|fait main|handmade|\bcrafts\b/],
@@ -37,6 +38,7 @@ export const LEAD_HOURS: Record<CraftSector, { order?: number; booking?: number 
   artist: { booking: 72 },
   musician: { booking: 72 },
   crafts: {},
+  veterinary: {},
 };
 
 export type CraftRules = {
@@ -60,8 +62,12 @@ export type CraftRules = {
   bookingHint?: string;
   /** Réservation : il faut choisir une formule. */
   bookingRequiresItem?: boolean;
-  /** Réservation : lieu demandé (séance, événement). */
+  /** Réservation : lieu demandé (séance, événement) ou autre information obligatoire (animal…). */
   bookingPlaceLabel?: string;
+  /** Texte du champ ci-dessus (sinon « libellé (ville, adresse) »). */
+  bookingPlacePlaceholder?: string;
+  /** Le champ ci-dessus est obligatoire. */
+  bookingPlaceRequired?: boolean;
   quoteLabel: string;
   quoteHint: string;
   quotePlaceholder: string;
@@ -198,6 +204,33 @@ export const CRAFT_RULES: Record<CraftSector, CraftRules> = {
       itemLabel: "Création / pièce", kind: "Création", kindPlural: "créations", namePlaceholder: "Ex. Tapis berbère 2×3 m", descriptionPlaceholder: "Matière, dimensions, couleurs, délai de fabrication…",
       photoLabel: "Photo de la pièce", addLabel: "Ajouter la création", empty: "Aucune création pour l’instant. Ajoutez la première ci-dessus.",
       orderable: true, showDuration: false, durationPlaceholder: "Durée (min)", zeroPrice: "Sur devis",
+    },
+  },
+  veterinary: {
+    label: "Vétérinaire",
+    rules: [
+      "Choisissez le soin puis un créneau libre : le rendez-vous est confirmé par la clinique.",
+      "Indiquez l’espèce, le nom et l’âge de votre animal (et son carnet de vaccination si vous l’avez).",
+      "Urgence : appelez directement la clinique au lieu de réserver en ligne.",
+    ],
+    primaryLabel: "Prendre rendez-vous",
+    primaryTarget: "demandes",
+    allowOrders: false,
+    allowBookings: true,
+    bookingLabel: "Prendre rendez-vous",
+    bookingHint: "Consultation, vaccin, toilettage…",
+    bookingRequiresItem: true,
+    bookingPlaceLabel: "Animal",
+    bookingPlacePlaceholder: "Votre animal : espèce, nom, âge (ex. Chat, Mimi, 3 ans)",
+    bookingPlaceRequired: true,
+    quoteLabel: "Chirurgie & devis",
+    quoteHint: "Stérilisation, chirurgie, hospitalisation",
+    quotePlaceholder: "Animal (espèce, race, âge, poids), intervention souhaitée, antécédents…",
+    catalog: {
+      title: "Vos soins & tarifs", intro: "Ajoutez vos actes (consultation, vaccination, stérilisation, toilettage…) avec leur durée et leur prix en DH : vos clients en choisissent un et réservent un créneau libre.",
+      itemLabel: "Soin / acte", kind: "Soin", kindPlural: "soins", namePlaceholder: "Ex. Consultation générale", descriptionPlaceholder: "Durée, ce qui est inclus, animaux concernés…",
+      photoLabel: "Photo", addLabel: "Ajouter le soin", empty: "Aucun soin pour l’instant. Ajoutez votre première consultation ci-dessus.",
+      orderable: false, showDuration: true, durationPlaceholder: "Durée (min)", zeroPrice: "Sur devis", pricePrefix: "dès",
     },
   },
 };

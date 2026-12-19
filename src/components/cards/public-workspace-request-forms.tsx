@@ -48,7 +48,7 @@ export type CraftFormRules = {
   rules: string[];
   orderLabel?: string; orderHint?: string;
   orderDateLabel?: string; orderLeadHours?: number; orderReceptionModes?: string[]; orderNotePlaceholder?: string;
-  bookingLeadHours?: number; bookingPlaceLabel?: string;
+  bookingLeadHours?: number; bookingPlaceLabel?: string; bookingPlacePlaceholder?: string; bookingPlaceRequired?: boolean;
   quoteLabel: string; quoteHint: string; quotePlaceholder: string;
 };
 type Props = {
@@ -304,7 +304,7 @@ export function PublicWorkspaceRequestForms({ cardSlug, accent = "#D7FF08", prod
             {requestedAt.length < 16 && <p className="px-0.5 text-[11.5px] text-[#6F6B63]">Touchez une heure pour la sélectionner.</p>}
           </div>
           : <label className="block text-xs font-medium text-[#6F6B63]">Date et heure souhaitées<input required type="datetime-local" value={requestedAt} onChange={(event) => setRequestedAt(event.target.value)} min={minBookingTime} className={input + " mt-1"}/></label>)}
-          {type === "booking" && craft?.bookingPlaceLabel && <input maxLength={160} value={place} onChange={(event) => setPlace(event.target.value)} placeholder={craft.bookingPlaceLabel + " (ville, adresse)"} className={input}/>}
+          {type === "booking" && craft?.bookingPlaceLabel && <input maxLength={160} value={place} onChange={(event) => setPlace(event.target.value)} required={Boolean(craft.bookingPlaceRequired)} minLength={craft.bookingPlaceRequired ? 2 : undefined} placeholder={craft.bookingPlacePlaceholder ?? craft.bookingPlaceLabel + " (ville, adresse)"} className={input}/>}
           {type === "booking" && roomMode && room && nights > 0 && <div className="flex items-center justify-between rounded-[14px] bg-[#F4F3EE] px-3.5 py-3 text-[13px]"><span className="text-[#6F6B63]">{nights} nuit{nights > 1 ? "s" : ""} × {formatPrice(room.price, room.currency)}</span><strong className="text-[15px] font-semibold">≈ {formatPrice(nights * room.price, room.currency)}</strong></div>}
           <input required minLength={2} maxLength={160} value={name} onChange={(event) => setName(event.target.value)} placeholder="Votre nom complet" autoComplete="name" className={input}/>
           <input required minLength={6} maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Téléphone" type="tel" autoComplete="tel" className={input}/>

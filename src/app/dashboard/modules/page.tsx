@@ -92,7 +92,7 @@ export default async function BusinessModulesPage() {
     </section>}
 
     {(canProjects || canMusic) && <CreativeItemsSection organizationId={organizationId} canManage={canManage} items={(creative.data ?? []) as any[]} showProjects={canProjects} showMusic={canMusic}
-      projectsTitle={craftForProjects === "photographer" ? "Portfolio · vos projets photo" : isTradesman ? "Vos réalisations · chantiers" : craftForProjects === "crafts" ? "Vos réalisations sur mesure" : "Portfolio · vos projets"}
+      projectsTitle={craftForProjects === "photographer" ? "Portfolio · vos projets photo" : isTradesman ? "Vos réalisations · chantiers" : craftForProjects === "crafts" ? "Vos réalisations sur mesure" : craftForProjects === "veterinary" ? "Photos de votre clinique" : "Portfolio · vos projets"}
       projectsIntro={isTradesman ? "Montrez vos chantiers terminés (avant / après, photos du travail fini) : c’est ce qui rassure le plus avant une demande de devis." : undefined}
       categoryPlaceholder={craftForProjects === "photographer" ? "Ex. Mariage, portrait, produit" : isTradesman ? "Ex. Salle de bain, cuisine, façade" : "Ex. Catégorie"} />}
 
