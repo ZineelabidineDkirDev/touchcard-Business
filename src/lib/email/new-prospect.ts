@@ -1,6 +1,7 @@
 import "server-only";
 import { PLATFORM_SUPER_ADMIN_EMAIL } from "@/lib/auth/platform-admin";
-import { CARD_LABELS } from "@/lib/admin/request-status";
+import { CARD_LABELS, formatDh, orderAmount } from "@/lib/admin/request-status";
+import { getAdminSettings } from "@/lib/admin/settings";
 import { getServiceChoice } from "@/lib/cards/service-choice-registry";
 import { getCardCover } from "@/lib/cards/card-covers";
 import { mailAdminClient, mailTransport, serviceKeyProblem, vercelMailConfigured } from "@/lib/email/password-reset";
@@ -54,13 +55,19 @@ export async function sendProspectEmail(p: ProspectRow, origin: string) {
     const cover = needs.design?.mode === "template" ? getCardCover(needs.design.cover_id) : null;
     const design = cover ? `Modèle « ${cover.name.fr} »` : needs.design?.mode === "upload" ? `Design fourni (${needs.design.files?.length ?? 0} fichier(s))` : "";
     const ref = `TC-${String(p.id).slice(0, 8).toUpperCase()}`;
+    // Total d'après les tarifs réglés dans l'admin (prix de la carte + cartes supplémentaires).
+    const settings = await getAdminSettings(mailAdminClient()).catch(() => null);
+    const unit = settings?.prices?.[p.card_type];
+    const total = unit ? formatDh(orderAmount(unit, qty, settings?.extraCardPrice)) : "À confirmer";
+    const totalDetail = unit && qty > 1 ? `${formatDh(unit)} + ${qty - 1} × ${formatDh(settings?.extraCardPrice ?? 0)}` : "";
     const rows: [string, string][] = ([
-      ["Carte", qty > 1 ? `${card} × ${qty}` : card],
+      ["Type de carte", card],
+      ["Nombre de cartes", String(qty)],
+      ["Service choisi", formula || (["contact", "google-review"].includes(p.card_type) ? "Non applicable" : "À définir")],
       ["Activité", [p.brand_name, p.activity_sector].filter(Boolean).join(" · ")],
       ["Ville", p.city ?? ""],
       ["Téléphone", p.phone ?? ""],
       ["E-mail", p.email ?? ""],
-      ["Formule", formula],
       ["Design", design],
       ["Adresse", p.business_address ?? ""],
     ] as [string, string][]).filter(([, v]) => v);
@@ -70,14 +77,18 @@ export async function sendProspectEmail(p: ProspectRow, origin: string) {
     await mailTransport().sendMail({
       from: { name: process.env.SMTP_FROM_NAME || "TouchCard", address: process.env.SMTP_USER!.trim() },
       to: adminNotifyAddress(),
-      subject: `Nouvelle demande ${card} : ${name} (${ref})`,
-      text: `Nouvelle demande client ${ref}\n\nClient : ${name}\n${rows.map(([k, v]) => `${k} : ${v}`).join("\n")}\n\nOuvrir dans l'espace admin :\n${link}`,
+      subject: `Nouvelle demande TouchCard (New Order) - ${name}`,
+      text: `Nouvelle demande client ${ref}\n\nClient : ${name}\n${rows.map(([k, v]) => `${k} : ${v}`).join("\n")}\n\nTOTAL : ${total}${totalDetail ? ` (${totalDetail})` : ""}\n\nOuvrir dans l'espace admin :\n${link}`,
       html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0A0703">
   <p style="display:inline-block;background:#D7FF08;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;margin:0 0 14px">${esc(ref)}</p>
-  <p style="font-size:22px;font-weight:700;margin:0 0 6px">Nouvelle demande ${esc(card)}</p>
+  <p style="font-size:22px;font-weight:700;margin:0 0 6px">Nouvelle demande TouchCard <span style="color:#6F6B63;font-weight:400">(New Order)</span></p>
   <p style="font-size:16px;margin:0 0 16px">de <strong>${esc(name)}</strong></p>
   <table style="width:100%;background:#F4F3EE;border-radius:16px;padding:10px 14px;margin:0 0 22px;font-size:14px;line-height:1.6;border-collapse:separate">
     ${rows.map(([k, v]) => `<tr><td style="color:#6F6B63;padding:3px 10px 3px 0;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="font-weight:600">${esc(v)}</td></tr>`).join("")}
+  </table>
+  <table style="width:100%;background:#0A0703;color:#FFFFFF;border-radius:16px;padding:14px 16px;margin:0 0 22px;border-collapse:separate">
+    <tr><td style="font-size:13px;color:#D7FF08;font-weight:700;letter-spacing:.06em">TOTAL À PAYER</td><td style="text-align:right;font-size:24px;font-weight:800">${esc(total)}</td></tr>
+    ${totalDetail ? `<tr><td colspan="2" style="font-size:12px;color:#BDB9B0;padding-top:4px">${esc(totalDetail)}</td></tr>` : ""}
   </table>
   <p style="margin:0 0 22px"><a href="${link}" style="display:inline-block;background:#0A0703;color:#D7FF08;text-decoration:none;font-weight:700;font-size:15px;padding:14px 26px;border-radius:999px">Ouvrir la demande</a></p>
   <p style="font-size:13px;color:#6F6B63;margin:0">TouchCard · espace admin</p>

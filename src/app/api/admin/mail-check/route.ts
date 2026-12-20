@@ -49,7 +49,7 @@ export async function GET(request: Request) {
   // ?test=demande : envoie un e-mail « nouvelle demande » d'exemple à l'administrateur.
   if (new URL(request.url).searchParams.get("test") === "demande" && !missing.length) {
     try {
-      await sendProspectEmail({ id: "00000000-test-0000-0000-000000000000", full_name: "Client test", card_type: "service", quantity: 1, brand_name: "Boutique test", activity_sector: "Commerce", city: "Casablanca", phone: "+212600000000", email: "client@exemple.ma", project_needs: { design: { mode: "template", cover_id: "bordeaux" } } }, await currentSiteUrl());
+      await sendProspectEmail({ id: "8f3a21c7-0000-4000-8000-000000000000", full_name: "Karim Tazi (exemple)", card_type: "service", quantity: 2, brand_name: "Riad Tazi", activity_sector: "Hébergement", city: "Marrakech", phone: "+212 6 12 34 56 78", email: "karim@riad-tazi.ma", business_address: "14 Derb Sidi Bouloukat, Médina, Marrakech", project_needs: { selected: ["accommodation"], design: { mode: "template", cover_id: "zellige-nuit" } } }, await currentSiteUrl());
       report.test_demande = `envoyé à ${adminNotifyAddress()}`;
     } catch (error) {
       report.test_demande = `ERREUR : ${error instanceof Error ? error.message : String(error)}`;
