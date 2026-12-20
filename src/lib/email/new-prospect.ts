@@ -9,6 +9,20 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const sent = new Map<string, number>();
 
 /**
+ * Adresse de l'administrateur pour les notifications. L'expéditeur Gmail étant souvent la même adresse,
+ * on ajoute « +touchcard » : sinon Gmail range l'e-mail dans « Envoyés » et jamais dans la boîte de réception.
+ */
+export function adminNotifyAddress() {
+  const custom = process.env.ADMIN_NOTIFY_EMAIL?.trim();
+  if (custom) return custom;
+  const [user, domain] = PLATFORM_SUPER_ADMIN_EMAIL.split("@");
+  return `${user}+touchcard@${domain}`;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- ligne brute de prospect_requests
+type ProspectRow = Record<string, any> & { id: string };
+
+/**
  * Prévient l'administrateur TouchCard par e-mail qu'une demande « Devenir client » vient d'arriver.
  * On relit la demande réellement enregistrée (moins de 10 minutes), jamais un contenu fourni par le visiteur.
  * Silencieux si l'envoi Gmail n'est pas configuré dans Vercel. À appeler dans `after()`.
@@ -25,7 +39,14 @@ export async function notifyAdminNewProspect(requestId: string, origin: string) 
       .gte("created_at", new Date(now - 10 * 60_000).toISOString()).maybeSingle();
     if (!p) return;
     sent.set(requestId, now);
+    await sendProspectEmail(p as ProspectRow, origin);
+  } catch (error) {
+    console.error("Notification e-mail nouvelle demande client", error instanceof Error ? error.message : error);
+  }
+}
 
+/** Construit et envoie l'e-mail (aussi utilisé par le test de /api/admin/mail-check). */
+export async function sendProspectEmail(p: ProspectRow, origin: string) {
     const card = CARD_LABELS[p.card_type] ?? String(p.card_type);
     const qty = Math.max(1, Number(p.quantity ?? 1) || 1);
     const needs = (p.project_needs ?? {}) as { selected?: string[]; design?: { mode?: string; cover_id?: string | null; files?: string[] } | null };
@@ -48,7 +69,7 @@ export async function notifyAdminNewProspect(requestId: string, origin: string) 
 
     await mailTransport().sendMail({
       from: { name: process.env.SMTP_FROM_NAME || "TouchCard", address: process.env.SMTP_USER!.trim() },
-      to: PLATFORM_SUPER_ADMIN_EMAIL,
+      to: adminNotifyAddress(),
       subject: `Nouvelle demande ${card} : ${name} (${ref})`,
       text: `Nouvelle demande client ${ref}\n\nClient : ${name}\n${rows.map(([k, v]) => `${k} : ${v}`).join("\n")}\n\nOuvrir dans l'espace admin :\n${link}`,
       html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0A0703">
@@ -62,7 +83,4 @@ export async function notifyAdminNewProspect(requestId: string, origin: string) 
   <p style="font-size:13px;color:#6F6B63;margin:0">TouchCard · espace admin</p>
 </div>`,
     });
-  } catch (error) {
-    console.error("Notification e-mail nouvelle demande client", error instanceof Error ? error.message : error);
-  }
 }

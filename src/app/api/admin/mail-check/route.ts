@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformSuperAdmin } from "@/lib/auth/platform-admin";
+import { adminNotifyAddress, sendProspectEmail } from "@/lib/email/new-prospect";
+import { currentSiteUrl } from "@/lib/site-url";
 import { MAIL_ENV, mailAdminClient, mailTransport, missingMailEnv, serviceKeyProblem } from "@/lib/email/password-reset";
 
 // Test de l'envoi « Mot de passe oublié », réservé au super-administrateur connecté.
@@ -41,6 +43,16 @@ export async function GET(request: Request) {
       report.gmail = "OK (connexion et mot de passe acceptés)";
     } catch (error) {
       report.gmail = `ERREUR : ${error instanceof Error ? error.message : String(error)}`;
+    }
+  }
+
+  // ?test=demande : envoie un e-mail « nouvelle demande » d'exemple à l'administrateur.
+  if (new URL(request.url).searchParams.get("test") === "demande" && !missing.length) {
+    try {
+      await sendProspectEmail({ id: "00000000-test-0000-0000-000000000000", full_name: "Client test", card_type: "service", quantity: 1, brand_name: "Boutique test", activity_sector: "Commerce", city: "Casablanca", phone: "+212600000000", email: "client@exemple.ma", project_needs: { design: { mode: "template", cover_id: "bordeaux" } } }, await currentSiteUrl());
+      report.test_demande = `envoyé à ${adminNotifyAddress()}`;
+    } catch (error) {
+      report.test_demande = `ERREUR : ${error instanceof Error ? error.message : String(error)}`;
     }
   }
 
