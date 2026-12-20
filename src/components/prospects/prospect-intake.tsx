@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useI18n } from "@/i18n/provider";
 import { createClient } from "@/lib/supabase/client";
+import { notifyNewProspectRequest } from "@/app/actions/prospect-notify";
 import { buildProspectRequest, readFunctionFailure, type ProspectInput } from "@/lib/prospects/request-payload";
 import { getServiceChoices, getServiceChoice, recommendedServiceIds } from "@/lib/cards/service-choice-registry";
 import { EASE } from "@/components/ui/motion";
@@ -354,6 +355,8 @@ export function ProspectIntake({ pricing = DEFAULT_PUBLIC_PRICING }: { pricing?:
     const tempPassword = String(result.temporary_password ?? "");
     if (!tempPassword) { setError(c.errors.noPassword); setBusy(false); return; }
 
+    // E-mail à l'administrateur TouchCard (sans bloquer l'écran de confirmation).
+    notifyNewProspectRequest(requestId).catch(() => { /* notification facultative */ });
     setSubmittedRequestId(requestId);
     setTemporaryPassword(tempPassword);
     try { window.localStorage.removeItem(DRAFT_KEY); window.localStorage.removeItem(LEGACY_DRAFT_KEY); } catch { /* stockage indisponible */ }
