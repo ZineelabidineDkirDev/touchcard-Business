@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user || !isPlatformSuperAdmin(user.email)) {
-    return NextResponse.json({ error: "Réservé à l'administrateur TouchCard connecté." }, { status: 403 });
+    return NextResponse.json({ error: "Réservé à l'administrateur TouchCard connecté." }, { status: 403, headers: { "Content-Type": "application/json; charset=utf-8" } });
   }
 
   const report: Record<string, unknown> = {
@@ -59,5 +59,5 @@ export async function GET(request: Request) {
   report.resultat = missing.length
     ? `Configuration incomplète : ${missing.join(", ")}`
     : report.cle_supabase === "OK" && String(report.gmail).startsWith("OK") ? "Tout est prêt : les liens peuvent partir." : "Un test a échoué (voir ci-dessus).";
-  return NextResponse.json(report, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(report, { headers: { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8" } });
 }
